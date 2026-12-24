@@ -40,10 +40,7 @@ pub const FilterBar = struct {
             // If allocation fails, return with an empty manually-constructed list
             return FilterBar{
                 .allocator = allocator,
-                .tags = .{
-                    .items = &[_]FilterTag{},
-                    .capacity = 0,
-                },
+                .tags = .empty,
             };
         };
         return FilterBar{

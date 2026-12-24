@@ -133,9 +133,9 @@ fn configure(env_debug: []const u8) void {
 
 /// Parse scope from string
 fn parseScopeName(name: []const u8) ?Scope {
-    inline for (@typeInfo(Scope).@"enum".fields) |field| {
-        if (std.mem.eql(u8, name, field.name)) {
-            return @enumFromInt(field.value);
+    inline for (@typeInfo(Scope).@"enum".field_names) |field_name| {
+        if (std.mem.eql(u8, name, field_name)) {
+            return @field(Scope, field_name);
         }
     }
     return null;
@@ -151,7 +151,7 @@ fn isEnabled(scope: Scope, level: Level) bool {
     }
 
     // Check level threshold
-    return @intFromEnum(level) >= @intFromEnum(global_level);
+    return @backingInt(level) >= @backingInt(global_level);
 }
 
 /// Scoped logger

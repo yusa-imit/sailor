@@ -844,7 +844,7 @@ test "TaskRunner render keeps long names and clips to the area" {
     defer runner.deinit(std.testing.allocator);
     runner.symbols = StatusSymbols.ascii();
     runner.format = .compact;
-    const name = "a" ** 290;
+    const name = &@as([290]u8, @splat('a'));
 
     try runner.addTask(std.testing.allocator, .{ .id = 1, .cancelled = &flag }, name, 0);
     runner.updateTask(1, .running, null);

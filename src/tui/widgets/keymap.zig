@@ -259,7 +259,7 @@ pub const KeyMap = struct {
     fn renderBindingRow(self: KeyMap, buf: *Buffer, area: Rect, y: u16, bindings: []const KeyBinding, count: u8) void {
         if (count == 0) return;
 
-        const padding_array = " " ** 256;
+        const padding_array = &@as([256]u8, @splat(' '));
         const col_count: u16 = self.columns;
         const col_width: u16 = area.width / col_count;
 

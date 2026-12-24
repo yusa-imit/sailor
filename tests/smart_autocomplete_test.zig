@@ -520,7 +520,7 @@ test "SmartAutocomplete - handles multiple modes" {
     const modes = [_]enum { code, prose, command }{ .code, .prose, .command };
 
     for (modes) |mode| {
-        try testing.expect(@intFromEnum(mode) < 3);
+        try testing.expect(@backingInt(mode) < 3);
     }
 }
 

@@ -410,7 +410,7 @@ pub fn Parser(comptime flags: []const FlagDef) type {
         /// Generate help text
         pub fn writeHelp(writer: anytype) !void {
             // Collect unique groups
-            var groups = [_]?[]const u8{null} ** flags.len;
+            var groups: [flags.len]?[]const u8 = @splat(null);
             var group_count: usize = 0;
 
             inline for (flags) |flag| {
@@ -1359,7 +1359,7 @@ test "levenshteinDistance boundary: chars beyond the 128-char internal buffer ar
     // contract at the documented boundary so a future change to max_len (or
     // to the truncation logic) shows up as a test failure instead of
     // silently changing suggestion behavior for very long flag names.
-    const prefix = "a" ** 128;
+    const prefix = &@as([128]u8, @splat('a'));
     const candidate_name = prefix ++ "_CANDIDATE_TAIL_ONE";
     const unknown_name = prefix ++ "_totally_different_and_much_longer_tail";
 
@@ -1389,7 +1389,7 @@ test "levenshteinDistance boundary: very long unknown name vs short candidate yi
         .{ .name = "verbose", .type = .bool },
     };
 
-    const unknown_name = "z" ** 300;
+    const unknown_name = &@as([300]u8, @splat('z'));
     var parser = Parser(&flags).init(std.testing.allocator);
     defer parser.deinit();
 

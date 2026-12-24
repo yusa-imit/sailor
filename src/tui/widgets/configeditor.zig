@@ -804,13 +804,13 @@ test "ConfigEditor: a wide character that does not fit is dropped whole" {
 test "ConfigEditor: very long string value is clipped to the area" {
     var buf = try Buffer.init(testing.allocator, 24, 1);
     defer buf.deinit();
-    const long = "x" ** 300;
+    const long = &@as([300]u8, @splat('x'));
     const nodes = [_]ConfigNode{leaf_str("k", long)};
 
     ConfigEditor.init(&nodes).render(&buf, full(24, 1));
 
     // Regression: strings over 254 bytes used to be replaced by a "..." placeholder.
-    try expectRow(buf, 0, "  k: \"" ++ "x" ** 18, .{});
+    try expectRow(buf, 0, "  k: \"" ++ @as([18]u8, @splat('x')), .{});
 }
 
 test "ConfigEditor: indentation wider than the area draws nothing and cannot overflow" {
@@ -973,7 +973,7 @@ test "ConfigEditor: startEdit copies the raw value of each scalar type" {
         leaf_null("z"),
     };
     const want = [_][]const u8{ "hello world", "42.5", "true", "false", "" };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
 
     for (want, 0..) |text, i| {
         var editor = editorWith(&nodes, &edit_buf).withSelected(i);
@@ -986,7 +986,7 @@ test "ConfigEditor: startEdit copies the raw value of each scalar type" {
 
 test "ConfigEditor: startEdit on a huge number keeps the value instead of dropping it" {
     const nodes = [_]ConfigNode{leaf_num("big", 1.0e308)};
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = editorWith(&nodes, &edit_buf);
 
     editor.startEdit();
@@ -998,7 +998,7 @@ test "ConfigEditor: startEdit on a huge number keeps the value instead of droppi
 test "ConfigEditor: startEdit is a no-op for every unsupported state" {
     const kids = [_]ConfigNode{leaf_str("child", "value")};
     const nodes = [_]ConfigNode{ branch_obj("obj", &kids), branch_arr("arr", &kids) };
-    var edit_buf = [_]u8{0} ** 16;
+    var edit_buf: [16]u8 = @splat(0);
 
     var on_object = editorWith(&nodes, &edit_buf);
     on_object.startEdit();
@@ -1025,7 +1025,7 @@ test "ConfigEditor: startEdit is a no-op for every unsupported state" {
 test "ConfigEditor: startEdit follows the flattened selection into children" {
     const kids = [_]ConfigNode{leaf_str("child", "inner")};
     const nodes = [_]ConfigNode{branch_obj("obj", &kids)};
-    var edit_buf = [_]u8{0} ** 16;
+    var edit_buf: [16]u8 = @splat(0);
     var editor = editorWith(&nodes, &edit_buf).withSelected(1);
     editor.edit_buffer = &edit_buf;
 
@@ -1036,7 +1036,7 @@ test "ConfigEditor: startEdit follows the flattened selection into children" {
 
 test "ConfigEditor: insertChar appends and stops silently at capacity" {
     const nodes = [_]ConfigNode{leaf_str("test", "")};
-    var edit_buf = [_]u8{0} ** 2;
+    var edit_buf: [2]u8 = @splat(0);
     var editor = editorWith(&nodes, &edit_buf);
 
     editor.startEdit();
@@ -1050,7 +1050,7 @@ test "ConfigEditor: insertChar appends and stops silently at capacity" {
 
 test "ConfigEditor: insertChar and deleteChar do nothing when not editing" {
     const nodes = [_]ConfigNode{leaf_str("test", "abc")};
-    var edit_buf = [_]u8{0} ** 8;
+    var edit_buf: [8]u8 = @splat(0);
     var editor = editorWith(&nodes, &edit_buf);
 
     editor.insertChar('X');
@@ -1063,7 +1063,7 @@ test "ConfigEditor: insertChar and deleteChar do nothing when not editing" {
 
 test "ConfigEditor: deleteChar removes the last byte and stops at empty" {
     const nodes = [_]ConfigNode{leaf_str("test", "hi")};
-    var edit_buf = [_]u8{0} ** 8;
+    var edit_buf: [8]u8 = @splat(0);
     var editor = editorWith(&nodes, &edit_buf);
 
     editor.startEdit();
@@ -1078,7 +1078,7 @@ test "ConfigEditor: deleteChar removes the last byte and stops at empty" {
 
 test "ConfigEditor: confirmEdit stops editing and keeps the buffer, cancelEdit hides it" {
     const nodes = [_]ConfigNode{leaf_str("test", "value")};
-    var edit_buf = [_]u8{0} ** 16;
+    var edit_buf: [16]u8 = @splat(0);
     var editor = editorWith(&nodes, &edit_buf);
 
     editor.startEdit();
@@ -1100,7 +1100,7 @@ test "ConfigEditor: confirmEdit stops editing and keeps the buffer, cancelEdit h
 
 test "ConfigEditor: a second startEdit restarts from the node value" {
     const nodes = [_]ConfigNode{ leaf_str("a", "one"), leaf_str("b", "two") };
-    var edit_buf = [_]u8{0} ** 16;
+    var edit_buf: [16]u8 = @splat(0);
     var editor = editorWith(&nodes, &edit_buf);
 
     editor.startEdit();
@@ -1113,8 +1113,8 @@ test "ConfigEditor: a second startEdit restarts from the node value" {
 
 test "ConfigEditor: startEdit truncates a value longer than the buffer" {
     const nodes = [_]ConfigNode{leaf_str("test", "hello")};
-    var exact = [_]u8{0} ** 5;
-    var short = [_]u8{0} ** 3;
+    var exact: [5]u8 = @splat(0);
+    var short: [3]u8 = @splat(0);
 
     var a = editorWith(&nodes, &exact);
     a.startEdit();
@@ -1167,7 +1167,7 @@ test "ConfigEditor: selectedNode cannot reach past the flatten capacity" {
 
 test "ConfigEditor: deleteChar removes a whole multibyte character" {
     const nodes = [_]ConfigNode{leaf_str("test", "aé世😀")};
-    var edit_buf = [_]u8{0} ** 32;
+    var edit_buf: [32]u8 = @splat(0);
     var editor = editorWith(&nodes, &edit_buf);
     editor.startEdit();
 
@@ -1181,7 +1181,7 @@ test "ConfigEditor: deleteChar removes a whole multibyte character" {
 
 test "ConfigEditor: startEdit cuts a long value on a character boundary" {
     const nodes = [_]ConfigNode{leaf_str("test", "a世界")};
-    var edit_buf = [_]u8{0} ** 6;
+    var edit_buf: [6]u8 = @splat(0);
     var editor = editorWith(&nodes, &edit_buf);
 
     // "a世界" is 7 bytes; 6 would split 界 after its first byte.

@@ -440,21 +440,21 @@ test "countLongLines: text with no long lines reports zero violations" {
 }
 
 test "countLongLines: single 101-char line over max=100 is one violation" {
-    const long_line = "a" ** 101;
+    const long_line = &@as([101]u8, @splat('a'));
     const text = try std.fmt.allocPrint(testing.allocator, "short\n{s}\nshort\n", .{long_line});
     defer testing.allocator.free(text);
     try testing.expectEqual(@as(u32, 1), countLongLines(text, 100));
 }
 
 test "countLongLines: a line of exactly 100 chars is not a violation (boundary)" {
-    const exact_line = "a" ** 100;
+    const exact_line = &@as([100]u8, @splat('a'));
     const text = try std.fmt.allocPrint(testing.allocator, "{s}\n", .{exact_line});
     defer testing.allocator.free(text);
     try testing.expectEqual(@as(u32, 0), countLongLines(text, 100));
 }
 
 test "countLongLines: a CRLF-terminated line of exactly 100 chars is not a violation" {
-    const exact_line = "a" ** 100;
+    const exact_line = &@as([100]u8, @splat('a'));
     const text = try std.fmt.allocPrint(testing.allocator, "{s}\r\n", .{exact_line});
     defer testing.allocator.free(text);
     try testing.expectEqual(@as(u32, 0), countLongLines(text, 100));

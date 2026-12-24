@@ -17,7 +17,7 @@ This guide will help you build CLI tools and TUI applications with sailor.
 
 ### Requirements
 
-- Zig 0.15.x or later
+- Zig 0.17.1 or later
 - No other dependencies
 
 ### Setup

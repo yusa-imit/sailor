@@ -267,9 +267,9 @@ pub const PromptTemplate = struct {
 
         switch (type_info) {
             .@"struct" => |s| {
-                inline for (s.fields) |field| {
-                    if (std.mem.eql(u8, field.name, name)) {
-                        const field_value = @field(vars, field.name);
+                inline for (s.field_names) |field_name| {
+                    if (std.mem.eql(u8, field_name, name)) {
+                        const field_value = @field(vars, field_name);
                         return field_value;
                     }
                 }

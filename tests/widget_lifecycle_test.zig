@@ -48,11 +48,11 @@ fn detectLifecyclePattern(comptime Widget: type) LifecyclePattern {
 
         if (init_info != .@"fn") return .invalid;
 
-        const params = init_info.@"fn".params;
-        if (params.len == 0) return .invalid;
+        const param_types = init_info.@"fn".param_types;
+        if (param_types.len == 0) return .invalid;
 
         // Check if first parameter is Allocator
-        const first_param_type = params[0].type orelse return .invalid;
+        const first_param_type = param_types[0] orelse return .invalid;
         const is_allocator = first_param_type == std.mem.Allocator;
 
         if (is_allocator and has_deinit) {
@@ -111,7 +111,7 @@ test "data-driven widgets init without allocator" {
 
     // Init should NOT take Allocator as first parameter
     const init_info = @typeInfo(@TypeOf(List.init)).@"fn";
-    const first_param = init_info.params[0].type.?;
+    const first_param = init_info.param_types[0].?;
     try testing.expect(first_param != std.mem.Allocator);
 }
 
@@ -131,7 +131,7 @@ test "allocating widgets have init with allocator and deinit" {
 
     // Init should take Allocator as first parameter
     const init_info = @typeInfo(@TypeOf(Editor.init)).@"fn";
-    const first_param = init_info.params[0].type.?;
+    const first_param = init_info.param_types[0].?;
     try testing.expectEqual(std.mem.Allocator, first_param);
 }
 

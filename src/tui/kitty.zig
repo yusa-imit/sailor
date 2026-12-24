@@ -275,7 +275,7 @@ test "KittyImage: bytes per pixel" {
 
 test "KittyImage: validate dimensions" {
     // Valid RGBA image
-    const valid_pixels = [_]u8{0} ** (4 * 4 * 4); // 4x4 RGBA
+    const valid_pixels: [4 * 4 * 4]u8 = @splat(0); // 4x4 RGBA
     const valid_img = KittyImage{
         .width = 4,
         .height = 4,
@@ -285,7 +285,7 @@ test "KittyImage: validate dimensions" {
     try valid_img.validate();
 
     // Invalid: pixel buffer too small
-    const invalid_pixels = [_]u8{0} ** 10;
+    const invalid_pixels: [10]u8 = @splat(0);
     const invalid_img = KittyImage{
         .width = 4,
         .height = 4,
@@ -449,7 +449,7 @@ test "KittyEncoder: deleteAllImages" {
 }
 
 test "KittyEncoder: file transmission medium" {
-    const pixels = [_]u8{255} ** 16; // 2x2 RGBA
+    const pixels: [16]u8 = @splat(255); // 2x2 RGBA
     const img = KittyImage{
         .width = 2,
         .height = 2,
@@ -469,7 +469,7 @@ test "KittyEncoder: file transmission medium" {
 }
 
 test "KittyEncoder: shared memory transmission medium" {
-    const pixels = [_]u8{255} ** 16; // 2x2 RGBA
+    const pixels: [16]u8 = @splat(255); // 2x2 RGBA
     const img = KittyImage{
         .width = 2,
         .height = 2,
@@ -582,7 +582,7 @@ test "KittyEncoder: tall image (1x500 RGBA32)" {
 }
 
 test "KittyEncoder: custom chunk size" {
-    const pixels = [_]u8{255} ** (10 * 10 * 4); // 10x10 RGBA
+    const pixels: [10 * 10 * 4]u8 = @splat(255); // 10x10 RGBA
     const img = KittyImage{
         .width = 10,
         .height = 10,
@@ -666,7 +666,7 @@ pub const KittyGraphics = struct {
         _ = allocator;
 
         const image_id = options.image_id orelse 1;
-        const format_val = @intFromEnum(options.format);
+        const format_val = @backingInt(options.format);
 
         // Align to multiples of 3 so each chunk base64-encodes without padding
         // (avoids invalid concatenated base64 across chunk boundaries).

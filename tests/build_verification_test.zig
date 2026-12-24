@@ -12,7 +12,7 @@ test "build mode detection" {
 
     // Should be one of the valid modes
     const is_valid = switch (mode) {
-        .Debug, .ReleaseSafe, .ReleaseFast, .ReleaseSmall => true,
+        .debug, .safe, .fast, .small => true,
     };
 
     try testing.expect(is_valid);
@@ -23,7 +23,7 @@ test "optimization level is appropriate" {
 
     // Verify mode is one of the four valid build modes
     const is_valid = switch (mode) {
-        .Debug, .ReleaseSafe, .ReleaseFast, .ReleaseSmall => true,
+        .debug, .safe, .fast, .small => true,
     };
     try testing.expect(is_valid);
 }
@@ -51,17 +51,17 @@ test "target triple is valid" {
 }
 
 test "zig version meets minimum" {
-    // We require Zig 0.15.x
+    // We require Zig 0.17.x (`minimum_zig_version` in build.zig.zon)
     const version = builtin.zig_version;
 
     try testing.expect(version.major == 0);
-    try testing.expect(version.minor >= 15);
+    try testing.expect(version.minor >= 17);
 }
 
 test "safety checks enabled in safe modes" {
-    // Verify mode is valid and safe modes include Debug and ReleaseSafe
-    const is_safe_mode = builtin.mode == .Debug or builtin.mode == .ReleaseSafe;
-    const is_fast_mode = builtin.mode == .ReleaseFast or builtin.mode == .ReleaseSmall;
+    // Verify mode is valid and safe modes include debug and safe
+    const is_safe_mode = builtin.mode == .debug or builtin.mode == .safe;
+    const is_fast_mode = builtin.mode == .fast or builtin.mode == .small;
 
     // Mode must be either safe or fast
     try testing.expect(is_safe_mode or is_fast_mode);
@@ -77,8 +77,8 @@ test "libc linkage detection" {
 
 test "build mode categorization" {
     // Verify build mode can be categorized as debug or release
-    const is_debug = builtin.mode == .Debug;
-    const is_release = builtin.mode != .Debug;
+    const is_debug = builtin.mode == .debug;
+    const is_release = builtin.mode != .debug;
 
     // Must be exactly one category
     try testing.expect(is_debug != is_release);
@@ -93,8 +93,8 @@ test "PIE/PIC detection" {
 
 test "safe mode detection" {
     // Verify we can detect safe modes correctly
-    const has_safety = builtin.mode == .Debug or builtin.mode == .ReleaseSafe;
-    const no_safety = builtin.mode == .ReleaseFast or builtin.mode == .ReleaseSmall;
+    const has_safety = builtin.mode == .debug or builtin.mode == .safe;
+    const no_safety = builtin.mode == .fast or builtin.mode == .small;
 
     // Must be exactly one category
     try testing.expect(has_safety != no_safety);
@@ -165,11 +165,11 @@ test "compile-time reflection" {
         y: u32,
     };
 
-    const fields = @typeInfo(T).@"struct".fields;
+    const field_names = @typeInfo(T).@"struct".field_names;
 
-    try testing.expectEqual(2, fields.len);
-    try testing.expectEqualStrings("x", fields[0].name);
-    try testing.expectEqualStrings("y", fields[1].name);
+    try testing.expectEqual(2, field_names.len);
+    try testing.expectEqualStrings("x", field_names[0]);
+    try testing.expectEqualStrings("y", field_names[1]);
 }
 
 test "comptime execution limits" {

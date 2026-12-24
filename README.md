@@ -2,7 +2,7 @@
 
 > A Zig TUI framework and CLI toolkit with zero dependencies.
 
-sailor is a library for building terminal applications in Zig 0.16: a CLI layer (argument parsing,
+sailor is a library for building terminal applications in Zig 0.17: a CLI layer (argument parsing,
 styled output, REPL, progress bars, result formatters) and an immediate-mode, ratatui-style TUI
 core (cell buffer, constraint layout solver, themes, input handling) with 140 widget files.
 
@@ -20,7 +20,7 @@ core (cell buffer, constraint layout solver, themes, input handling) with 140 wi
 
 ## Requirements
 
-Zig **0.16.0** (`minimum_zig_version` in `build.zig.zon`). CI runs the tests on Linux x86_64,
+Zig **0.17.1** (`minimum_zig_version` in `build.zig.zon`). CI runs the tests on Linux x86_64,
 macOS ARM64 and Windows x86_64, and cross-compiles six targets on every pull request.
 
 ## Installation
@@ -60,7 +60,7 @@ pub fn main(init: std.process.Init) !void {
 }
 ```
 
-`main` takes `std.process.Init` because Zig 0.16 hands the binary its `gpa`, `io` and
+`main` takes `std.process.Init` because Zig 0.16 and later hand the binary its `gpa`, `io` and
 environment there. Anything in sailor that touches the clock, the filesystem or the terminal
 takes an `io: std.Io` argument, first after the receiver; libraries never construct one.
 

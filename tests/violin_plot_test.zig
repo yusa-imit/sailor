@@ -1371,7 +1371,7 @@ test "ViolinPlot.render with very small fractional values" {
 test "ViolinPlot.render series with one sample repeated many times" {
     var buf = try Buffer.init(testing.allocator, 50, 20);
     defer buf.deinit();
-    var values: [50]f32 = [_]f32{5.0} ** 50;
+    var values: [50]f32 = @splat(5.0);
     var series_arr = [_]ViolinSeries{.{ .label = "Repeat", .values = &values }};
     const vp = ViolinPlot.init().withSeries(&series_arr);
     const area = Rect{ .x = 0, .y = 0, .width = 50, .height = 20 };

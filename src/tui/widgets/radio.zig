@@ -214,6 +214,12 @@ pub const RadioGroup = struct {
 
 const testing = std.testing;
 
+/// `text` repeated `count` times, comptime-known so it can be joined with `++`.
+inline fn repeat(comptime text: []const u8, comptime count: usize) []const u8 {
+    const copies: [count][text.len]u8 = @splat(text[0..text.len].*);
+    return @ptrCast(&copies);
+}
+
 /// Assert `text` is drawn at (x, y) one codepoint per cell, every cell carrying `want`.
 fn expectText(buf: Buffer, x: u16, y: u16, text: []const u8, want: Style) !void {
     var view = try std.unicode.Utf8View.init(text);
@@ -415,10 +421,10 @@ test "radio: render draws indicators, labels, focus style, and help" {
     buf.check_invariants();
 
     try expectText(buf, 0, 0, "○ Choice A", focus); // focused row 0, unselected
-    try expectText(buf, 10, 0, " " ** 42, .{});
+    try expectText(buf, 10, 0, repeat(" ", 42), .{});
     try expectText(buf, 0, 1, "○ Choice B", .{});
-    try expectText(buf, 0, 2, " " ** 52, .{});
-    try expectText(buf, 0, 3, " " ** 52, .{});
+    try expectText(buf, 0, 2, repeat(" ", 52), .{});
+    try expectText(buf, 0, 3, repeat(" ", 52), .{});
     try expectText(buf, 0, 4, "↑/↓: Navigate | Enter/Space: Select | Esc: Clear", gray);
     try expectText(buf, 49, 4, "   ", .{});
 }
@@ -467,7 +473,7 @@ test "radio: custom styles replace the defaults on render" {
     try expectText(buf, 0, 0, "○ A", base);
     try expectText(buf, 0, 1, "● B", sel);
     try expectText(buf, 0, 2, "○ C", foc);
-    try expectText(buf, 0, 3, " " ** 6, base); // cleared with the group style
+    try expectText(buf, 0, 3, repeat(" ", 6), base); // cleared with the group style
 }
 
 test "radio: labels are clipped at the area width" {
@@ -479,7 +485,7 @@ test "radio: labels are clipped at the area width" {
     group.render(&buf, .{ .x = 0, .y = 0, .width = 7, .height = 1 });
 
     try expectText(buf, 0, 0, "○ Long ", focus);
-    try expectText(buf, 7, 0, " " ** 13, .{});
+    try expectText(buf, 7, 0, repeat(" ", 13), .{});
 }
 
 test "radio: multibyte labels are drawn as codepoints, not bytes" {
@@ -523,7 +529,7 @@ test "radio: help row takes the last row so one fewer item fits" {
 
     try expectText(buf, 0, 0, "○ A", focus);
     try expectText(buf, 0, 1, "↑/↓: Navigate | Enter/Sp", gray);
-    try expectText(buf, 0, 2, " " ** 24, .{});
+    try expectText(buf, 0, 2, repeat(" ", 24), .{});
 }
 
 test "radio: without help every row up to the height shows an item" {
@@ -536,7 +542,7 @@ test "radio: without help every row up to the height shows an item" {
 
     try expectText(buf, 0, 0, "○ A", focus);
     try expectText(buf, 0, 1, "○ B", .{});
-    try expectText(buf, 0, 2, " " ** 8, .{});
+    try expectText(buf, 0, 2, repeat(" ", 8), .{});
 }
 
 test "radio: render honours the area origin and clears only inside it" {
@@ -547,7 +553,7 @@ test "radio: render honours the area origin and clears only inside it" {
     defer buf.deinit();
     group.render(&buf, .{ .x = 2, .y = 1, .width = 4, .height = 2 });
 
-    try expectText(buf, 0, 0, " " ** 8, .{});
+    try expectText(buf, 0, 0, repeat(" ", 8), .{});
     try expectText(buf, 0, 1, "  ", .{});
     try expectText(buf, 2, 1, "○ Q", focus);
     try expectText(buf, 5, 1, " ", gray);
@@ -577,7 +583,7 @@ test "radio: empty group renders only the help line" {
     defer buf.deinit();
     group.render(&buf, .{ .x = 0, .y = 0, .width = 14, .height = 2 });
 
-    try expectText(buf, 0, 0, " " ** 14, .{});
+    try expectText(buf, 0, 0, repeat(" ", 14), .{});
     try expectText(buf, 0, 1, "↑/↓: Navigate ", gray);
 }
 
@@ -592,7 +598,7 @@ test "radio: block draws border and title, items and help go inside" {
 
     try expectText(buf, 0, 0, "┌─Pick", .{});
     try expectText(buf, 29, 0, "┐", .{});
-    try expectText(buf, 0, 5, "└" ++ "─" ** 28 ++ "┘", .{});
+    try expectText(buf, 0, 5, "└" ++ repeat("─", 28) ++ "┘", .{});
     try expectText(buf, 0, 2, "│", .{});
     try expectText(buf, 29, 4, "│", .{});
     try expectText(buf, 1, 1, "○ Option", focus);

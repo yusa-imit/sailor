@@ -682,7 +682,7 @@ test "termcap: handles very long terminal name" {
     var mock_fs = MockFS.init(allocator);
     defer mock_fs.deinit();
 
-    const long_name = "x" ** 1000; // 1000 characters
+    const long_name = &@as([1000]u8, @splat('x')); // 1000 characters
     const result = sailor.termcap.TermInfo.loadWithFS(allocator, long_name, &mock_fs);
     try testing.expectError(error.TerminalNotFound, result);
 }

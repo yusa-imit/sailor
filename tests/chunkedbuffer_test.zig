@@ -592,7 +592,7 @@ test "ChunkedBuffer does not render beyond buffer bounds" {
 
     const Ctx = struct {
         fn callback(line_index: usize, writer: anytype) !void {
-            try writer.writeAll("X" ** 200); // Very long line
+            try writer.writeAll(&@as([200]u8, @splat('X'))); // Very long line
             _ = line_index;
         }
     };

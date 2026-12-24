@@ -171,7 +171,7 @@ test "Callback - one-shot callback fires once at correct time" {
 test "Callback - repeating callback fires multiple times" {
     const CallbackContext = struct {
         fired_count: u32 = 0,
-        elapsed_times: [5]u64 = [_]u64{0} ** 5,
+        elapsed_times: [5]u64 = @splat(0),
 
         fn callback(ctx: *anyopaque, elapsed_ms: u64) void {
             const self: *@This() = @ptrCast(@alignCast(ctx));
@@ -719,7 +719,7 @@ test "Timer pool - query active timer count" {
 
 test "Timer pool - priority ordering (earliest fires first)" {
     const PriorityContext = struct {
-        fire_order: [3]u8 = [_]u8{0} ** 3,
+        fire_order: [3]u8 = @splat(0),
         fire_index: u8 = 0,
     };
 

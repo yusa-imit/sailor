@@ -656,7 +656,7 @@ test "autocomplete: fuzzy match is case insensitive in both directions" {
 
 test "autocomplete: very long matching candidates are still matches" {
     // Regression: the length penalty used to push the score below zero past ~110 bytes.
-    const long = "a" ** 300;
+    const long = &@as([300]u8, @splat('a'));
     try testing.expect(Autocomplete.fuzzyMatch("a", long) > 0.0);
     var ac = Autocomplete.init(testing.allocator);
     defer ac.deinit();

@@ -2,7 +2,7 @@
     .name = .sailor,
     .version = "3.1.0",
     .fingerprint = 0xc3ab6d84dcf37fe7,
-    .minimum_zig_version = "0.16.0",
+    .minimum_zig_version = "0.17.1",
     .paths = .{
         "build.zig",
         "build.zig.zon",

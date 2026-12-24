@@ -409,7 +409,7 @@ test "EditableTable: currentCell follows the cursor and is null out of range" {
 }
 
 test "EditableTable: startEdit copies the cell text and enters edit mode" {
-    var edit_buf = [_]u8{0} ** 32;
+    var edit_buf: [32]u8 = @splat(0);
     var table = tableWith(&edit_buf);
     try testing.expectEqualStrings("", table.editText());
 
@@ -429,7 +429,7 @@ test "EditableTable: startEdit without an edit buffer does nothing" {
 
 test "EditableTable: startEdit cuts long text on a character boundary" {
     const rows = [_][]const []const u8{&[_][]const u8{ "aé", "世界" }};
-    var edit_buf = [_]u8{0} ** 4;
+    var edit_buf: [4]u8 = @splat(0);
     var table = EditableTable{ .headers = &two_headers, .rows = &rows, .edit_buffer = &edit_buf };
 
     // "aé" is 3 bytes: a 2-byte buffer would split the 2-byte é.
@@ -444,7 +444,7 @@ test "EditableTable: startEdit cuts long text on a character boundary" {
 }
 
 test "EditableTable: startEdit again restarts from the cell, discarding typed text" {
-    var edit_buf = [_]u8{0} ** 32;
+    var edit_buf: [32]u8 = @splat(0);
     var table = tableWith(&edit_buf);
     table.startEdit();
     table.insertChar('!');
@@ -457,7 +457,7 @@ test "EditableTable: startEdit again restarts from the cell, discarding typed te
 
 test "EditableTable: insertChar appends and ignores input once the buffer is full" {
     const rows = [_][]const []const u8{&[_][]const u8{ "", "" }};
-    var edit_buf = [_]u8{0} ** 3;
+    var edit_buf: [3]u8 = @splat(0);
     var table = EditableTable{ .headers = &two_headers, .rows = &rows, .edit_buffer = &edit_buf };
     table.startEdit();
 
@@ -468,7 +468,7 @@ test "EditableTable: insertChar appends and ignores input once the buffer is ful
 }
 
 test "EditableTable: insertChar and deleteChar are ignored when not editing" {
-    var edit_buf = [_]u8{0} ** 8;
+    var edit_buf: [8]u8 = @splat(0);
     var table = tableWith(&edit_buf);
 
     table.insertChar('X');
@@ -480,7 +480,7 @@ test "EditableTable: insertChar and deleteChar are ignored when not editing" {
 }
 
 test "EditableTable: deleteChar removes one character and stops at empty" {
-    var edit_buf = [_]u8{0} ** 32;
+    var edit_buf: [32]u8 = @splat(0);
     var table = tableWith(&edit_buf);
     table.startEdit();
 
@@ -494,7 +494,7 @@ test "EditableTable: deleteChar removes one character and stops at empty" {
 
 test "EditableTable: deleteChar removes a whole multibyte character" {
     const rows = [_][]const []const u8{&[_][]const u8{ "aé世", "😀" }};
-    var edit_buf = [_]u8{0} ** 16;
+    var edit_buf: [16]u8 = @splat(0);
     var table = EditableTable{ .headers = &two_headers, .rows = &rows, .edit_buffer = &edit_buf };
     table.startEdit();
 
@@ -510,7 +510,7 @@ test "EditableTable: deleteChar removes a whole multibyte character" {
 }
 
 test "EditableTable: confirmEdit and cancelEdit both leave edit mode, rows stay untouched" {
-    var edit_buf = [_]u8{0} ** 32;
+    var edit_buf: [32]u8 = @splat(0);
     var table = tableWith(&edit_buf);
 
     table.startEdit();
@@ -547,7 +547,7 @@ test "EditableTable: builders replace only their own field" {
 test "EditableTable: render draws header, rows and the selected cell exactly" {
     var buf = try Buffer.init(testing.allocator, 20, 5);
     defer buf.deinit();
-    var edit_buf = [_]u8{0} ** 8;
+    var edit_buf: [8]u8 = @splat(0);
 
     tableWith(&edit_buf).render(&buf, full(20, 5));
 
@@ -594,7 +594,7 @@ test "EditableTable: selection outside the rows highlights nothing" {
 test "EditableTable: the editing cell shows the edit text in editing_style" {
     var buf = try Buffer.init(testing.allocator, 20, 3);
     defer buf.deinit();
-    var edit_buf = [_]u8{0} ** 8;
+    var edit_buf: [8]u8 = @splat(0);
     var table = tableWith(&edit_buf);
     table.startEdit();
     table.insertChar('!');
@@ -610,7 +610,7 @@ test "EditableTable: the editing cell shows the edit text in editing_style" {
 test "EditableTable: after confirm the cell shows the stored text and selected style again" {
     var buf = try Buffer.init(testing.allocator, 20, 3);
     defer buf.deinit();
-    var edit_buf = [_]u8{0} ** 8;
+    var edit_buf: [8]u8 = @splat(0);
     var table = tableWith(&edit_buf);
     table.startEdit();
     table.insertChar('!');
@@ -737,7 +737,7 @@ test "EditableTable: block keeps its borders and the table stays inside" {
 test "EditableTable: degenerate areas and tables draw nothing" {
     var buf = try Buffer.init(testing.allocator, 10, 5);
     defer buf.deinit();
-    var edit_buf = [_]u8{0} ** 8;
+    var edit_buf: [8]u8 = @splat(0);
     const table = tableWith(&edit_buf);
 
     table.render(&buf, full(0, 5));

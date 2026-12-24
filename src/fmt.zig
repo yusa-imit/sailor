@@ -113,7 +113,7 @@ fn table_config_valid(columns: usize, config: TableConfig) bool {
 
 /// Write `count` copies of byte `' '` in chunks (one `writeAll` per 64 bytes).
 fn write_spaces(writer: anytype, count: usize) !void {
-    const chunk = " " ** 64;
+    const chunk = &@as([64]u8, @splat(' '));
     var remaining = count;
     while (remaining > 0) {
         const step = @min(remaining, chunk.len);

@@ -543,7 +543,7 @@ test "multicursor very long line" {
     var mc = try MultiCursor.init(allocator);
     defer mc.deinit();
 
-    const long_line = "a" ** 10000;
+    const long_line = &@as([10000]u8, @splat('a'));
     try mc.setText(long_line);
 
     try mc.addCursor(.{ .line = 0, .col = 5000 });

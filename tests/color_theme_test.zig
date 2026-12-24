@@ -76,7 +76,7 @@ test "ColorTheme.dark creates dark theme preset" {
         .basic => |c| {
             try std.testing.expect(
                 c == .white or c == .bright_white or
-                    @intFromEnum(c) >= 8, // bright variants
+                    @backingInt(c) >= 8, // bright variants
             );
         },
         .rgb => |rgb| {
@@ -114,7 +114,7 @@ test "ColorTheme.light creates light theme preset" {
         .basic => |c| {
             try std.testing.expect(
                 c == .black or c == .bright_black or
-                    @intFromEnum(c) < 8, // non-bright variants
+                    @backingInt(c) < 8, // non-bright variants
             );
         },
         .rgb => |rgb| {
@@ -200,7 +200,7 @@ test "ColorTheme.detectFromTerminal with mock light background" {
     switch (theme.foreground) {
         .default => {}, // acceptable fallback
         .basic => |c| {
-            try std.testing.expect(@intFromEnum(c) < 8 or c == .black);
+            try std.testing.expect(@backingInt(c) < 8 or c == .black);
         },
         .rgb => |rgb| {
             const brightness = @as(u16, rgb.r) + @as(u16, rgb.g) + @as(u16, rgb.b);
@@ -231,7 +231,7 @@ test "ColorTheme.detectFromTerminal with mock dark background" {
     switch (theme.foreground) {
         .default => {}, // acceptable fallback
         .basic => |c| {
-            try std.testing.expect(@intFromEnum(c) >= 8 or c == .white);
+            try std.testing.expect(@backingInt(c) >= 8 or c == .white);
         },
         .rgb => |rgb| {
             const brightness = @as(u16, rgb.r) + @as(u16, rgb.g) + @as(u16, rgb.b);
@@ -615,7 +615,7 @@ fn expectBlueIsh(color: Color) !void {
 }
 
 fn colorEqual(a: Color, b: Color) bool {
-    if (@intFromEnum(a) != @intFromEnum(b)) return false;
+    if (@backingInt(a) != @backingInt(b)) return false;
 
     return switch (a) {
         .default => true,

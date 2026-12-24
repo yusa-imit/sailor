@@ -196,7 +196,7 @@ test "renderAnsiArt produces non-empty output" {
     var buf: [4096]u8 = undefined;
     var stream: std.Io.Writer = .fixed(&buf);
 
-    const pixels = [_]u8{255} ** (2 * 2 * 3);
+    const pixels: [2 * 2 * 3]u8 = @splat(255);
     try renderAnsiArt(std.testing.allocator, &pixels, 2, 2, .{}, &stream);
 
     try std.testing.expect(stream.buffered().len > 0);
@@ -209,7 +209,7 @@ test "renderImage with zero width returns error" {
     var buf: [256]u8 = undefined;
     var stream: std.Io.Writer = .fixed(&buf);
 
-    const pixels = [_]u8{0} ** 12;
+    const pixels: [12]u8 = @splat(0);
     const result = renderImage(
         std.testing.allocator,
         &environ_map,
@@ -231,7 +231,7 @@ test "renderImage with zero height returns error" {
     var buf: [256]u8 = undefined;
     var stream: std.Io.Writer = .fixed(&buf);
 
-    const pixels = [_]u8{0} ** 12;
+    const pixels: [12]u8 = @splat(0);
     const result = renderImage(
         std.testing.allocator,
         &environ_map,
@@ -253,7 +253,7 @@ test "renderImage with too-small pixel buffer returns error" {
     var buf: [256]u8 = undefined;
     var stream: std.Io.Writer = .fixed(&buf);
 
-    const pixels = [_]u8{0} ** 3; // only 1 pixel, but we claim 4x4
+    const pixels: [3]u8 = @splat(0); // only 1 pixel, but we claim 4x4
     const result = renderImage(
         std.testing.allocator,
         &environ_map,

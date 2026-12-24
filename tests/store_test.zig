@@ -490,7 +490,7 @@ test "Store with many subscribers" {
     );
     defer store.deinit(allocator);
 
-    var counts: [10]i32 = [_]i32{0} ** 10;
+    var counts: [10]i32 = @splat(0);
 
     const listener = struct {
         fn callback(_: CounterState, ctx: ?*anyopaque) void {

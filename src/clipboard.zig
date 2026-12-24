@@ -865,7 +865,7 @@ test "write exactly fills buffer" {
     // OSC overhead: \x1b]52;c; (7 bytes) + \x07 (1 byte) = 8 bytes
     // Base64 overhead: ~33% increase
     // Safe size: 150 bytes should encode to ~200 bytes + overhead
-    const text = "A" ** 150;
+    const text = &@as([150]u8, @splat('A'));
 
     try Clipboard.write(&stream, text, .clipboard);
 
@@ -878,7 +878,7 @@ test "write exceeds buffer capacity" {
     var stream: std.Io.Writer = .fixed(&buf);
 
     // This should fail because encoded output exceeds 64 bytes
-    const text = "A" ** 100;
+    const text = &@as([100]u8, @splat('A'));
 
     const result = Clipboard.write(&stream, text, .clipboard);
     try testing.expectError(error.WriteFailed, result);

@@ -113,7 +113,7 @@ test "env.get returns empty string when env var is empty" {
 
 test "env.get handles long env var values" {
     const allocator = std.testing.allocator;
-    const long_value = "a" ** 1000;
+    const long_value = &@as([1000]u8, @splat('a'));
 
     try env_setenv("LONG_VAR", long_value, true);
     defer _ = env_unsetenv("LONG_VAR") catch {};

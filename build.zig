@@ -724,7 +724,7 @@ pub fn build(b: *std.Build) void {
         .root_module = b.createModule(.{
             .root_source_file = b.path("build_support/tidy.zig"),
             .target = b.graph.host,
-            .optimize = .Debug,
+            .optimize = .debug,
         }),
     });
 
@@ -733,7 +733,7 @@ pub fn build(b: *std.Build) void {
         .root_module = b.createModule(.{
             .root_source_file = b.path("build_support/tidy_main.zig"),
             .target = b.graph.host,
-            .optimize = .Debug,
+            .optimize = .debug,
         }),
     });
 
@@ -1975,7 +1975,7 @@ fn add_benchmarks(
         .root_module = b.createModule(.{
             .root_source_file = b.path("benchmarks/large_data_bench.zig"),
             .target = target,
-            .optimize = .ReleaseFast, // Use optimized build for accurate benchmarks
+            .optimize = .fast, // Use optimized build for accurate benchmarks
         }),
     });
     large_data_bench_exe.root_module.addImport("sailor", sailor_module);

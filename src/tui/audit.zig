@@ -304,7 +304,7 @@ pub const AuditLogger = struct {
 
     fn shouldLog(self: *AuditLogger, event_type: AuditEntry.EventType, severity: AuditEntry.Severity, user_id: ?[]const u8) bool {
         // Check severity
-        if (@intFromEnum(severity) < @intFromEnum(self.filter.min_severity)) return false;
+        if (@backingInt(severity) < @backingInt(self.filter.min_severity)) return false;
 
         // Check excluded event types
         if (self.filter.exclude_event_types) |excluded| {

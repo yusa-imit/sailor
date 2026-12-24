@@ -430,7 +430,7 @@ test "startEdit — enters edit mode" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -444,7 +444,7 @@ test "startEdit — copies field value to edit buffer" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -458,7 +458,7 @@ test "startEdit — on read-only field is no-op" {
     var fields = [_]Field{
         .{ .key = "id", .value = "12345", .is_editable = false },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -471,7 +471,7 @@ test "insertChar — appends character to edit buffer" {
     var fields = [_]Field{
         .{ .key = "name", .value = "" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -485,7 +485,7 @@ test "deleteChar — removes last character from edit buffer" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -499,7 +499,7 @@ test "confirmEdit — exits edit mode" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -514,7 +514,7 @@ test "cancelEdit — exits edit mode" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -528,7 +528,7 @@ test "editText — returns empty string when not editing" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -541,7 +541,7 @@ test "isValid — returns true when validate is null" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -556,7 +556,7 @@ test "isValid — calls validate function" {
     var fields = [_]Field{
         .{ .key = "email", .value = "test@example.com" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
 
     const validator = struct {
         fn validate(_: []const u8, value: []const u8) ValidationResult {
@@ -578,7 +578,7 @@ test "isValid — returns false for invalid values" {
     var fields = [_]Field{
         .{ .key = "email", .value = "invalid" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
 
     const validator = struct {
         fn validate(_: []const u8, value: []const u8) ValidationResult {
@@ -600,7 +600,7 @@ test "read-only field — startEdit is no-op" {
     var fields = [_]Field{
         .{ .key = "id", .value = "12345", .is_editable = false },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -625,7 +625,7 @@ test "render — zero area is safe" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -640,7 +640,7 @@ test "render — zero height is safe" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -652,7 +652,7 @@ test "render — zero height is safe" {
 }
 
 test "render — empty fields is safe" {
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &.{},
         .edit_buffer = &edit_buf,
@@ -680,7 +680,7 @@ test "withValidate — sets validation function" {
     var fields = [_]Field{
         .{ .key = "email", .value = "test@example.com" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
 
     const validator = struct {
         fn validate(_: []const u8, value: []const u8) ValidationResult {
@@ -829,7 +829,7 @@ test "render — editing shows edit buffer in editing style, invalid in error st
     var fields = [_]Field{
         .{ .key = "k", .value = "abcdef" },
     };
-    var edit_buf = [_]u8{0} ** 16;
+    var edit_buf: [16]u8 = @splat(0);
     var editor = RecordEditor{ .fields = &fields, .edit_buffer = &edit_buf, .key_width = 2 };
     editor.startEdit();
     editor.deleteChar();
@@ -852,7 +852,7 @@ test "deleteChar — removes a whole multibyte character" {
     var fields = [_]Field{
         .{ .key = "k", .value = "a日" },
     };
-    var edit_buf = [_]u8{0} ** 16;
+    var edit_buf: [16]u8 = @splat(0);
     var editor = RecordEditor{ .fields = &fields, .edit_buffer = &edit_buf };
     editor.startEdit();
     try std.testing.expectEqual(@as(usize, 4), editor.edit_len);
@@ -867,7 +867,7 @@ test "startEdit — long multibyte value is cut on a character boundary" {
     var fields = [_]Field{
         .{ .key = "k", .value = "ab日本" },
     };
-    var edit_buf = [_]u8{0} ** 4;
+    var edit_buf: [4]u8 = @splat(0);
     var editor = RecordEditor{ .fields = &fields, .edit_buffer = &edit_buf };
     editor.startEdit();
     // Buffer holds 4 bytes: "ab" plus one byte of the 3-byte glyph; that partial glyph is dropped.

@@ -705,7 +705,7 @@ test "EventBus - subscribe from multiple threads, no race conditions" {
     const num_threads = 10;
 
     var mutex: std.Io.Mutex = .init;
-    var counters: [num_threads]usize = [_]usize{0} ** num_threads;
+    var counters: [num_threads]usize = @splat(0);
 
     const callback = struct {
         fn call(ctx: ?*anyopaque, _: Event) void {
@@ -1119,7 +1119,7 @@ test "EventBus - 1000+ subscribers on single topic, all invoked" {
     defer bus.deinit();
 
     const num_subscribers = 1000;
-    var counters: [num_subscribers]usize = [_]usize{0} ** num_subscribers;
+    var counters: [num_subscribers]usize = @splat(0);
 
     const callback = struct {
         fn call(ctx: ?*anyopaque, _: Event) void {

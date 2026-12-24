@@ -19,7 +19,7 @@ test "ConfigEditor (via sailor module): full edit-confirm workflow" {
     };
     var editor = ConfigEditor.init(&nodes).withSelected(0);
 
-    var edit_buf = [_]u8{0} ** 32;
+    var edit_buf: [32]u8 = @splat(0);
     editor.edit_buffer = &edit_buf;
 
     editor.startEdit();
@@ -45,7 +45,7 @@ test "ConfigEditor (via sailor module): render after cancelled edit does not cra
     };
     var editor = ConfigEditor.init(&nodes).withSelected(0);
 
-    var edit_buf = [_]u8{0} ** 32;
+    var edit_buf: [32]u8 = @splat(0);
     editor.edit_buffer = &edit_buf;
 
     editor.startEdit();

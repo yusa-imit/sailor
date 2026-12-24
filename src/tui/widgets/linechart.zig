@@ -852,7 +852,7 @@ test "LineChart.render survives labels and names longer than u16" {
     var buf = try Buffer.init(testing.allocator, 30, 10);
     defer buf.deinit();
 
-    const long = [_]u8{'x'} ** 70000;
+    const long: [70000]u8 = @splat('x');
     const data = [_]f64{ 1.0, 2.0 };
     const series = [_]LineChart.Series{.{ .name = &long, .data = &data }};
     const labels = [_][]const u8{ &long, "ok" };

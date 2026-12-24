@@ -29,7 +29,7 @@ pub const Priority = enum(u8) {
     high = 2,
 
     fn compare(_: void, a: Priority, b: Priority) std.math.Order {
-        return std.math.order(@intFromEnum(b), @intFromEnum(a)); // Higher priority first
+        return std.math.order(@backingInt(b), @backingInt(a)); // Higher priority first
     }
 };
 
@@ -151,7 +151,7 @@ pub const TaskRunner = struct {
     fn sortByPriority(self: *TaskRunner) void {
         std.mem.sort(Task, self.tasks.items, {}, struct {
             fn lessThan(_: void, a: Task, b: Task) bool {
-                return @intFromEnum(a.priority) > @intFromEnum(b.priority);
+                return @backingInt(a.priority) > @backingInt(b.priority);
             }
         }.lessThan);
     }

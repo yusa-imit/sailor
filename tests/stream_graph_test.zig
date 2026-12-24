@@ -207,7 +207,7 @@ test "StreamGraph.layerCount with 5 layers returns 5" {
     var layers: [5]StreamLayer = undefined;
     var values_array: [5][10]f32 = undefined;
     for (0..5) |i| {
-        values_array[i] = [_]f32{1.0} ** 10;
+        values_array[i] = @splat(1.0);
         layers[i] = .{ .label = "L", .values = &values_array[i] };
     }
     const sg = StreamGraph.init().withLayers(&layers);
@@ -218,7 +218,7 @@ test "StreamGraph.layerCount with exactly MAX_LAYERS=8 returns 8" {
     var layers: [8]StreamLayer = undefined;
     var values_array: [8][10]f32 = undefined;
     for (0..8) |i| {
-        values_array[i] = [_]f32{1.0} ** 10;
+        values_array[i] = @splat(1.0);
         layers[i] = .{ .label = "L", .values = &values_array[i] };
     }
     const sg = StreamGraph.init().withLayers(&layers);
@@ -229,7 +229,7 @@ test "StreamGraph.layerCount caps at MAX_LAYERS when 10 layers provided" {
     var layers: [10]StreamLayer = undefined;
     var values_array: [10][10]f32 = undefined;
     for (0..10) |i| {
-        values_array[i] = [_]f32{1.0} ** 10;
+        values_array[i] = @splat(1.0);
         layers[i] = .{ .label = "L", .values = &values_array[i] };
     }
     const sg = StreamGraph.init().withLayers(&layers);

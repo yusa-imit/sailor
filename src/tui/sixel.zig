@@ -392,7 +392,7 @@ fn octreeQuantize(allocator: Allocator, colors: []const SixelImage.Color, max_pa
     const root = try allocator.create(OctreeNode);
     defer freeOctree(allocator, root);
     root.* = .{
-        .children = [_]?*OctreeNode{null} ** 8,
+        .children = @splat(null),
         .color_sum = .{ .r = 0, .g = 0, .b = 0 },
         .pixel_count = 0,
         .is_leaf = false,
@@ -470,7 +470,7 @@ fn insertOctreeColor(
     if (node.children[idx] == null) {
         const child = try allocator.create(OctreeNode);
         child.* = .{
-            .children = [_]?*OctreeNode{null} ** 8,
+            .children = @splat(null),
             .color_sum = .{ .r = 0, .g = 0, .b = 0 },
             .pixel_count = 0,
             .is_leaf = false,
