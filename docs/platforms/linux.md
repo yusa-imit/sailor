@@ -7,7 +7,7 @@ This guide covers using sailor on Linux distributions, including terminal emulat
 ### Prerequisites
 
 - **Linux kernel 4.4+** (most distros from 2016+)
-- **Zig 0.15.2+** ([download](https://ziglang.org/download/) or distro package manager)
+- **Zig 0.17.1+** ([download](https://ziglang.org/download/) or distro package manager)
 - Modern terminal emulator (see recommendations below)
 
 ### Installation

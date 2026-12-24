@@ -7,7 +7,7 @@ This guide covers using sailor on macOS (10.15+), including terminal emulator co
 ### Prerequisites
 
 - **macOS 10.15 Catalina** or later (Intel or Apple Silicon)
-- **Zig 0.15.2+** ([download](https://ziglang.org/download/) or `brew install zig`)
+- **Zig 0.17.1+** ([download](https://ziglang.org/download/) or `brew install zig`)
 - **Terminal.app**, **iTerm2**, or modern terminal emulator
 
 ### Installation
