@@ -8,8 +8,8 @@ consumer has to change code. History before v3.0.0 is summarised in
 
 ## [4.0.0] - 2026-12-24
 
-Zig 0.17.1 toolchain. The major version is for the compiler requirement only: no public name,
-signature or type changed since v3.1.0. A project on Zig 0.16 stays on v3.1.0.
+Zig 0.17.1 toolchain. A project on Zig 0.16 stays on v3.1.0. Besides the compiler requirement,
+two signatures changed since v3.1.0; see Breaking under Changed.
 
 ### Fixed
 
@@ -48,7 +48,9 @@ signature or type changed since v3.1.0. A project on Zig 0.16 stays on v3.1.0.
 
 ### Changed
 
-- **Breaking**: the minimum Zig version is now 0.17.1 (was 0.16.0). sailor's own API is unchanged.
+- **Breaking**: the minimum Zig version is now 0.17.1 (was 0.16.0).
+- **Breaking**: `Menu.render` and `Markdown.render` return `void` instead of `!void`. Remove the
+  `try` or `catch` at the call.
 - Canvas, line chart, radar chart, parallel coordinates, slope chart and chord diagram draw
   lines through one bounded `LineIter`.
 - `FocusManager.focusPrev`, `Workspace.focusNext`/`focusPrev`, `AsyncValidator.getResultWithTimeout`
