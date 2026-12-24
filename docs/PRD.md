@@ -1,7 +1,7 @@
 # Sailor — Product Requirements Document
 
 > **sailor**: Zig TUI framework & CLI toolkit
-> Version: 3.1.0 | Language: Zig 0.17.1 | License: MIT
+> Version: 4.0.0 | Language: Zig 0.17.1 | License: MIT
 
 ---
 
