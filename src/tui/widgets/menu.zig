@@ -954,7 +954,7 @@ test "menu render skips control bytes and keeps malformed bytes visible" {
 }
 
 test "menu render survives labels longer than a u16" {
-    const long_label = "a" ** 70_000;
+    const long_label = &@as([70_000]u8, @splat('a'));
     const subitems = [_]Menu.MenuItem{.{ .label = "New" }};
     const items = [_]Menu.MenuItem{.{ .label = long_label, .submenu = &subitems }};
     var menu = Menu.init(&items);

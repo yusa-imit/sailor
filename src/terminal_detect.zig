@@ -722,7 +722,7 @@ test "very long env var value does not crash" {
     const Ctx = struct {
         fn getenv(key: []const u8) ?[]const u8 {
             if (std.mem.eql(u8, key, "TERM")) {
-                return "x" ** 2048; // Very long value
+                return &@as([2048]u8, @splat('x')); // Very long value
             }
             return null;
         }

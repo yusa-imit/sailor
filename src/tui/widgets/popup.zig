@@ -308,7 +308,7 @@ test "Popup.calculateArea auto-size fits content plus padding" {
 }
 
 test "Popup.calculateArea auto-size is capped at 80 percent of the parent" {
-    const long = "x" ** 200;
+    const long = &@as([200]u8, @splat('x'));
     var popup = Popup.init(long);
     popup.setSize(0, 0);
 

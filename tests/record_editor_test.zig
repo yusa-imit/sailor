@@ -216,7 +216,7 @@ test "startEdit — enters edit mode" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -230,7 +230,7 @@ test "startEdit — copies field value to edit buffer" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -244,7 +244,7 @@ test "startEdit — on read-only field is no-op" {
     var fields = [_]Field{
         .{ .key = "id", .value = "12345", .is_editable = false },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -258,7 +258,7 @@ test "startEdit — clears previous edit buffer" {
         .{ .key = "name", .value = "Alice" },
         .{ .key = "age", .value = "30" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -278,7 +278,7 @@ test "insertChar — appends character to edit buffer" {
     var fields = [_]Field{
         .{ .key = "name", .value = "" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -292,7 +292,7 @@ test "insertChar — multiple chars build up string" {
     var fields = [_]Field{
         .{ .key = "name", .value = "" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -310,7 +310,7 @@ test "insertChar — respects buffer length limit" {
     var fields = [_]Field{
         .{ .key = "name", .value = "" },
     };
-    var edit_buf = [_]u8{0} ** 5;
+    var edit_buf: [5]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -334,7 +334,7 @@ test "deleteChar — removes last character from edit buffer" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -348,7 +348,7 @@ test "deleteChar — multiple times empties buffer" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Hi" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -363,7 +363,7 @@ test "deleteChar — on empty buffer is safe" {
     var fields = [_]Field{
         .{ .key = "name", .value = "" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -381,7 +381,7 @@ test "confirmEdit — exits edit mode" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -396,7 +396,7 @@ test "confirmEdit — when not editing is safe" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -413,7 +413,7 @@ test "cancelEdit — exits edit mode" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -427,7 +427,7 @@ test "cancelEdit — when not editing is safe" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -444,7 +444,7 @@ test "editText — returns empty string when not editing" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -457,7 +457,7 @@ test "editText — returns current edit content when editing" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -476,7 +476,7 @@ test "isValid — returns true when validate is null" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -491,7 +491,7 @@ test "isValid — calls validate function" {
     var fields = [_]Field{
         .{ .key = "email", .value = "test@example.com" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
 
     const validator = struct {
         fn validate(_: []const u8, value: []const u8) ValidationResult {
@@ -513,7 +513,7 @@ test "isValid — returns false for invalid values" {
     var fields = [_]Field{
         .{ .key = "email", .value = "invalid" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
 
     const validator = struct {
         fn validate(_: []const u8, value: []const u8) ValidationResult {
@@ -535,7 +535,7 @@ test "isValid — validation receives key and value" {
     var fields = [_]Field{
         .{ .key = "port", .value = "8080" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
 
     const validator = struct {
         fn validate(key: []const u8, value: []const u8) ValidationResult {
@@ -566,7 +566,7 @@ test "read-only field — startEdit is no-op" {
     var fields = [_]Field{
         .{ .key = "id", .value = "12345", .is_editable = false },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -607,7 +607,7 @@ test "render — zero area is safe" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -621,7 +621,7 @@ test "render — zero height is safe" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -632,7 +632,7 @@ test "render — zero height is safe" {
 }
 
 test "render — empty fields is safe" {
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &.{},
         .edit_buffer = &edit_buf,
@@ -650,7 +650,7 @@ test "render — selected field uses selected_style" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -668,7 +668,7 @@ test "render — editing field uses editing_style" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -684,7 +684,7 @@ test "render — read-only field uses readonly_style" {
     var fields = [_]Field{
         .{ .key = "id", .value = "12345", .is_editable = false },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -699,7 +699,7 @@ test "render — normal field uses normal_style" {
     var fields = [_]Field{
         .{ .key = "name", .value = "Alice" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var editor = RecordEditor{
         .fields = &fields,
         .edit_buffer = &edit_buf,
@@ -714,7 +714,7 @@ test "render — invalid field uses error_style" {
     var fields = [_]Field{
         .{ .key = "email", .value = "invalid" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
 
     const validator = struct {
         fn validate(_: []const u8, value: []const u8) ValidationResult {
@@ -754,7 +754,7 @@ test "withValidate — sets validation function" {
     var fields = [_]Field{
         .{ .key = "email", .value = "test@example.com" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
 
     const validator = struct {
         fn validate(_: []const u8, value: []const u8) ValidationResult {

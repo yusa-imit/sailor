@@ -408,8 +408,8 @@ test "HttpClient - render with block insets content" {
     client.render(&buffer, .{ .x = 0, .y = 0, .width = 30, .height = 6 });
 
     try std.testing.expectEqual(@as(u21, '┌'), buffer.getChar(0, 0));
-    try expectRow(buffer, 1, "│URL: a.io" ++ " " ** 19 ++ "│");
-    try expectRow(buffer, 2, "│State: Idle" ++ " " ** 17 ++ "│");
+    try expectRow(buffer, 1, "│URL: a.io" ++ @as([19]u8, @splat(' ')) ++ "│");
+    try expectRow(buffer, 2, "│State: Idle" ++ @as([17]u8, @splat(' ')) ++ "│");
 }
 
 test "HttpClient - render clips to a narrow area, not the buffer" {

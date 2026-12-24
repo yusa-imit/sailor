@@ -777,8 +777,8 @@ fn fuzzRender(_: void, smith: *testing.Smith) anyerror!void {
     }
     const labels = [_][]const u8{ "", "a", "label", "αβγ" };
     var heatmap = Heatmap{ .data = rows[0..nrows] };
-    heatmap.gradient = @enumFromInt(smith.valueRangeAtMost(u8, 0, 4));
-    heatmap.cell_mode = @enumFromInt(smith.valueRangeAtMost(u8, 0, 2));
+    heatmap.gradient = @fromBackingInt(@intCast(smith.valueRangeAtMost(u8, 0, 4)));
+    heatmap.cell_mode = @fromBackingInt(@intCast(smith.valueRangeAtMost(u8, 0, 2)));
     if (smith.valueRangeAtMost(u8, 0, 1) == 1) heatmap.row_labels = &labels;
     if (smith.valueRangeAtMost(u8, 0, 1) == 1) heatmap.col_labels = &labels;
     if (smith.valueRangeAtMost(u8, 0, 1) == 1) heatmap.block = Block{};

@@ -239,7 +239,7 @@ test "startEdit — enters edit mode" {
     var rows = [_][]const []const u8{
         &[_][]const u8{"Alice"},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -255,7 +255,7 @@ test "startEdit — copies cell text to edit buffer" {
     var rows = [_][]const []const u8{
         &[_][]const u8{"Alice"},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -272,7 +272,7 @@ test "startEdit — clears previous edit buffer" {
         &[_][]const u8{ "Alice", "30" },
         &[_][]const u8{ "Bob", "25" },
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -294,7 +294,7 @@ test "insertChar — appends character to edit buffer" {
     var rows = [_][]const []const u8{
         &[_][]const u8{""},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -310,7 +310,7 @@ test "insertChar — multiple chars build up string" {
     var rows = [_][]const []const u8{
         &[_][]const u8{""},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -330,7 +330,7 @@ test "insertChar — respects buffer length limit" {
     var rows = [_][]const []const u8{
         &[_][]const u8{""},
     };
-    var edit_buf = [_]u8{0} ** 5;
+    var edit_buf: [5]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -356,7 +356,7 @@ test "deleteChar — removes last character from edit buffer" {
     var rows = [_][]const []const u8{
         &[_][]const u8{"Alice"},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -372,7 +372,7 @@ test "deleteChar — multiple times empties buffer" {
     var rows = [_][]const []const u8{
         &[_][]const u8{"Hi"},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -389,7 +389,7 @@ test "deleteChar — on empty buffer is safe" {
     var rows = [_][]const []const u8{
         &[_][]const u8{""},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -409,7 +409,7 @@ test "confirmEdit — exits edit mode" {
     var rows = [_][]const []const u8{
         &[_][]const u8{"Alice"},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -426,7 +426,7 @@ test "confirmEdit — when not editing is safe" {
     var rows = [_][]const []const u8{
         &[_][]const u8{"Alice"},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -445,7 +445,7 @@ test "cancelEdit — exits edit mode" {
     var rows = [_][]const []const u8{
         &[_][]const u8{"Alice"},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -461,7 +461,7 @@ test "cancelEdit — when not editing is safe" {
     var rows = [_][]const []const u8{
         &[_][]const u8{"Alice"},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -524,7 +524,7 @@ test "editText — returns empty string when not editing" {
     var rows = [_][]const []const u8{
         &[_][]const u8{"Alice"},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -539,7 +539,7 @@ test "editText — returns current edit content when editing" {
     var rows = [_][]const []const u8{
         &[_][]const u8{"Alice"},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -560,7 +560,7 @@ test "render — zero area is safe" {
     var rows = [_][]const []const u8{
         &[_][]const u8{"A1"},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -576,7 +576,7 @@ test "render — zero height is safe" {
     var rows = [_][]const []const u8{
         &[_][]const u8{"A1"},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -589,7 +589,7 @@ test "render — zero height is safe" {
 
 test "render — empty rows is safe" {
     var headers = [_][]const u8{"Col1"};
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &.{},
@@ -604,7 +604,7 @@ test "render — empty headers is safe" {
     var rows = [_][]const []const u8{
         &[_][]const u8{"A1"},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &.{},
         .rows = &rows,
@@ -624,7 +624,7 @@ test "render — selected row uses selected_style" {
     var rows = [_][]const []const u8{
         &[_][]const u8{"A1"},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -645,7 +645,7 @@ test "render — editing cell uses editing_style" {
     var rows = [_][]const []const u8{
         &[_][]const u8{"A1"},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -667,7 +667,7 @@ test "render — header row uses header_style" {
     var rows = [_][]const []const u8{
         &[_][]const u8{"A1"},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -690,7 +690,7 @@ test "render — scroll_top hides top rows" {
         &[_][]const u8{"B1"},
         &[_][]const u8{"C1"},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,
@@ -707,7 +707,7 @@ test "render — scroll past all content is safe" {
     var rows = [_][]const []const u8{
         &[_][]const u8{"A1"},
     };
-    var edit_buf = [_]u8{0} ** 256;
+    var edit_buf: [256]u8 = @splat(0);
     var table = EditableTable{
         .headers = &headers,
         .rows = &rows,

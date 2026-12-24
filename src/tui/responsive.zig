@@ -19,12 +19,12 @@ pub const ScreenSize = enum {
 
     /// Check if this size is at least the given size
     pub fn isAtLeast(self: ScreenSize, min: ScreenSize) bool {
-        return @intFromEnum(self) >= @intFromEnum(min);
+        return @backingInt(self) >= @backingInt(min);
     }
 
     /// Check if this size is at most the given size
     pub fn isAtMost(self: ScreenSize, max: ScreenSize) bool {
-        return @intFromEnum(self) <= @intFromEnum(max);
+        return @backingInt(self) <= @backingInt(max);
     }
 };
 
@@ -304,9 +304,9 @@ test "Breakpoint - height constraint only" {
 
 test "ScreenSize - enum ordering" {
     // Verify that enum ordering is tiny < small < medium < large
-    try std.testing.expect(@intFromEnum(ScreenSize.tiny) < @intFromEnum(ScreenSize.small));
-    try std.testing.expect(@intFromEnum(ScreenSize.small) < @intFromEnum(ScreenSize.medium));
-    try std.testing.expect(@intFromEnum(ScreenSize.medium) < @intFromEnum(ScreenSize.large));
+    try std.testing.expect(@backingInt(ScreenSize.tiny) < @backingInt(ScreenSize.small));
+    try std.testing.expect(@backingInt(ScreenSize.small) < @backingInt(ScreenSize.medium));
+    try std.testing.expect(@backingInt(ScreenSize.medium) < @backingInt(ScreenSize.large));
 }
 
 test "Breakpoint - exact boundary matching" {

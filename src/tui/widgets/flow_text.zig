@@ -141,7 +141,7 @@ pub const FlowText = struct {
         self.wrapTextByWord(col_width, &lines, &line_count, &word_line_counts, &word_count);
 
         // Distribute words across columns with per-column row tracking
-        var col_rows: [256]usize = [_]usize{0} ** 256;
+        var col_rows: [256]usize = @splat(0);
         var line_idx: usize = 0;
         for (0..word_count) |word_idx| {
             const col_idx = word_idx % @as(usize, cols);

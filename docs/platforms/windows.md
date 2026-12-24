@@ -7,7 +7,7 @@ This guide covers using sailor on Windows 10+ systems, including setup, terminal
 ### Prerequisites
 
 - **Windows 10** (build 1809+) or **Windows 11** for best experience
-- **Zig 0.15.2+** ([download](https://ziglang.org/download/))
+- **Zig 0.17.1+** ([download](https://ziglang.org/download/))
 - **Windows Terminal** (recommended) or modern terminal emulator
 
 ### Installation

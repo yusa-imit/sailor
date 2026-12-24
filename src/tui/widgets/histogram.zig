@@ -299,6 +299,12 @@ pub const Histogram = struct {
 const testing = std.testing;
 const TBin = Histogram.Bin;
 
+/// `text` repeated `count` times, comptime-known so it can be joined with `++`.
+inline fn repeat(comptime text: []const u8, comptime count: usize) []const u8 {
+    const copies: [count][text.len]u8 = @splat(text[0..text.len].*);
+    return @ptrCast(&copies);
+}
+
 /// Assert that every buffer row equals the expected text, one codepoint per cell.
 fn expectRows(buf: Buffer, rows: []const []const u8) !void {
     try testing.expectEqual(@as(usize, buf.height), rows.len);
@@ -386,21 +392,21 @@ test "histogram: vertical bars, values and labels land on exact cells" {
     Histogram.init(&bins).render(&buf, .{ .x = 0, .y = 0, .width = 30, .height = 15 });
 
     try expectRows(buf, &.{
-        (" " ** 14) ++ "10" ++ (" " ** 14),
-        (" " ** 10) ++ ("█" ** 10) ++ (" " ** 10),
-        (" " ** 10) ++ ("█" ** 10) ++ (" " ** 10),
-        (" " ** 10) ++ ("█" ** 10) ++ (" " ** 10),
-        (" " ** 10) ++ ("█" ** 10) ++ (" " ** 5) ++ "7" ++ (" " ** 4),
-        (" " ** 10) ++ ("█" ** 20),
-        (" " ** 10) ++ ("█" ** 20),
-        (" " ** 5) ++ "5" ++ (" " ** 4) ++ ("█" ** 20),
-        ("█" ** 30),
-        ("█" ** 30),
-        ("█" ** 30),
-        ("█" ** 30),
-        ("█" ** 30),
-        ("█" ** 30),
-        (" " ** 5) ++ "A" ++ (" " ** 9) ++ "B" ++ (" " ** 9) ++ "C" ++ (" " ** 4),
+        repeat(" ", 14) ++ "10" ++ repeat(" ", 14),
+        repeat(" ", 10) ++ repeat("█", 10) ++ repeat(" ", 10),
+        repeat(" ", 10) ++ repeat("█", 10) ++ repeat(" ", 10),
+        repeat(" ", 10) ++ repeat("█", 10) ++ repeat(" ", 10),
+        repeat(" ", 10) ++ repeat("█", 10) ++ repeat(" ", 5) ++ "7" ++ repeat(" ", 4),
+        repeat(" ", 10) ++ repeat("█", 20),
+        repeat(" ", 10) ++ repeat("█", 20),
+        repeat(" ", 5) ++ "5" ++ repeat(" ", 4) ++ repeat("█", 20),
+        repeat("█", 30),
+        repeat("█", 30),
+        repeat("█", 30),
+        repeat("█", 30),
+        repeat("█", 30),
+        repeat("█", 30),
+        repeat(" ", 5) ++ "A" ++ repeat(" ", 9) ++ "B" ++ repeat(" ", 9) ++ "C" ++ repeat(" ", 4),
     });
 }
 
@@ -446,13 +452,13 @@ test "histogram: max_bar_height caps the tallest bar" {
         .render(&buf, .{ .x = 0, .y = 0, .width = 6, .height = 8 });
 
     try expectRows(buf, &.{
-        (" " ** 6),
-        (" " ** 6),
-        "10" ++ (" " ** 4),
-        "███" ++ (" " ** 3),
+        repeat(" ", 6),
+        repeat(" ", 6),
+        "10" ++ repeat(" ", 4),
+        "███" ++ repeat(" ", 3),
         "███ 5 ",
-        ("█" ** 6),
-        ("█" ** 6),
+        repeat("█", 6),
+        repeat("█", 6),
         " A  B ",
     });
 }
@@ -465,7 +471,7 @@ test "histogram: max_bar_height beyond the room is clamped to the room" {
     Histogram.init(&bins).withShowValues(false).withMaxBarHeight(100)
         .render(&buf, .{ .x = 0, .y = 0, .width = 3, .height = 4 });
 
-    try expectRows(buf, &.{ ("█" ** 3), ("█" ** 3), ("█" ** 3), " A " });
+    try expectRows(buf, &.{ repeat("█", 3), repeat("█", 3), repeat("█", 3), " A " });
 }
 
 test "histogram: long labels truncate to the bar width" {
@@ -542,12 +548,12 @@ test "histogram: vertical render stays inside an offset area" {
         .render(&buf, .{ .x = 2, .y = 1, .width = 3, .height = 3 });
 
     try expectRows(buf, &.{
-        (" " ** 7),
-        (" " ** 2) ++ ("█" ** 3) ++ (" " ** 2),
-        (" " ** 2) ++ ("█" ** 3) ++ (" " ** 2),
-        (" " ** 2) ++ " A " ++ (" " ** 2),
-        (" " ** 7),
-        (" " ** 7),
+        repeat(" ", 7),
+        repeat(" ", 2) ++ repeat("█", 3) ++ repeat(" ", 2),
+        repeat(" ", 2) ++ repeat("█", 3) ++ repeat(" ", 2),
+        repeat(" ", 2) ++ " A " ++ repeat(" ", 2),
+        repeat(" ", 7),
+        repeat(" ", 7),
     });
 }
 
@@ -562,10 +568,10 @@ test "histogram: block draws border and title and bars use the inner area" {
 
     try expectRows(buf, &.{
         "┌─T────────┐",
-        "│" ++ (" " ** 5) ++ "5" ++ (" " ** 4) ++ "│",
-        "│" ++ ("█" ** 10) ++ "│",
-        "│" ++ ("█" ** 10) ++ "│",
-        "│" ++ (" " ** 5) ++ "A" ++ (" " ** 4) ++ "│",
+        "│" ++ repeat(" ", 5) ++ "5" ++ repeat(" ", 4) ++ "│",
+        "│" ++ repeat("█", 10) ++ "│",
+        "│" ++ repeat("█", 10) ++ "│",
+        "│" ++ repeat(" ", 5) ++ "A" ++ repeat(" ", 4) ++ "│",
         "└──────────┘",
     });
 }
@@ -583,10 +589,10 @@ test "histogram: horizontal bars, labels and trailing values land on exact cells
         .render(&buf, .{ .x = 0, .y = 0, .width = 40, .height = 4 });
 
     try expectRows(buf, &.{
-        "First" ++ (" " ** 3) ++ ("█" ** 14) ++ " 5" ++ (" " ** 16),
-        "Second" ++ (" " ** 2) ++ ("█" ** 29) ++ " 10",
-        "Third" ++ (" " ** 3) ++ ("█" ** 20) ++ " 7" ++ (" " ** 10),
-        (" " ** 40),
+        "First" ++ repeat(" ", 3) ++ repeat("█", 14) ++ " 5" ++ repeat(" ", 16),
+        "Second" ++ repeat(" ", 2) ++ repeat("█", 29) ++ " 10",
+        "Third" ++ repeat(" ", 3) ++ repeat("█", 20) ++ " 7" ++ repeat(" ", 10),
+        repeat(" ", 40),
     });
 }
 
@@ -598,7 +604,10 @@ test "histogram: horizontal without values uses the whole bar area" {
     Histogram.init(&bins).withOrientation(.horizontal).withShowValues(false)
         .render(&buf, .{ .x = 0, .y = 0, .width = 12, .height = 2 });
 
-    try expectRows(buf, &.{ "A  " ++ ("█" ** 9), "B  " ++ ("█" ** 4) ++ (" " ** 5) });
+    try expectRows(buf, &.{
+        "A  " ++ repeat("█", 9),
+        "B  " ++ repeat("█", 4) ++ repeat(" ", 5),
+    });
 }
 
 test "histogram: horizontal max_bar_width, per-bin style and bins beyond the height" {
@@ -614,8 +623,8 @@ test "histogram: horizontal max_bar_width, per-bin style and bins beyond the hei
         .render(&buf, .{ .x = 0, .y = 0, .width = 20, .height = 2 });
 
     try expectRows(buf, &.{
-        "A  " ++ ("█" ** 8) ++ " 4" ++ (" " ** 7),
-        "B  " ++ ("█" ** 4) ++ " 2" ++ (" " ** 11),
+        "A  " ++ repeat("█", 8) ++ " 4" ++ repeat(" ", 7),
+        "B  " ++ repeat("█", 4) ++ " 2" ++ repeat(" ", 11),
     });
     try testing.expectEqual(Style{ .fg = .red }, buf.getStyle(3, 0));
     try testing.expectEqual(Style{ .fg = .{ .indexed = 2 } }, buf.getStyle(3, 1));
@@ -629,7 +638,7 @@ test "histogram: horizontal labels longer than 20 truncate to 20" {
     Histogram.init(&bins).withOrientation(.horizontal).withShowValues(false)
         .render(&buf, .{ .x = 0, .y = 0, .width = 40, .height = 1 });
 
-    try expectRows(buf, &.{"abcdefghijklmnopqrst" ++ (" " ** 2) ++ ("█" ** 18)});
+    try expectRows(buf, &.{"abcdefghijklmnopqrst" ++ repeat(" ", 2) ++ repeat("█", 18)});
 }
 
 test "histogram: counts near maxInt(u64) scale without overflow (vertical)" {
@@ -653,7 +662,10 @@ test "histogram: counts near maxInt(u64) scale without overflow (horizontal)" {
     Histogram.init(&bins).withOrientation(.horizontal).withShowValues(false)
         .render(&buf, .{ .x = 0, .y = 0, .width = 12, .height = 2 });
 
-    try expectRows(buf, &.{ "A  " ++ ("█" ** 9), "B  " ++ ("█" ** 4) ++ (" " ** 5) });
+    try expectRows(buf, &.{
+        "A  " ++ repeat("█", 9),
+        "B  " ++ repeat("█", 4) ++ repeat(" ", 5),
+    });
 }
 
 test "histogram: render over many seeded shapes never writes outside the area" {

@@ -278,6 +278,12 @@ pub const PieChart = struct {
 const testing = std.testing;
 const TSlice = PieChart.Slice;
 
+/// `text` repeated `count` times, comptime-known so it can be joined with `++`.
+inline fn repeat(comptime text: []const u8, comptime count: usize) []const u8 {
+    const copies: [count][text.len]u8 = @splat(text[0..text.len].*);
+    return @ptrCast(&copies);
+}
+
 fn expectLine(buf: Buffer, y: u16, x0: u16, x1: u16, expected: []const u8) !void {
     const line = buf.getLine(y, x0, x1);
     defer buf.allocator.free(line);
@@ -377,7 +383,7 @@ test "piechart: right legend lists clipped entries in the right third" {
     // legend_width = min(40 / 3, 20) = 13 -> legend starts at x = 27; entries clip to 13 cells.
     try expectLine(buf, 0, 27, 40, "■ CPU: 35 (58");
     try expectLine(buf, 1, 27, 40, "■ Mem: 25 (41");
-    try expectLine(buf, 2, 27, 40, " " ** 13);
+    try expectLine(buf, 2, 27, 40, repeat(" ", 13));
     try testing.expectEqual(Style{ .fg = .{ .indexed = 1 } }, buf.getStyle(27, 0));
     try testing.expectEqual(Style{ .fg = .{ .indexed = 2 } }, buf.getStyle(27, 1));
 }
@@ -416,7 +422,7 @@ test "piechart: bottom legend sits under the pie, one row per slice" {
     // legend_height = min(10 / 3, 2 + 1) = 3 -> legend rows 7..9, chart rows 0..6.
     try expectLine(buf, 7, 0, 20, "■ A: 50 (50.0%)     ");
     try expectLine(buf, 8, 0, 20, "■ B: 50 (50.0%)     ");
-    try expectLine(buf, 9, 0, 20, " " ** 20);
+    try expectLine(buf, 9, 0, 20, repeat(" ", 20));
     try testing.expect(inkedCount(buf) > 0);
     for (7..10) |y| {
         for (0..20) |x| try testing.expect(buf.getChar(@intCast(x), @intCast(y)) != '█');
@@ -481,8 +487,8 @@ test "piechart: pie stays inside its area and never touches the surrounding bord
     PieChart.init(&slices).withBlock(block).withLegendPosition(.none)
         .render(&buf, .{ .x = 0, .y = 0, .width = 20, .height = 10 });
 
-    try expectLine(buf, 0, 0, 20, "┌" ++ "─" ** 18 ++ "┐");
-    try expectLine(buf, 9, 0, 20, "└" ++ "─" ** 18 ++ "┘");
+    try expectLine(buf, 0, 0, 20, "┌" ++ repeat("─", 18) ++ "┐");
+    try expectLine(buf, 9, 0, 20, "└" ++ repeat("─", 18) ++ "┘");
     for (1..9) |y| {
         try testing.expectEqual(@as(u21, '│'), buf.getChar(0, @intCast(y)));
         try testing.expectEqual(@as(u21, '│'), buf.getChar(19, @intCast(y)));
@@ -500,7 +506,7 @@ test "piechart: pie does not spill into the bottom legend region" {
 
     // legend_height = min(12 / 3, 1 + 1) = 2 -> chart rows 0..9, legend rows 10..11.
     try expectLine(buf, 10, 0, 20, "■ A: 100 (100.0%)   ");
-    try expectLine(buf, 11, 0, 20, " " ** 20);
+    try expectLine(buf, 11, 0, 20, repeat(" ", 20));
     for (10..12) |y| {
         for (0..20) |x| try testing.expect(buf.getChar(@intCast(x), @intCast(y)) != '█');
     }
@@ -576,7 +582,7 @@ test "piechart: splitAreas right drops a legend narrower than the renderable min
 
 test "piechart: splitAreas bottom reserves a row per slice up to a third of the height" {
     const one = [_]TSlice{.{ .label = "A", .value = 50 }};
-    const nine = [_]TSlice{.{ .label = "A", .value = 1 }} ** 9;
+    const nine: [9]TSlice = @splat(.{ .label = "A", .value = 1 });
     const area = Rect{ .x = 0, .y = 0, .width = 20, .height = 12 };
 
     const c1, const l1 = PieChart.init(&one).withLegendPosition(.bottom).splitAreas(area);
@@ -607,8 +613,8 @@ test "piechart: splitAreas none returns the area and an empty legend" {
 }
 
 test "piechart: legend clips long ASCII and multibyte labels to the legend width" {
-    const long = "x" ** 200;
-    const wide = "é" ** 100;
+    const long = repeat("x", 200);
+    const wide = repeat("é", 100);
     const slices = [_]TSlice{ .{ .label = long, .value = 1 }, .{ .label = wide, .value = 1 } };
     var buf = try Buffer.init(testing.allocator, 50, 6);
     defer buf.deinit();
@@ -616,8 +622,8 @@ test "piechart: legend clips long ASCII and multibyte labels to the legend width
     PieChart.init(&slices).render(&buf, .{ .x = 0, .y = 0, .width = 40, .height = 6 });
 
     // Legend spans x = 27..39 (13 cells); nothing may reach x >= 40.
-    try expectLine(buf, 0, 27, 50, "■ xxxxxxxxxxx" ++ " " ** 10);
-    try expectLine(buf, 1, 27, 50, "■ ééééééééééé" ++ " " ** 10);
+    try expectLine(buf, 0, 27, 50, "■ xxxxxxxxxxx" ++ repeat(" ", 10));
+    try expectLine(buf, 1, 27, 50, "■ ééééééééééé" ++ repeat(" ", 10));
 }
 
 test "piechart: legend places double-width labels on every second cell and clips at the edge" {
@@ -648,8 +654,8 @@ test "piechart: u64-sized values render exact counts and percentages" {
         .render(&buf, .{ .x = 0, .y = 0, .width = 60, .height = 12 });
 
     // legend_height = min(12 / 3, 3) = 3 -> legend rows 9..11.
-    try expectLine(buf, 9, 0, 60, "■ A: 18446744073709551615 (50.0%)" ++ " " ** 27);
-    try expectLine(buf, 10, 0, 60, "■ B: 18446744073709551615 (50.0%)" ++ " " ** 27);
+    try expectLine(buf, 9, 0, 60, "■ A: 18446744073709551615 (50.0%)" ++ repeat(" ", 27));
+    try expectLine(buf, 10, 0, 60, "■ B: 18446744073709551615 (50.0%)" ++ repeat(" ", 27));
 }
 
 test "piechart: seeded random charts never write outside their area" {

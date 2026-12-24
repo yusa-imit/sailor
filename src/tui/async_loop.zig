@@ -788,7 +788,7 @@ test "AsyncEventLoop multiple concurrent tasks" {
     var counter = std.atomic.Value(u32).init(0);
     const ctx = TestContext{ .counter = &counter };
 
-    var completed_flags = [_]bool{false} ** 5;
+    var completed_flags: [5]bool = @splat(false);
 
     const callback = struct {
         fn call(result: anyerror!void, user_data: ?*anyopaque) void {

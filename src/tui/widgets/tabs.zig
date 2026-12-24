@@ -222,8 +222,8 @@ test "tabs: render lays out titles and default divider by cell width" {
     try expectText(buf, 14, 0, "View", .{});
     // Nothing past the last tab, and nothing below the first row.
     try expectText(buf, 18, 0, "            ", .{});
-    try expectText(buf, 0, 1, " " ** 30, .{});
-    try expectText(buf, 0, 2, " " ** 30, .{});
+    try expectText(buf, 0, 1, &@as([30]u8, @splat(' ')), .{});
+    try expectText(buf, 0, 2, &@as([30]u8, @splat(' ')), .{});
 }
 
 test "tabs: render with custom divider places next title right after it" {
@@ -239,7 +239,7 @@ test "tabs: render with custom divider places next title right after it" {
     try expectText(buf, 4, 0, "B", .{});
     try expectText(buf, 5, 0, " / ", .{});
     try expectText(buf, 8, 0, "C", .{});
-    try expectText(buf, 9, 0, " " ** 11, .{});
+    try expectText(buf, 9, 0, &@as([11]u8, @splat(' ')), .{});
 }
 
 test "tabs: render applies selected style to the selected title only" {
@@ -315,8 +315,8 @@ test "tabs: render honours area offset and wide characters" {
     try expectText(buf, 10, 2, "Go", .{});
     // Rows and columns outside the area are untouched.
     try expectText(buf, 0, 2, "   ", .{});
-    try expectText(buf, 0, 0, " " ** 30, .{});
-    try expectText(buf, 0, 3, " " ** 30, .{});
+    try expectText(buf, 0, 0, &@as([30]u8, @splat(' ')), .{});
+    try expectText(buf, 0, 3, &@as([30]u8, @splat(' ')), .{});
 }
 
 test "tabs: render inside a block draws border, title, and tabs in the inner row" {
@@ -339,7 +339,7 @@ test "tabs: render inside a block draws border, title, and tabs in the inner row
     try expectText(buf, 5, 1, " │ ", .{});
     try expectText(buf, 8, 1, "Tab2", .{});
     // Only the first inner row carries tabs.
-    try expectText(buf, 1, 2, " " ** 18, .{});
+    try expectText(buf, 1, 2, &@as([18]u8, @splat(' ')), .{});
 }
 
 test "tabs: block leaving no inner room draws no tab text" {

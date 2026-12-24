@@ -43,6 +43,7 @@ consumer has to change code. History before v3.0.0 is summarised in
 
 ### Changed
 
+- **Breaking**: the minimum Zig version is now 0.17.1 (was 0.16.0). sailor's own API is unchanged.
 - Canvas, line chart, radar chart, parallel coordinates, slope chart and chord diagram draw
   lines through one bounded `LineIter`.
 - `FocusManager.focusPrev`, `Workspace.focusNext`/`focusPrev`, `AsyncValidator.getResultWithTimeout`

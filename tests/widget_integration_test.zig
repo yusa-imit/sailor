@@ -62,7 +62,7 @@ test "paragraph with empty lines doesn't crash" {
     defer buffer.deinit();
 
     const empty_line = Line{ .spans = &[_]Span{} };
-    const lines = [_]Line{empty_line} ** 5;
+    const lines: [5]Line = @splat(empty_line);
 
     const para = Paragraph{
         .lines = &lines,

@@ -103,10 +103,10 @@ pub const Color = union(enum) {
         switch (self) {
             .default => try writer.writeAll("\x1b[39m"),
             .basic => |c| {
-                const code: u8 = if (@intFromEnum(c) < 8)
-                    30 + @intFromEnum(c)
+                const code: u8 = if (@backingInt(c) < 8)
+                    30 + @backingInt(c)
                 else
-                    82 + @intFromEnum(c); // bright colors: 90-97
+                    82 + @backingInt(c); // bright colors: 90-97
                 try writer.print("\x1b[{}m", .{code});
             },
             .indexed => |idx| try writer.print("\x1b[38;5;{}m", .{idx}),
@@ -119,10 +119,10 @@ pub const Color = union(enum) {
         switch (self) {
             .default => try writer.writeAll("\x1b[49m"),
             .basic => |c| {
-                const code: u8 = if (@intFromEnum(c) < 8)
-                    40 + @intFromEnum(c)
+                const code: u8 = if (@backingInt(c) < 8)
+                    40 + @backingInt(c)
                 else
-                    92 + @intFromEnum(c); // bright colors: 100-107
+                    92 + @backingInt(c); // bright colors: 100-107
                 try writer.print("\x1b[{}m", .{code});
             },
             .indexed => |idx| try writer.print("\x1b[48;5;{}m", .{idx}),
@@ -487,7 +487,7 @@ pub const ColorTheme = struct {
             },
             .basic => |c| blk: {
                 // Basic colors: black/bright_black are dark, white/bright_white are light
-                break :blk @intFromEnum(c) < 7; // 0-6 are darker, 7+ are lighter
+                break :blk @backingInt(c) < 7; // 0-6 are darker, 7+ are lighter
             },
             .indexed => true, // Default to dark for indexed colors
             .default => true, // Default to dark
@@ -506,8 +506,8 @@ pub const ColorTheme = struct {
 
         // Override fields if provided in config
         if (type_info == .@"struct") {
-            inline for (@typeInfo(T).@"struct".fields) |field| {
-                @field(theme, field.name) = @field(config, field.name);
+            inline for (@typeInfo(T).@"struct".field_names) |field_name| {
+                @field(theme, field_name) = @field(config, field_name);
             }
         }
 
@@ -579,8 +579,8 @@ fn queryTerminalBackground(io: std.Io) !Color {
     var raw = orig_termios;
     raw.lflag.ECHO = false;
     raw.lflag.ICANON = false;
-    raw.cc[@intFromEnum(std.posix.V.MIN)] = 0;
-    raw.cc[@intFromEnum(std.posix.V.TIME)] = 1; // 0.1 second timeout
+    raw.cc[@backingInt(std.posix.V.MIN)] = 0;
+    raw.cc[@backingInt(std.posix.V.TIME)] = 1; // 0.1 second timeout
     std.posix.tcsetattr(stdin_fd, .FLUSH, raw) catch return error.TerminalQueryFailed;
 
     // Send OSC 11 query

@@ -1384,7 +1384,7 @@ test "diff - model-based: ops equal the reference's changed cells, then replay m
     const width: u16 = 12;
     const height: u16 = 5;
     const Model = struct { char: u21, bold: bool };
-    var model_old = [_]Model{.{ .char = ' ', .bold = false }} ** (12 * 5);
+    var model_old: [12 * 5]Model = @splat(.{ .char = ' ', .bold = false });
     var model_new = model_old;
 
     var prng = std.Random.DefaultPrng.init(0x5a11_0b);

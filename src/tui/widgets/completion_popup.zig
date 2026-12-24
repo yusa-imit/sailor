@@ -636,7 +636,7 @@ test "CompletionPopup: calcHeight saturates at u16 max for more items than fit" 
 }
 
 test "CompletionPopup: over-long text is truncated inside the right border" {
-    const long = "a" ** 100;
+    const long = &@as([100]u8, @splat('a'));
     const items = [_]CompletionItem{.{ .text = long }};
     const popup = CompletionPopup.init(&items);
     var buf = try Buffer.init(testing.allocator, 100, 10);
@@ -651,7 +651,8 @@ test "CompletionPopup: over-long text is truncated inside the right border" {
 }
 
 test "CompletionPopup: wide text is cut on a character boundary at the cell limit" {
-    const long = "a" ** 74 ++ "日日日"; // 80 cells; text room is 76 cells at width 80
+    // 80 cells; text room is 76 cells at width 80
+    const long = @as([74]u8, @splat('a')) ++ "日日日";
     const items = [_]CompletionItem{.{ .text = long }};
     const popup = CompletionPopup.init(&items);
     var buf = try Buffer.init(testing.allocator, 100, 10);

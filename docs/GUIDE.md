@@ -17,7 +17,7 @@ This guide will help you build CLI tools and TUI applications with sailor.
 
 ### Requirements
 
-- Zig 0.15.x or later
+- Zig 0.17.1 or later
 - No other dependencies
 
 ### Setup
@@ -69,9 +69,7 @@ pub fn build(b: *std.Build) void {
 
     const run_cmd = b.addRunArtifact(exe);
     run_cmd.step.dependOn(b.getInstallStep());
-    if (b.args) |args| {
-        run_cmd.addArgs(args);
-    }
+    run_cmd.addPassthruArgs();
 
     const run_step = b.step("run", "Run the app");
     run_step.dependOn(&run_cmd.step);

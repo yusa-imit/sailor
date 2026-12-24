@@ -717,7 +717,8 @@ test "edge case: LineBuilder with many spans" {
 
 test "edge case: SpanBuilder with very long text" {
     var builder = SpanBuilder.init();
-    const long_text = "abcdefghijklmnopqrstuvwxyz" ** 10; // 260 chars
+    const alphabets: [10][26]u8 = @splat("abcdefghijklmnopqrstuvwxyz".*);
+    const long_text: []const u8 = @ptrCast(&alphabets); // 260 chars
     _ = builder.text(long_text).bold();
     const span = builder.build();
 

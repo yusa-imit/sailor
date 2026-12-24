@@ -1070,7 +1070,8 @@ test "Markdown render survives maximal list indentation" {
     var md = try Markdown.init(testing.allocator);
     defer md.deinit();
 
-    const line = " " ** 600 ++ "- deep\n" ++ " " ** 600 ++ "1. deeper";
+    const indent: [600]u8 = @splat(' ');
+    const line = indent ++ "- deep\n" ++ indent ++ "1. deeper";
     try md.setContent(line);
     try testing.expectEqual(@as(usize, 2), md.nodes.items.len);
     try testing.expectEqual(@as(u8, 255), md.nodes.items[0].indent_level);
@@ -1089,7 +1090,7 @@ test "Markdown render handles text far longer than u16" {
     var md = try Markdown.init(testing.allocator);
     defer md.deinit();
 
-    const long = [_]u8{'x'} ** 70000;
+    const long: [70000]u8 = @splat('x');
     try md.setContent(&long);
 
     var buf = try Buffer.init(testing.allocator, 8, 2);
@@ -1176,7 +1177,9 @@ test "Markdown list indentation saturates instead of overflowing" {
     var md = try Markdown.init(testing.allocator);
     defer md.deinit();
 
-    try md.setContent(" " ** 100 ++ "- mid\n" ++ " " ** 1000 ++ "- deep");
+    const indent_mid: [100]u8 = @splat(' ');
+    const indent_deep: [1000]u8 = @splat(' ');
+    try md.setContent(indent_mid ++ "- mid\n" ++ indent_deep ++ "- deep");
 
     try testing.expectEqual(@as(u8, 50), md.nodes.items[0].indent_level);
     try testing.expectEqual(@as(u8, 255), md.nodes.items[1].indent_level);

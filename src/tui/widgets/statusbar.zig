@@ -229,7 +229,7 @@ test "statusbar: empty bar fills the whole width with the background and nothing
     StatusBar.init().render(&buf, .{ .x = 0, .y = 0, .width = 12, .height = 1 });
 
     buf.check_invariants();
-    try expectRow(buf, 0, " " ** 12);
+    try expectRow(buf, 0, &@as([12]u8, @splat(' ')));
     try expectRowStyle(buf, 0, 0, 12, bar_bg);
     // Row 1 is outside the bar and keeps the default cell.
     for (0..12) |x| {
@@ -245,7 +245,7 @@ test "statusbar: left span renders at the left edge over a filled background" {
     const left = [_]Span{Span.raw("Left")};
     StatusBar.init().withLeft(&left).render(&buf, .{ .x = 0, .y = 0, .width = 30, .height = 1 });
 
-    try expectRow(buf, 0, "Left" ++ " " ** 26);
+    try expectRow(buf, 0, "Left" ++ @as([26]u8, @splat(' ')));
     // The span has no bg of its own, so it inherits the bar background.
     try expectRowStyle(buf, 0, 0, 30, bar_bg);
 }
@@ -260,7 +260,7 @@ test "statusbar: right span is flush with the right edge" {
     const bar = StatusBar.init().withLeft(&left).withRight(&right);
     bar.render(&buf, .{ .x = 0, .y = 0, .width = 30, .height = 1 });
 
-    try expectRow(buf, 0, "Left" ++ " " ** 21 ++ "Right");
+    try expectRow(buf, 0, "Left" ++ @as([21]u8, @splat(' ')) ++ "Right");
 }
 
 test "statusbar: center span sits in the middle of the free space" {
@@ -273,7 +273,7 @@ test "statusbar: center span sits in the middle of the free space" {
     bar.render(&buf, .{ .x = 0, .y = 0, .width = 30, .height = 1 });
 
     // (30 - 6) / 2 = 12 blanks on each side.
-    try expectRow(buf, 0, " " ** 12 ++ "Center" ++ " " ** 12);
+    try expectRow(buf, 0, @as([12]u8, @splat(' ')) ++ "Center" ++ @as([12]u8, @splat(' ')));
 }
 
 test "statusbar: all three sections land at left, middle of the gap, and right" {
@@ -288,7 +288,9 @@ test "statusbar: all three sections land at left, middle of the gap, and right" 
     bar.render(&buf, .{ .x = 0, .y = 0, .width = 50, .height = 1 });
 
     // Gap between L and R is columns 1..48 (48 cells); C has (48 - 1) / 2 = 23 blanks before it.
-    try expectRow(buf, 0, "L" ++ " " ** 23 ++ "C" ++ " " ** 24 ++ "R");
+    const gap_left: [23]u8 = @splat(' ');
+    const gap_right: [24]u8 = @splat(' ');
+    try expectRow(buf, 0, "L" ++ gap_left ++ "C" ++ gap_right ++ "R");
 }
 
 test "statusbar: center is centered within the gap of unequal left and right" {
@@ -303,7 +305,8 @@ test "statusbar: center is centered within the gap of unequal left and right" {
     bar.render(&buf, .{ .x = 0, .y = 0, .width = 20, .height = 1 });
 
     // Gap is columns 2..13 (12 cells); XY starts 5 cells into it.
-    try expectRow(buf, 0, "AB" ++ " " ** 5 ++ "XY" ++ " " ** 5 ++ "123456");
+    const gap: [5]u8 = @splat(' ');
+    try expectRow(buf, 0, "AB" ++ gap ++ "XY" ++ gap ++ "123456");
 }
 
 test "statusbar: span fg is kept and the bar bg fills in" {
@@ -316,7 +319,7 @@ test "statusbar: span fg is kept and the bar bg fills in" {
     StatusBar.init().withLeft(&left).render(&buf, .{ .x = 0, .y = 0, .width = 20, .height = 1 });
 
     const want: Style = .{ .fg = .red, .bg = .bright_black, .bold = true };
-    try expectRow(buf, 0, "Error" ++ " " ** 15);
+    try expectRow(buf, 0, "Error" ++ @as([15]u8, @splat(' ')));
     try expectRowStyle(buf, 0, 0, 5, want);
     try expectRowStyle(buf, 0, 5, 20, bar_bg);
 }
@@ -359,7 +362,7 @@ test "statusbar: multiple spans in one section are laid out back to back with ow
     };
     StatusBar.init().withLeft(&left).render(&buf, .{ .x = 0, .y = 0, .width = 30, .height = 1 });
 
-    try expectRow(buf, 0, "Part1 Part2" ++ " " ** 19);
+    try expectRow(buf, 0, "Part1 Part2" ++ @as([19]u8, @splat(' ')));
     try expectRowStyle(buf, 0, 0, 5, .{ .fg = .red, .bg = .bright_black });
     try expectRowStyle(buf, 0, 5, 6, bar_bg);
     try expectRowStyle(buf, 0, 6, 11, .{ .fg = .green, .bg = .bright_black });

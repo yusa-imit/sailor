@@ -222,8 +222,8 @@ pub const RawMode = struct {
         raw.cflag.CSIZE = .CS8;
 
         // Minimum characters for non-canonical read
-        raw.cc[@intFromEnum(posix.V.MIN)] = 0;
-        raw.cc[@intFromEnum(posix.V.TIME)] = 0;
+        raw.cc[@backingInt(posix.V.MIN)] = 0;
+        raw.cc[@backingInt(posix.V.TIME)] = 0;
 
         posix.tcsetattr(fd, .FLUSH, raw) catch {
             return Error.NotATty;
@@ -2057,7 +2057,7 @@ test "hexDecode: output length is exactly half the input length" {
         "",
         "ab",
         "deadbeef",
-        "00" ** 100, // 200 hex chars -> 100 bytes
+        &@as([200]u8, @splat('0')), // 200 hex chars -> 100 bytes
     };
     for (cases) |hex| {
         const decoded = try hexDecode(allocator, hex);

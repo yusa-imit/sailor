@@ -789,7 +789,7 @@ test "parseInline: very long formatted text" {
     var parser = RichTextParser.init(testing.allocator);
     defer parser.deinit();
 
-    const long_text = "**" ++ "x" ** 1000 ++ "**";
+    const long_text = "**" ++ @as([1000]u8, @splat('x')) ++ "**";
     var buf: [1024 + 10]u8 = undefined;
     const text = try std.fmt.bufPrint(&buf, "{s}", .{long_text});
 

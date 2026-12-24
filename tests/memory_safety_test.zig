@@ -117,7 +117,7 @@ test "alignment requirements" {
     const allocator = testing.allocator;
 
     // Aligned allocations - alignment is now std.mem.Alignment enum
-    const aligned_buf = try allocator.alignedAlloc(u8, @enumFromInt(4), 64); // 2^4 = 16 bytes
+    const aligned_buf = try allocator.alignedAlloc(u8, @fromBackingInt(4), 64); // 2^4 = 16 bytes
     defer allocator.free(aligned_buf);
 
     const addr = @intFromPtr(aligned_buf.ptr);

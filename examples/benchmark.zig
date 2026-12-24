@@ -109,7 +109,7 @@ fn benchParagraphRender(allocator: std.mem.Allocator) !void {
         Span.raw(" styled spans."),
     };
     const line = Line{ .spans = &spans };
-    const lines = [_]Line{line} ** 5;
+    const lines: [5]Line = @splat(line);
 
     const para = Paragraph{
         .lines = &lines,

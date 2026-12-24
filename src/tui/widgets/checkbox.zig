@@ -273,6 +273,12 @@ pub const CheckboxGroup = struct {
 
 const testing = std.testing;
 
+/// `text` repeated `count` times, comptime-known so it can be joined with `++`.
+inline fn repeat(comptime text: []const u8, comptime count: usize) []const u8 {
+    const copies: [count][text.len]u8 = @splat(text[0..text.len].*);
+    return @ptrCast(&copies);
+}
+
 /// Assert `text` is drawn at (x, y) one codepoint per cell, every cell carrying `want`.
 fn expectText(buf: Buffer, x: u16, y: u16, text: []const u8, want: Style) !void {
     var view = try std.unicode.Utf8View.init(text);
@@ -349,7 +355,7 @@ test "checkbox: render unchecked draws brackets, blank mark and label with base 
 
     try expectText(buf, 0, 0, "[ ] Test", .{});
     try expectText(buf, 8, 0, "    ", .{});
-    try expectText(buf, 0, 1, " " ** 12, .{}); // row below the area untouched
+    try expectText(buf, 0, 1, repeat(" ", 12), .{}); // row below the area untouched
 }
 
 test "checkbox: render checked draws the check mark in checked style" {
@@ -393,7 +399,7 @@ test "checkbox: label is clipped at the area width, not the buffer width" {
     Checkbox.init("Hello world").render(&buf, .{ .x = 0, .y = 0, .width = 8, .height = 1 });
 
     try expectText(buf, 0, 0, "[ ] Hell", .{});
-    try expectText(buf, 8, 0, " " ** 12, .{});
+    try expectText(buf, 8, 0, repeat(" ", 12), .{});
 }
 
 test "checkbox: area narrower than the indicator or without height draws nothing" {
@@ -414,7 +420,7 @@ test "checkbox: area exactly four wide draws the indicator and no label" {
     Checkbox.init("Test").render(&buf, .{ .x = 0, .y = 0, .width = 4, .height = 1 });
 
     try expectText(buf, 0, 0, "[ ] ", .{});
-    try expectText(buf, 4, 0, " " ** 6, .{});
+    try expectText(buf, 4, 0, repeat(" ", 6), .{});
 }
 
 test "checkbox: render honours the area origin and stays inside it" {
@@ -427,8 +433,8 @@ test "checkbox: render honours the area origin and stays inside it" {
     try expectText(buf, 3, 2, "[✓] ok", green);
     try expectText(buf, 0, 2, "   ", .{});
     try expectText(buf, 9, 2, "   ", .{});
-    try expectText(buf, 0, 0, " " ** 12, .{});
-    try expectText(buf, 0, 3, " " ** 12, .{}); // only the first row of the area is used
+    try expectText(buf, 0, 0, repeat(" ", 12), .{});
+    try expectText(buf, 0, 3, repeat(" ", 12), .{}); // only the first row of the area is used
 }
 
 test "checkbox: multibyte label is drawn as codepoints, not bytes" {
@@ -618,8 +624,8 @@ test "checkbox group: render stacks items, highlights focus, and draws help" {
     try expectText(buf, 0, 0, "[ ] Item 1", .{});
     try expectText(buf, 0, 1, "[✓] Item 2", bold); // focused wins over checked
     try expectText(buf, 0, 2, "[ ] Item 3", .{});
-    try expectText(buf, 0, 3, " " ** 50, .{});
-    try expectText(buf, 0, 4, " " ** 50, .{});
+    try expectText(buf, 0, 3, repeat(" ", 50), .{});
+    try expectText(buf, 0, 4, repeat(" ", 50), .{});
     try expectText(buf, 0, 5, "↑/↓: Navigate | Space: Toggle | A: All | N: None", gray);
     try expectText(buf, 48, 5, "  ", .{});
     // Rendering works on a copy: the caller's items keep their own focus flag.
@@ -648,7 +654,7 @@ test "checkbox group: help row replaces the last item when height is short" {
 
     try expectText(buf, 0, 0, "[ ] A", bold);
     try expectText(buf, 0, 1, "↑/↓: Navigate | Spac", gray);
-    try expectText(buf, 0, 2, " " ** 20, .{}); // outside the area
+    try expectText(buf, 0, 2, repeat(" ", 20), .{}); // outside the area
 }
 
 test "checkbox group: without help every row up to the height shows an item" {
@@ -661,8 +667,8 @@ test "checkbox group: without help every row up to the height shows an item" {
 
     try expectText(buf, 0, 0, "[ ] A", bold);
     try expectText(buf, 0, 1, "[ ] B", .{});
-    try expectText(buf, 0, 2, " " ** 8, .{}); // third item does not fit
-    try expectText(buf, 0, 3, " " ** 8, .{});
+    try expectText(buf, 0, 2, repeat(" ", 8), .{}); // third item does not fit
+    try expectText(buf, 0, 3, repeat(" ", 8), .{});
 }
 
 test "checkbox group: empty group renders only the help line" {
@@ -673,8 +679,8 @@ test "checkbox group: empty group renders only the help line" {
     defer buf.deinit();
     group.render(&buf, .{ .x = 0, .y = 0, .width = 12, .height = 3 });
 
-    try expectText(buf, 0, 0, " " ** 12, .{});
-    try expectText(buf, 0, 1, " " ** 12, .{});
+    try expectText(buf, 0, 0, repeat(" ", 12), .{});
+    try expectText(buf, 0, 1, repeat(" ", 12), .{});
     try expectText(buf, 0, 2, "↑/↓: Navigat", gray);
 }
 
@@ -686,11 +692,11 @@ test "checkbox group: background style fills the area and a zero-size area draws
     defer buf.deinit();
     group.render(&buf, .{ .x = 1, .y = 1, .width = 6, .height = 2 });
 
-    try expectText(buf, 0, 0, " " ** 8, .{});
+    try expectText(buf, 0, 0, repeat(" ", 8), .{});
     try expectText(buf, 0, 1, " ", .{});
     try expectText(buf, 1, 1, "[ ] A", bold);
     try expectText(buf, 6, 1, " ", gray);
-    try expectText(buf, 1, 2, " " ** 6, gray);
+    try expectText(buf, 1, 2, repeat(" ", 6), gray);
     try expectText(buf, 7, 2, " ", .{});
 
     var empty = try Buffer.init(testing.allocator, 8, 3);
@@ -711,7 +717,7 @@ test "checkbox group: area larger than the buffer is clipped without writing out
     try expectText(buf, 4, 0, "[ ] Lo", bold);
     try expectText(buf, 0, 0, "    ", .{});
     // The help row (y = 8) lies below the buffer and is clipped away.
-    try expectText(buf, 0, 1, " " ** 10, .{});
+    try expectText(buf, 0, 1, repeat(" ", 10), .{});
 }
 
 test "checkbox group: block draws border and title, items and help go inside" {
@@ -725,7 +731,7 @@ test "checkbox group: block draws border and title, items and help go inside" {
 
     try expectText(buf, 0, 0, "┌─Pick", .{});
     try expectText(buf, 29, 0, "┐", .{});
-    try expectText(buf, 0, 5, "└" ++ "─" ** 28 ++ "┘", .{});
+    try expectText(buf, 0, 5, "└" ++ repeat("─", 28) ++ "┘", .{});
     try expectText(buf, 0, 1, "│", .{});
     try expectText(buf, 29, 3, "│", .{});
     try expectText(buf, 1, 1, "[ ] One", bold);
@@ -741,7 +747,7 @@ test "checkbox group: seeded model run matches a plain bool-array reference" {
     var items: [n]Checkbox = undefined;
     for (&items) |*it| it.* = Checkbox.init("x");
     var group = CheckboxGroup.init(&items);
-    var model = [_]bool{false} ** n;
+    var model: [n]bool = @splat(false);
     var focus: usize = 0;
 
     for (0..400) |_| {
@@ -760,11 +766,11 @@ test "checkbox group: seeded model run matches a plain bool-array reference" {
             },
             3 => {
                 group.checkAll();
-                model = [_]bool{true} ** n;
+                model = @splat(true);
             },
             else => {
                 group.uncheckAll();
-                model = [_]bool{false} ** n;
+                model = @splat(false);
             },
         }
         try testing.expectEqual(focus, group.focused);
