@@ -6,6 +6,11 @@ consumer has to change code. History before v3.0.0 is summarised in
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-24
+
+Zig 0.17.1 toolchain. The major version is for the compiler requirement only: no public name,
+signature or type changed since v3.1.0. A project on Zig 0.16 stays on v3.1.0.
+
 ### Fixed
 
 - Autocomplete, barchart, completion popup, config editor, context menu and editable table
