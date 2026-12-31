@@ -31,6 +31,7 @@ pub const async_loop = @import("async_loop.zig");
 // v1.22.0+ — Line Breaking & Hyphenation
 pub const line_iter = @import("line_iter.zig");
 pub const text_measure = @import("text_measure.zig");
+pub const wrap = @import("wrap.zig");
 
 // Phase 4+ widgets
 pub const widgets = struct {

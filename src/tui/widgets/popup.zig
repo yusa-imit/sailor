@@ -4,10 +4,13 @@ const Buffer = @import("../buffer.zig").Buffer;
 const Cell = @import("../buffer.zig").Cell;
 const Rect = @import("../layout.zig").Rect;
 const Style = @import("../style.zig").Style;
+const Line = @import("../style.zig").Line;
+const Span = @import("../style.zig").Span;
 const Color = @import("../style.zig").Color;
 const Block = @import("block.zig").Block;
 const Borders = @import("block.zig").Borders;
-const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
+const Paragraph = @import("paragraph.zig").Paragraph;
+const measureText = @import("../text_measure.zig").measureText;
 
 /// Popup widget for overlay content (help text, detail views, tooltips)
 /// Renders floating content over the main interface at a specified position
@@ -98,7 +101,7 @@ pub const Popup = struct {
         // Calculate width
         const popup_width = if (self.width == 0)
             // Auto-size: content length + padding, capped at 80% of parent
-            @min(@as(u16, @intCast(@min(UnicodeWidth.stringWidth(self.content) + 4, 1000))), parent.width * 80 / 100)
+            fit(measureText(self.content, .{}).width + 4, parent.width)
         else if (self.width <= 100)
             // Percentage
             parent.width * self.width / 100
@@ -107,12 +110,12 @@ pub const Popup = struct {
             @min(self.width, parent.width);
 
         const popup_height = if (self.height == 0)
-            // Auto-size: estimate lines + borders
+            // Auto-size: lines + borders
             blk: {
-                const content_width = if (popup_width > 4) popup_width -| 4 else 1;
-                const cells = UnicodeWidth.stringWidth(self.content);
-                const lines = @as(u16, @intCast((cells + content_width - 1) / content_width));
-                break :blk @min(lines + 3, parent.height * 80 / 100);
+                const lines = Paragraph.fromLines(&.{.{ .spans = &.{Span.raw(self.content)} }});
+                const width = popup_width -| 2;
+                const rows = lines.rowCount(.{ .x = 0, .y = 0, .width = width, .height = 1 });
+                break :blk fit(rows + 3, parent.height);
             } else if (self.height <= 100)
                 // Percentage
                 parent.height * self.height / 100
@@ -139,6 +142,11 @@ pub const Popup = struct {
         };
     }
 
+    /// An automatic size, at most 80% of the parent.
+    fn fit(size: usize, parent: u16) u16 {
+        return @intCast(@min(size, @as(u32, parent) * 80 / 100));
+    }
+
     /// Render the popup
     pub fn render(self: Popup, buf: *Buffer, parent_area: Rect) !void {
         if (parent_area.width == 0 or parent_area.height == 0) return;
@@ -158,18 +166,10 @@ pub const Popup = struct {
         const inner = block.inner(area);
         if (inner.width == 0 or inner.height == 0) return;
 
-        // Simple line wrapping
-        var y = inner.y;
-        var rest = self.content;
-        while (y < inner.y + inner.height and rest.len > 0) : (y += 1) {
-            const line = rest[0 .. std.mem.findScalar(u8, rest, '\n') orelse rest.len];
-            const length = UnicodeWidth.truncate(line, inner.width);
-            // A character that is wider than the area has no place in it.
-            if (length == 0 and line.len > 0) return;
-            buf.setString(inner.x, y, line[0..length], self.style);
-            rest = rest[length..];
-            if (length == line.len and rest.len > 0) rest = rest[1..];
-        }
+        // Draw content
+        const spans = [_]Span{Span.styled(self.content, self.style)};
+        const lines = [_]Line{.{ .spans = &spans }};
+        Paragraph.fromLines(&lines).render(buf, inner);
     }
 };
 
@@ -448,10 +448,10 @@ test "Popup.render without borders puts content at the popup origin" {
     defer buf.deinit();
     try popup.render(&buf, rect(0, 0, 20, 10)); // popup area (5, 3, 10, 5)
 
-    try expectRow(buf, 5, 3, "Press Ente"); // wrapped at width 10
-    try expectRow(buf, 5, 4, "r");
+    try expectRow(buf, 5, 3, "Press     "); // wrapped at width 10
+    try expectRow(buf, 5, 4, "Enter");
     try testing.expectEqual(@as(u21, ' '), buf.getChar(4, 3));
-    try testing.expectEqual(@as(u21, ' '), buf.getChar(6, 4));
+    try testing.expectEqual(@as(u21, ' '), buf.getChar(10, 4));
 }
 
 test "Popup.render applies the style to border and content cells" {
@@ -523,9 +523,9 @@ test "Popup.render larger than parent is clamped to the parent bounds" {
     try testing.expectEqual(@as(u21, '┐'), buf.getChar(39, 0));
     try testing.expectEqual(@as(u21, '└'), buf.getChar(0, 19));
     try testing.expectEqual(@as(u21, '┘'), buf.getChar(39, 19));
-    // Inner width is 38, so the 44-byte content wraps after 38 bytes.
-    try expectRow(buf, 1, 1, "Very long content that should be const");
-    try expectRow(buf, 1, 2, "rained");
+    // The last word has no place in the inner width of 38.
+    try expectRow(buf, 1, 1, "Very long content that should be      ");
+    try expectRow(buf, 1, 2, "constrained");
 }
 
 test "Popup.render into an offset parent leaves cells outside the parent blank" {

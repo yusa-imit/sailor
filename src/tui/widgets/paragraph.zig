@@ -8,7 +8,6 @@
 //! - Multi-line text with automatic word/character wrapping
 //! - Alignment (left, center, right)
 //! - Inline styling via Span and Line
-//! - RTL (Right-to-Left) text support via bidirectional algorithm
 //! - Optional Block wrapper for borders and title
 //! - Vertical scrolling for content exceeding area height
 //!
@@ -36,6 +35,7 @@ const Line = style_mod.Line;
 const Span = style_mod.Span;
 const block_mod = @import("block.zig");
 const Block = block_mod.Block;
+const wrapping = @import("../wrap.zig");
 const bidi_mod = @import("../../bidi.zig");
 const Bidi = bidi_mod.Bidi;
 
@@ -48,15 +48,8 @@ pub const Alignment = enum {
     justify,
 };
 
-/// Text wrapping behavior
-pub const Wrap = enum {
-    /// Don't wrap, truncate lines that are too long
-    none,
-    /// Wrap at word boundaries
-    word,
-    /// Wrap at any character
-    char,
-};
+/// Where a line that is wider than the area goes on.
+pub const Wrap = wrapping.Wrap;
 
 /// Paragraph widget - displays text with wrapping and alignment
 pub const Paragraph = struct {
@@ -68,9 +61,9 @@ pub const Paragraph = struct {
     alignment: Alignment = .left,
     /// Text wrapping mode
     wrap: Wrap = .word,
-    /// Scroll offset (number of lines scrolled down)
+    /// The number of rows that are not shown, from the start (`rowCount`)
     scroll: u16 = 0,
-    /// Text direction (.auto auto-detects from content)
+    /// Has no effect yet: text is drawn from left to right (ADR 0001).
     direction: Bidi.Direction = .auto,
     /// First-line indent (number of spaces at start of first line)
     first_line_indent: u16 = 0,
@@ -108,7 +101,7 @@ pub const Paragraph = struct {
         return result;
     }
 
-    /// Set text direction (.ltr, .rtl, or .auto for auto-detection)
+    /// Set text direction, which has no effect yet
     pub fn withDirection(self: Paragraph, new_direction: Bidi.Direction) Paragraph {
         var result = self;
         result.direction = new_direction;
@@ -124,179 +117,80 @@ pub const Paragraph = struct {
 
     /// Render the paragraph
     pub fn render(self: Paragraph, buf: *Buffer, area: Rect) void {
-        if (area.width == 0 or area.height == 0) return;
+        if (self.block) |blk| blk.render(buf, area);
+        const inner = self.innerArea(area);
+        if (inner.width == 0 or inner.height == 0) return;
 
-        // Render block first if present
-        var render_area = area;
-        if (self.block) |blk| {
-            blk.render(buf, area);
-            render_area = blk.inner(area);
-            if (render_area.width == 0 or render_area.height == 0) return;
-        }
-
-        // Render lines
-        self.renderLines(buf, render_area);
-    }
-
-    /// Render text lines within the area
-    fn renderLines(self: Paragraph, buf: *Buffer, area: Rect) void {
-        var y_offset: u16 = 0;
-        var lines_skipped: u16 = 0;
-        var is_first_line = true;
-
-        for (self.lines) |line| {
-            if (y_offset >= area.height) break;
-
-            // Apply scroll offset
-            if (lines_skipped < self.scroll) {
-                lines_skipped += 1;
-                is_first_line = false;
-                continue;
-            }
-
-            // Calculate line width for alignment
-            const line_width = self.calculateLineWidth(line);
-
-            // Apply first-line indent
-            const indent = if (is_first_line) self.first_line_indent else 0;
-            const effective_width = if (area.width > indent) area.width - indent else 0;
-
-            // Determine x offset based on alignment
-            const x_offset = switch (self.alignment) {
-                .left => indent,
-                .center => if (line_width < effective_width)
-                    indent + @divTrunc(effective_width - @as(u16, @intCast(line_width)), 2)
-                else
-                    indent,
-                .right => if (line_width < effective_width)
-                    indent + (effective_width - @as(u16, @intCast(line_width)))
-                else
-                    indent,
-                .justify => indent, // Justify uses left offset, distributes spaces during render
-            };
-
-            // Render the line
-            if (self.alignment == .justify and line_width > 0 and line_width < effective_width) {
-                // Justify: distribute extra space between words
-                self.renderJustifiedLine(buf, area, line, x_offset, y_offset, effective_width);
-            } else {
-                // Standard rendering for non-justify alignments
-                var x_pos: u16 = 0;
-                for (line.spans) |span| {
-                    for (span.content) |char| {
-                        const char_x = area.x + x_offset + x_pos;
-                        const char_y = area.y + y_offset;
-
-                        // Check if we're still within bounds
-                        if (x_pos >= effective_width) break;
-                        if (char_y >= area.y + area.height) break;
-
-                        // Handle wrapping
-                        if (self.wrap == .none and x_pos >= effective_width) {
-                            break;
-                        }
-
-                        // Set character in buffer
-                        if (char_x < area.x + area.width and char_y < area.y + area.height) {
-                            buf.set(char_x, char_y, .{ .char = char, .style = span.style });
-                        }
-
-                        x_pos += 1;
-                    }
+        var skipped: u16 = 0;
+        var y: u16 = 0;
+        for (self.lines, 0..) |line, i| {
+            var rows = wrapping.rows(line, self.wrap);
+            var indent = self.indentOf(inner, i);
+            while (rows.next(inner.width - indent)) |row| : (indent = 0) {
+                if (skipped < self.scroll) {
+                    skipped += 1;
+                    continue;
                 }
+                if (y == inner.height) return;
+                self.renderRow(buf, line, row, .{
+                    .x = inner.x + indent,
+                    .y = inner.y + y,
+                    .width = inner.width - indent,
+                    .height = 1,
+                });
+                y += 1;
             }
-
-            y_offset += 1;
-            is_first_line = false;
         }
     }
 
-    /// Calculate the display width of a line
-    fn calculateLineWidth(self: Paragraph, line: Line) usize {
-        _ = self;
-        var width: usize = 0;
-        for (line.spans) |span| {
-            width += span.content.len;
+    /// The number of rows that `render` would need in an area as wide as `area`, to find the end
+    /// when scrolling.
+    pub fn rowCount(self: Paragraph, area: Rect) u32 {
+        const inner = self.innerArea(area);
+        if (inner.width == 0) return 0;
+        var count: u32 = 0;
+        for (self.lines, 0..) |line, i| {
+            var rows = wrapping.rows(line, self.wrap);
+            var indent = self.indentOf(inner, i);
+            while (rows.next(inner.width - indent)) |_| : (indent = 0) count += 1;
         }
-        return width;
+        return count;
     }
 
-    /// Render a justified line by distributing extra space between words
-    fn renderJustifiedLine(self: Paragraph, buf: *Buffer, area: Rect, line: Line, x_offset: u16, y_offset: u16, target_width: u16) void {
-        _ = self;
-        const line_width = blk: {
-            var w: usize = 0;
-            for (line.spans) |span| {
-                w += span.content.len;
-            }
-            break :blk w;
+    fn innerArea(self: Paragraph, area: Rect) Rect {
+        return if (self.block) |blk| blk.inner(area) else area;
+    }
+
+    /// The indent of the first row of a line. One cell at least stays for text.
+    fn indentOf(self: Paragraph, area: Rect, line: usize) u16 {
+        return if (line == 0) @min(self.first_line_indent, area.width - 1) else 0;
+    }
+
+    fn renderRow(self: Paragraph, buf: *Buffer, line: Line, row: wrapping.Row, area: Rect) void {
+        const free: u16 = @intCast(area.width - row.cells);
+        const x = area.x + switch (self.alignment) {
+            .left, .justify => 0,
+            .center => free / 2,
+            .right => free,
         };
-
-        if (line_width == 0 or line_width >= target_width) {
-            // Can't justify empty or overflowing line
-            return;
-        }
-
-        // Count spaces (word separators) in the line
-        var space_count: usize = 0;
-        for (line.spans) |span| {
-            for (span.content) |char| {
-                if (char == ' ') space_count += 1;
+        // The last row of a line that goes over several stays as it is.
+        const is_last = !row.broken and !std.meta.eql(row.start, .{});
+        const extra = if (self.alignment == .justify and row.spaces > 0 and !is_last) free else 0;
+        var used: u16 = 0;
+        var spaces: usize = 0;
+        var cursor = row.start;
+        while (!std.meta.eql(cursor, row.end)) {
+            const glyph = cursor.next(line).?;
+            if (glyph.cells == 0 or glyph.cells > area.width - used) continue;
+            buf.set(x + used, area.y, .{ .char = glyph.char, .style = glyph.style });
+            used += glyph.cells;
+            if (extra == 0 or glyph.char != ' ') continue;
+            const wider = extra / row.spaces + @intFromBool(spaces < extra % row.spaces);
+            for (0..wider) |_| {
+                buf.set(x + used, area.y, .{ .char = ' ', .style = glyph.style });
+                used += 1;
             }
-        }
-
-        if (space_count == 0) {
-            // No spaces to distribute — render normally (left-aligned)
-            var x_pos: u16 = 0;
-            for (line.spans) |span| {
-                for (span.content) |char| {
-                    if (x_pos >= target_width) break;
-                    const char_x = area.x + x_offset + x_pos;
-                    const char_y = area.y + y_offset;
-                    if (char_x < area.x + area.width and char_y < area.y + area.height) {
-                        buf.set(char_x, char_y, .{ .char = char, .style = span.style });
-                    }
-                    x_pos += 1;
-                }
-            }
-            return;
-        }
-
-        // Calculate extra space to distribute
-        const extra_space = target_width - @as(u16, @intCast(line_width));
-        const space_per_gap = @divTrunc(extra_space, @as(u16, @intCast(space_count)));
-        const extra_space_remainder = extra_space % @as(u16, @intCast(space_count));
-
-        // Render line with distributed spaces
-        var x_pos: u16 = 0;
-        var space_idx: u16 = 0;
-        for (line.spans) |span| {
-            for (span.content) |char| {
-                if (x_pos >= target_width) break;
-                const char_x = area.x + x_offset + x_pos;
-                const char_y = area.y + y_offset;
-
-                if (char_x < area.x + area.width and char_y < area.y + area.height) {
-                    buf.set(char_x, char_y, .{ .char = char, .style = span.style });
-                }
-
-                x_pos += 1;
-
-                // After each space, add extra distributed spacing
-                if (char == ' ') {
-                    const extra = space_per_gap + (if (space_idx < extra_space_remainder) @as(u16, 1) else 0);
-                    var i: u16 = 0;
-                    while (i < extra) : (i += 1) {
-                        const space_x = area.x + x_offset + x_pos;
-                        if (space_x < area.x + area.width and char_y < area.y + area.height) {
-                            buf.set(space_x, char_y, .{ .char = ' ', .style = span.style });
-                        }
-                        x_pos += 1;
-                        if (x_pos >= target_width) break;
-                    }
-                    space_idx += 1;
-                }
-            }
+            spaces += 1;
         }
     }
 };
