@@ -13,7 +13,6 @@ const Buffer = sailor.tui.Buffer;
 const RenderBudget = sailor.tui.RenderBudget;
 const LazyBuffer = sailor.tui.LazyBuffer;
 const EventBatcher = sailor.tui.EventBatcher;
-const DebugOverlay = sailor.tui.widgets.DebugOverlay;
 const DebugMode = sailor.tui.widgets.DebugMode;
 const Event = sailor.tui.Event;
 const KeyEvent = sailor.tui.KeyEvent;
@@ -23,9 +22,6 @@ const Style = sailor.tui.Style;
 const Color = sailor.tui.Color;
 
 // v1.36.0: Metrics collectors for regression testing
-const RenderMetrics = sailor.render_metrics.MetricsCollector;
-const MemoryMetrics = sailor.memory_metrics.MemoryMetricsCollector;
-const EventMetrics = sailor.event_metrics.EventMetricsCollector;
 
 // v1.36.0: Widgets for regression testing
 const Block = sailor.tui.widgets.Block;
@@ -138,32 +134,6 @@ test "LazyBuffer dirty rect optimization" {
     try testing.expect(rect.y + rect.height >= 10 + 3);
 }
 
-test "DebugOverlay basic initialization and rendering" {
-    const allocator = testing.allocator;
-
-    var debug = DebugOverlay.init(allocator, std.testing.io, DebugMode.all, .top_left);
-    defer debug.deinit();
-
-    // Add a debug rect
-    try debug.addRect(Rect{ .x = 5, .y = 5, .width = 10, .height = 10 }, "Test", Color.red);
-
-    // Log an event
-    try debug.logEvent(.{ .key = KeyEvent{
-        .code = .{ .char = 'a' },
-        .modifiers = .{},
-    } });
-
-    // Update stats
-    var test_budget = RenderBudget.init(std.testing.io, 60);
-    debug.updateStats(&test_budget, null);
-
-    // Render should not crash
-    var buffer = try Buffer.init(allocator, 80, 24);
-    defer buffer.deinit();
-
-    debug.render(&buffer, Rect{ .x = 0, .y = 0, .width = 80, .height = 24 });
-}
-
 test "LazyBuffer with actual rendering" {
     const allocator = testing.allocator;
 
@@ -239,190 +209,6 @@ test "RenderBudget FPS calculation" {
     try testing.expect(fps > 0);
 }
 
-test "DebugOverlay clears rects" {
-    const allocator = testing.allocator;
-
-    var debug = DebugOverlay.init(allocator, std.testing.io, DebugMode.layout_rects, .top_left);
-    defer debug.deinit();
-
-    // Add multiple rects
-    try debug.addRect(Rect{ .x = 0, .y = 0, .width = 10, .height = 10 }, "Rect1", Color.red);
-    try debug.addRect(Rect{ .x = 10, .y = 10, .width = 10, .height = 10 }, "Rect2", Color.blue);
-    try debug.addRect(Rect{ .x = 20, .y = 20, .width = 10, .height = 10 }, "Rect3", Color.green);
-
-    // Clear rects
-    debug.clearRects();
-
-    // Should be able to add new ones after clearing
-    try debug.addRect(Rect{ .x = 5, .y = 5, .width = 5, .height = 5 }, "New", Color.yellow);
-}
-
-test "performance features integration" {
-    const allocator = testing.allocator;
-
-    // Setup all performance features together
-    var budget = RenderBudget.init(std.testing.io, 60);
-    var lazy = try LazyBuffer.init(allocator, 40, 20);
-    defer lazy.deinit();
-    var batcher = EventBatcher.init(allocator, std.testing.io, 16);
-    defer batcher.deinit();
-    var debug = DebugOverlay.init(allocator, std.testing.io, DebugMode.all, .top_right);
-    defer debug.deinit();
-
-    // Simulate a frame
-    const should_render = budget.startFrame();
-    try testing.expect(should_render);
-
-    if (should_render) {
-        // Mark region dirty
-        lazy.clearDirty();
-        lazy.markDirtyRect(Rect{ .x = 5, .y = 5, .width = 10, .height = 5 });
-
-        // Write content
-        lazy.setString(10, 10, "Test", Style{});
-
-        // Update debug overlay
-        debug.updateStats(&budget, &lazy);
-
-        // Add debug rect
-        try debug.addRect(Rect{ .x = 5, .y = 5, .width = 10, .height = 5 }, "DirtyRegion", Color.yellow);
-
-        // End frame
-        budget.endFrame();
-    }
-
-    // Add events
-    try batcher.push(.{ .key = KeyEvent{
-        .code = .{ .char = 'x' },
-        .modifiers = .{},
-    } });
-
-    // Flush events
-    var out_events: std.ArrayList(Event) = .empty;
-    defer out_events.deinit(allocator);
-    try batcher.flush(&out_events);
-
-    // Verify all systems worked together
-    try testing.expect(budget.stats.total_frames > 0);
-    try testing.expect(lazy.isDirty(10, 10));
-    try testing.expectEqual(@as(usize, 1), out_events.items.len);
-}
-
 // ========================================================================
 // v1.36.0: Performance Regression Tests
 // ========================================================================
-
-test "regression - Block widget render performance" {
-    var metrics = RenderMetrics.init(testing.allocator);
-    defer metrics.deinit();
-
-    var buffer = try Buffer.init(testing.allocator, 80, 24);
-    defer buffer.deinit();
-
-    const area = Rect{ .x = 10, .y = 5, .width = 40, .height = 10 };
-    const block = Block{
-        .title = "Test",
-        .borders = .all,
-        .border_style = .{ .fg = .cyan },
-    };
-
-    // Run 100 iterations for stable metrics
-    for (0..100) |_| {
-        const start = std.Io.Clock.awake.now(testing.io).toNanoseconds();
-        block.render(&buffer, area);
-        const end = std.Io.Clock.awake.now(testing.io).toNanoseconds();
-        const duration_ns: u64 = @intCast(end - start);
-
-        metrics.recordRender(1, "Block", duration_ns);
-    }
-
-    const stats = metrics.getStats(1).?;
-
-    // Regression checks: average and P95 must be within thresholds
-    try testing.expect(stats.avg_ns <= BLOCK_RENDER_MAX_AVG_NS);
-    try testing.expect(stats.p95_ns <= BLOCK_RENDER_MAX_P95_NS);
-    try testing.expect(stats.avg_ns > 0);
-}
-
-test "regression - Event processing latency" {
-    var metrics = EventMetrics.init(testing.allocator);
-    defer metrics.deinit();
-
-    // Simulate realistic event processing with minimal sleep
-    for (0..50) |_| {
-        const start = std.Io.Clock.awake.now(testing.io).toNanoseconds();
-        try testing.io.sleep(.fromNanoseconds(10_000), .awake); // 10μs
-        const end = std.Io.Clock.awake.now(testing.io).toNanoseconds();
-
-        const latency_ns: u64 = @intCast(end - start);
-        metrics.recordEvent("key_press", latency_ns, 5);
-    }
-
-    const stats = metrics.getEventStats("key_press").?;
-
-    // Event latency should be reasonable
-    try testing.expect(stats.avg_ns > 0);
-    try testing.expect(stats.count == 50);
-}
-
-test "regression - Memory tracking accuracy" {
-    var metrics = MemoryMetrics.init(testing.allocator);
-    defer metrics.deinit();
-
-    // Simulate 20 widget allocations and frees
-    for (0..20) |i| {
-        const widget_id: u32 = @intCast(i + 1);
-        const alloc_size: usize = 1024;
-
-        metrics.recordAlloc(widget_id, "TestWidget", alloc_size);
-
-        const stats = metrics.getStats(widget_id).?;
-        try testing.expect(stats.peak_bytes >= alloc_size);
-
-        metrics.recordFree(widget_id, "TestWidget", alloc_size);
-    }
-
-    // Verify type stats aggregation
-    const type_stats = metrics.getTypeStats("TestWidget").?;
-    try testing.expect(type_stats.widget_count == 20);
-}
-
-test "regression - Type aggregation accuracy" {
-    var metrics = RenderMetrics.init(testing.allocator);
-    defer metrics.deinit();
-
-    var buffer = try Buffer.init(testing.allocator, 80, 24);
-    defer buffer.deinit();
-
-    const area = Rect{ .x = 10, .y = 5, .width = 40, .height = 10 };
-
-    // Create and measure 10 Block widgets
-    for (0..10) |i| {
-        const widget_id: u32 = @intCast(i + 1);
-        const block = Block{
-            .title = "Test",
-            .borders = .all,
-            .border_style = .{ .fg = .cyan },
-        };
-
-        // 10 renders per widget
-        for (0..10) |_| {
-            const start = std.Io.Clock.awake.now(testing.io).toNanoseconds();
-            block.render(&buffer, area);
-            const end = std.Io.Clock.awake.now(testing.io).toNanoseconds();
-            const duration_ns: u64 = @intCast(end - start);
-
-            metrics.recordRender(widget_id, "Block", duration_ns);
-        }
-    }
-
-    const type_stats = metrics.getTypeStats("Block").?;
-
-    // Type aggregation should track all widgets and measurements. The upper-bound perf
-    // gate belongs to "regression - Block widget render performance" above, which already
-    // checks avg_ns and p95_ns; duplicating it here made this correctness test flaky under
-    // CI scheduler noise without adding coverage.
-    try testing.expect(type_stats.widget_count == 10);
-    try testing.expect(type_stats.count == 100);
-    try testing.expect(type_stats.avg_ns > 0);
-}

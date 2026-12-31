@@ -27,7 +27,6 @@ pub const animation = @import("animation.zig");
 pub const budget = @import("budget.zig");
 pub const lazy = @import("lazy.zig");
 pub const batch = @import("batch.zig");
-pub const hotreload = @import("hotreload.zig");
 pub const validators = @import("validators.zig");
 pub const flexbox = @import("flexbox.zig");
 pub const viewport = @import("viewport.zig");
@@ -76,8 +75,6 @@ pub const debounce = @import("debounce.zig");
 pub const platform_opts = @import("platform_opts.zig");
 
 // v1.12.0+ — Enterprise & Accessibility
-pub const session = @import("session.zig");
-pub const audit = @import("audit.zig");
 pub const screen_reader = @import("screen_reader.zig");
 pub const keyboard_nav = @import("keyboard_nav.zig");
 
@@ -97,9 +94,6 @@ pub const workspace = @import("workspace.zig");
 pub const line_break = @import("line_break.zig");
 pub const line_iter = @import("line_iter.zig");
 pub const text_measure = @import("text_measure.zig");
-
-// v1.18.0+ — Widget Inspector
-pub const inspector = @import("inspector.zig");
 
 // Phase 4+ widgets
 pub const widgets = struct {
@@ -138,10 +132,6 @@ pub const widgets = struct {
     // Phase 6+ widgets (v1.2.0+)
     pub const ScrollView = @import("widgets/scrollview.zig").ScrollView;
 
-    // v1.3.0+ widgets (Performance & Dev Experience)
-    pub const DebugOverlay = @import("widgets/debug.zig").DebugOverlay;
-    pub const DebugMode = @import("widgets/debug.zig").DebugMode;
-
     // v1.4.0+ widgets (Advanced Input & Forms)
     pub const Select = @import("widgets/select.zig").Select;
     pub const Checkbox = @import("widgets/checkbox.zig").Checkbox;
@@ -162,33 +152,14 @@ pub const widgets = struct {
     pub const LogLevel = @import("widgets/logviewer.zig").LogLevel;
     pub const LogEntry = @import("widgets/logviewer.zig").LogEntry;
 
-    // v1.9.0+ widgets (Developer Tools & Ecosystem)
-    pub const WidgetDebugger = @import("widgets/debugger.zig").WidgetDebugger;
-    pub const WidgetNode = @import("widgets/debugger.zig").WidgetNode;
-    pub const DisplayMode = @import("widgets/debugger.zig").DisplayMode;
-    pub const PerformanceProfiler = @import("widgets/profiler.zig").PerformanceProfiler;
-    pub const FrameStats = @import("widgets/profiler.zig").FrameStats;
-    pub const AllocStats = @import("widgets/profiler.zig").AllocStats;
-    pub const HotPath = @import("widgets/profiler.zig").HotPath;
-    pub const ProfilerMode = @import("widgets/profiler.zig").ProfilerMode;
-    pub const ThemeEditor = @import("widgets/theme_editor.zig").ThemeEditor;
-
     // v1.17.0+ widgets (Advanced UI Components)
     pub const Menu = @import("widgets/menu.zig").Menu;
     pub const MenuItem = Menu.MenuItem;
 
     // v1.33.0+ widgets (Specialized Widgets & Components)
-    pub const MetricsPanel = @import("widgets/metricspanel.zig").MetricsPanel;
-    pub const Metric = @import("widgets/metricspanel.zig").Metric;
-    pub const MetricType = @import("widgets/metricspanel.zig").MetricType;
-    pub const ThresholdStatus = @import("widgets/metricspanel.zig").ThresholdStatus;
-    pub const Thresholds = @import("widgets/metricspanel.zig").Thresholds;
     pub const Tooltip = @import("widgets/tooltip.zig").Tooltip;
     pub const TooltipPosition = @import("widgets/tooltip.zig").Position;
     pub const TooltipTrigger = @import("widgets/tooltip.zig").Trigger;
-
-    // v1.36.0+ widgets (Performance Monitoring & Real-Time Metrics)
-    pub const MetricsDashboard = @import("widgets/metrics_dashboard.zig").MetricsDashboard;
 
     // v2.12.0 — Reactive widgets (auto-bind to Signal values)
     pub const ReactiveGauge = @import("widgets/reactive.zig").ReactiveGauge;
@@ -204,10 +175,6 @@ pub const widgets = struct {
     pub const KeybindingMap = @import("keybinding.zig").KeybindingMap;
     pub const KeybindingEntry = @import("keybinding.zig").KeybindingMap.KeybindingEntry;
     pub const KeybindingBar = @import("keybinding.zig").KeybindingBar;
-
-    // v2.33.0 — Inspector Widget
-    pub const Inspector = @import("widgets/inspector.zig").Inspector;
-    pub const InspectorField = @import("widgets/inspector.zig").InspectorField;
 
     // v2.45.0 — KeyValueViewer Widget
     pub const KeyValueViewer = @import("widgets/keyvalue_viewer.zig").KeyValueViewer;
@@ -377,7 +344,6 @@ pub const Theme = theme.Theme;
 pub const RenderBudget = budget.RenderBudget;
 pub const LazyBuffer = lazy.LazyBuffer;
 pub const EventBatcher = batch.EventBatcher;
-pub const ThemeWatcher = hotreload.ThemeWatcher;
 pub const ThemeLoader = theme_loader.ThemeLoader;
 
 // Export performance types (v1.14.0)
@@ -1066,12 +1032,8 @@ test {
     _ = @import("widgets/tooltip.zig");
     _ = @import("widgets/notification.zig");
     // Widgets that were once orphaned (never analysed by any test root)
-    _ = @import("widgets/debugger.zig");
-    _ = @import("widgets/theme_editor.zig");
-    _ = @import("widgets/metricspanel.zig");
     _ = @import("widgets/dialog.zig");
     _ = @import("widgets/scrollbar.zig");
-    _ = @import("widgets/debug.zig");
     _ = @import("widgets/statusbar.zig");
     _ = @import("widgets/popup.zig");
     _ = @import("widgets/scrollview.zig");
@@ -1089,7 +1051,5 @@ test {
     _ = @import("widgets/timeseries.zig");
     _ = @import("widgets/linechart.zig");
     _ = @import("widgets/menu.zig");
-    _ = @import("widgets/metrics_dashboard.zig");
-    _ = @import("widgets/profiler.zig");
     _ = @import("widgets/textarea.zig");
 }

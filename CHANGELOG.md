@@ -28,6 +28,13 @@ sailor gets smaller: what no program uses goes, see
   `ReorderableList`, `RichTextInput`, `StreamingTable`, the widget `TaskRunner`, `TerminalWidget`,
   `TreeTable`, `VirtualList`, `VirtualTable` and `WebSocket`; and `datasource`, `RichTextParser` and
   `syntax`. The benchmark `bench-large-data` measured only these.
+- Modules for language models, `llm_client`, `layout_intelligence`, `natural_language_commands` and
+  `smart_autocomplete`. The client never sent a request.
+- Tools for developers of programs: `bench`, `debug_log`, `developer_console`, `docgen`,
+  `error_context`, `event_metrics`, `memory_metrics`, `render_metrics`, `stack_trace`, and of `tui`
+  `audit`, `error_recovery`, `hotreload`, `inspector`, `session` and the widgets `DebugOverlay`,
+  `Inspector`, `MetricsDashboard`, `MetricsPanel`, `PerformanceProfiler`, `ThemeEditor` and
+  `WidgetDebugger`. `profiler` stays.
 
 ## [4.0.0] - 2026-12-24
 
