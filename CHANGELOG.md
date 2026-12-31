@@ -66,6 +66,10 @@ sailor gets smaller: what no program uses goes, see
 
 - `Terminal.draw` works. It begins each frame with an empty buffer, so what is not drawn again goes
   away.
+- A character of two cells, as Korean, Chinese and Japanese ones are, no longer moves what stands
+  behind it on its line. What such a character has hidden comes back when it goes.
+- More characters have the right width, from the tables of Unicode: `ㅋ`, `㈜` and `✅` take two
+  cells, and marks of Thai, Arabic and other scripts take none.
 
 ## [4.0.0] - 2026-12-24
 
