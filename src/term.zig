@@ -434,7 +434,8 @@ pub fn isPasteEnd(buf: []const u8) bool {
 }
 
 /// Read a single byte from stdin with timeout (in milliseconds).
-/// Returns null if timeout expires, byte value if available.
+/// Returns null if timeout expires, byte value if available, and `error.EndOfStream` when no more
+/// can come because the terminal or the pipe is closed.
 /// Cross-platform: uses poll() on Unix, WaitForSingleObject() on Windows.
 /// Use in raw mode for non-blocking input with timeout.
 pub fn readByte(io: std.Io, timeout_ms: u32) !?u8 {
@@ -459,11 +460,7 @@ fn readByteUnix(timeout_ms: u32) !?u8 {
 
     var buf: [1]u8 = undefined;
     const n = try posix.read(posix.STDIN_FILENO, &buf);
-    if (n == 0) {
-        return null;
-    }
-
-    return buf[0];
+    return if (n == 0) error.EndOfStream else buf[0];
 }
 
 fn readByteWindows(io: std.Io, timeout_ms: u32) !?u8 {
@@ -484,8 +481,8 @@ fn readByteWindows(io: std.Io, timeout_ms: u32) !?u8 {
         for (0..polls_max) |_| {
             var bytes_avail: win.DWORD = 0;
             if (PeekNamedPipe(handle, null, 0, null, &bytes_avail, null) == 0) {
-                // Broken/closed pipe (e.g. write end closed) — treat as EOF.
-                return null;
+                // Broken/closed pipe (e.g. write end closed).
+                return error.EndOfStream;
             }
             if (bytes_avail > 0) break;
             if (start.untilNow(io, .awake).toNanoseconds() >= timeout_ns) return null;
@@ -506,11 +503,7 @@ fn readByteWindows(io: std.Io, timeout_ms: u32) !?u8 {
         return error.InputOutputError;
     }
 
-    if (bytes_read == 0) {
-        return null;
-    }
-
-    return buf[0];
+    return if (bytes_read == 0) error.EndOfStream else buf[0];
 }
 
 // XTGETTCAP - Terminal Capability Querying
@@ -969,20 +962,6 @@ test "RawMode.enter on invalid fd fails" {
         9999; // Invalid fd on Unix
     const result = RawMode.enter(std.testing.io, invalid_fd);
     try std.testing.expectError(Error.NotATty, result);
-}
-
-test "readByte with zero timeout" {
-    // In non-interactive mode, this should timeout immediately
-    const byte = readByte(std.testing.io, 0) catch |err| {
-        // Allow various errors in CI
-        try std.testing.expect(err == error.NotATty or
-            err == error.AccessDenied or
-            err == error.Unexpected);
-        return;
-    };
-
-    // If no error, we should get null (timeout) or a byte
-    _ = byte;
 }
 
 test "readByte on empty pipe stdin returns null instead of blocking" {

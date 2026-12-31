@@ -57,7 +57,7 @@ pub const TrackingMode = enum {
 /// Enable mouse tracking
 pub fn enableTracking(writer: *std.Io.Writer, mode: TrackingMode) !void {
     switch (mode) {
-        .off => try writer.writeAll("\x1b[?1000l\x1b[?1002l\x1b[?1003l"),
+        .off => try writer.writeAll("\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l"),
         .click => try writer.writeAll("\x1b[?1000h\x1b[?1006h"),
         .drag => try writer.writeAll("\x1b[?1002h\x1b[?1006h"),
         .move => try writer.writeAll("\x1b[?1003h\x1b[?1006h"),
@@ -70,91 +70,47 @@ pub fn disableTracking(writer: *std.Io.Writer) !void {
 }
 
 /// Parse SGR (1006) mouse event from escape sequence
-/// Format: CSI < Cb ; Cx ; Cy (M or m)
+/// Format: CSI < Cb ; Cx ; Cy (M or m), where `seq` begins at `<`
 /// M = press, m = release
 /// Returns null if not a valid mouse sequence
 pub fn parseSGR(seq: []const u8) ?MouseEvent {
     if (seq.len < 6) return null; // Minimum: "<0;0;0M"
     if (seq[0] != '<') return null;
+    const end = std.mem.findAny(u8, seq, "Mm") orelse return null;
 
-    // Find semicolons
-    var semicolon1: ?usize = null;
-    var semicolon2: ?usize = null;
-    for (seq[1..], 0..) |c, i| {
-        if (c == ';') {
-            if (semicolon1 == null) {
-                semicolon1 = i + 1;
-            } else if (semicolon2 == null) {
-                semicolon2 = i + 1;
-                break;
-            }
-        }
-    }
+    var numbers = std.mem.splitScalar(u8, seq[1..end], ';');
+    const code = std.fmt.parseInt(u8, numbers.first(), 10) catch return null;
+    const x = std.fmt.parseInt(u16, numbers.next() orelse return null, 10) catch return null;
+    const y = std.fmt.parseInt(u16, numbers.next() orelse return null, 10) catch return null;
 
-    if (semicolon1 == null or semicolon2 == null) return null;
-
-    const s1 = semicolon1.?;
-    const s2 = semicolon2.?;
-
-    // Parse button code
-    const button_code = std.fmt.parseInt(u8, seq[1..s1], 10) catch return null;
-
-    // Parse x coordinate
-    const x = std.fmt.parseInt(u16, seq[s1 + 1 .. s2], 10) catch return null;
-
-    // Parse y coordinate and terminator
-    var y_end = s2 + 1;
-    while (y_end < seq.len) : (y_end += 1) {
-        const c = seq[y_end];
-        if (c == 'M' or c == 'm') break;
-    }
-    if (y_end >= seq.len) return null;
-
-    const y = std.fmt.parseInt(u16, seq[s2 + 1 .. y_end], 10) catch return null;
-    const terminator = seq[y_end];
-
-    // Decode button and modifiers
-    const btn = button_code & 0x03;
-    const shift = (button_code & 0x04) != 0;
-    const alt = (button_code & 0x08) != 0;
-    const ctrl = (button_code & 0x10) != 0;
-
-    const button: MouseButton = switch (btn) {
-        0 => .left,
-        1 => .middle,
-        2 => .right,
-        3 => .none,
-        else => .none,
+    var event: MouseEvent = .{
+        .event_type = if (seq[end] == 'M') .press else .release,
+        .button = switch (code & 0x03) {
+            0 => .left,
+            1 => .middle,
+            2 => .right,
+            else => .none,
+        },
+        .x = x -| 1, // Convert 1-based to 0-based
+        .y = y -| 1,
+        .modifiers = .{
+            .shift = code & 0x04 != 0,
+            .alt = code & 0x08 != 0,
+            .ctrl = code & 0x10 != 0,
+        },
     };
-
-    // Detect scroll
-    if (button_code >= 64 and button_code <= 65) {
-        return MouseEvent{
-            .event_type = if (button_code == 64) .scroll_up else .scroll_down,
-            .button = .none,
-            .x = if (x > 0) x - 1 else 0, // Convert 1-based to 0-based
-            .y = if (y > 0) y - 1 else 0,
-            .modifiers = .{ .shift = shift, .alt = alt, .ctrl = ctrl },
+    if (code & 0x40 != 0) {
+        event.event_type = switch (event.button) {
+            .left => .scroll_up,
+            .middle => .scroll_down,
+            // To the left and to the right.
+            .right, .none => return null,
         };
+        event.button = .none;
+    } else if (code & 0x20 != 0) {
+        event.event_type = if (event.button == .none) .move else .drag;
     }
-
-    // Detect drag (button 32-35)
-    const is_drag = button_code >= 32 and button_code <= 35;
-
-    const event_type: MouseEventType = if (is_drag)
-        .drag
-    else if (terminator == 'M')
-        .press
-    else
-        .release;
-
-    return MouseEvent{
-        .event_type = event_type,
-        .button = button,
-        .x = if (x > 0) x - 1 else 0, // Convert 1-based to 0-based
-        .y = if (y > 0) y - 1 else 0,
-        .modifiers = .{ .shift = shift, .alt = alt, .ctrl = ctrl },
-    };
+    return event;
 }
 
 /// Double-click detector

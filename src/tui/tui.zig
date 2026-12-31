@@ -27,6 +27,7 @@ pub const test_utils = @import("test_utils.zig");
 
 // v1.8.0+ — Network & Async Integration
 pub const async_loop = @import("async_loop.zig");
+pub const input = @import("input.zig");
 
 // v1.22.0+ — Line Breaking & Hyphenation
 pub const line_iter = @import("line_iter.zig");
@@ -384,7 +385,8 @@ pub const KeyEvent = struct {
 
 /// Key codes
 pub const KeyCode = union(enum) {
-    char: u8,
+    /// The character that it types.
+    char: u21,
     enter,
     backspace,
     tab,
