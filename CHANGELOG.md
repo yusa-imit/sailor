@@ -48,6 +48,24 @@ sailor gets smaller: what no program uses goes, see
   `screen`, `screen_reader`, `statusline`, `theme_loader`, `timer`, `touch`, `validators`, `virtual`,
   `widget_helpers`, `widget_state`, `widget_trait`, `workspace` and the `Reactive` widgets. `Event`
   has no `gamepad` and `touch` any more.
+- What did not compile when a program called it: `term.windows` with its pseudo console,
+  `GraphemeIterator.prev`, and `RenderHooks` of `tui`, which only `Terminal.draw` called.
+
+### Changed
+
+- **Breaking**: `Terminal.draw` takes a context for its function, as `std.sort` does:
+  `terminal.draw(writer, &app, render)` calls `render(&app, frame)`. It did not compile before.
+- **Breaking**: functions that write take a `*std.Io.Writer`. They took `anytype`.
+- `term.win32` is empty on other systems than Windows.
+
+### Added
+
+- `Terminal.initSize` for a part of the terminal, or a test without one.
+
+### Fixed
+
+- `Terminal.draw` works. It begins each frame with an empty buffer, so what is not drawn again goes
+  away.
 
 ## [4.0.0] - 2026-12-24
 

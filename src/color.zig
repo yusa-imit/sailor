@@ -99,7 +99,7 @@ pub const Color = union(enum) {
     }
 
     /// Write foreground color escape code
-    pub fn writeFg(self: Color, writer: anytype) !void {
+    pub fn writeFg(self: Color, writer: *std.Io.Writer) !void {
         switch (self) {
             .default => try writer.writeAll("\x1b[39m"),
             .basic => |c| {
@@ -115,7 +115,7 @@ pub const Color = union(enum) {
     }
 
     /// Write background color escape code
-    pub fn writeBg(self: Color, writer: anytype) !void {
+    pub fn writeBg(self: Color, writer: *std.Io.Writer) !void {
         switch (self) {
             .default => try writer.writeAll("\x1b[49m"),
             .basic => |c| {
@@ -158,7 +158,7 @@ pub const Attributes = packed struct {
     strikethrough: bool = false,
 
     /// Write attribute escape codes
-    pub fn write(self: Attributes, writer: anytype) !void {
+    pub fn write(self: Attributes, writer: *std.Io.Writer) !void {
         if (self.bold) try writer.writeAll("\x1b[1m");
         if (self.dim) try writer.writeAll("\x1b[2m");
         if (self.italic) try writer.writeAll("\x1b[3m");
@@ -174,14 +174,14 @@ pub const Style = struct {
     attrs: Attributes = .{},
 
     /// Write all style escape codes
-    pub fn write(self: Style, writer: anytype) !void {
+    pub fn write(self: Style, writer: *std.Io.Writer) !void {
         try self.fg.writeFg(writer);
         try self.bg.writeBg(writer);
         try self.attrs.write(writer);
     }
 
     /// Reset all styling
-    pub fn reset(writer: anytype) !void {
+    pub fn reset(writer: *std.Io.Writer) !void {
         try writer.writeAll("\x1b[0m");
     }
 };
@@ -222,14 +222,19 @@ pub const semantic = struct {
 };
 
 /// Write styled text to a writer
-pub fn writeStyled(writer: anytype, style: Style, text: []const u8) !void {
+pub fn writeStyled(writer: *std.Io.Writer, style: Style, text: []const u8) !void {
     try style.write(writer);
     try writer.writeAll(text);
     try Style.reset(writer);
 }
 
 /// Format styled text (convenience function)
-pub fn printStyled(writer: anytype, style: Style, comptime fmt: []const u8, args: anytype) !void {
+pub fn printStyled(
+    writer: *std.Io.Writer,
+    style: Style,
+    comptime fmt: []const u8,
+    args: anytype,
+) !void {
     try style.write(writer);
     try writer.print(fmt, args);
     try Style.reset(writer);
@@ -515,13 +520,13 @@ pub const ColorTheme = struct {
     }
 
     /// Apply semantic color as foreground to writer
-    pub fn apply(self: ColorTheme, writer: anytype, name: SemanticColorName) !void {
+    pub fn apply(self: ColorTheme, writer: *std.Io.Writer, name: SemanticColorName) !void {
         const color = self.getColor(name);
         try color.writeFg(writer);
     }
 
     /// Apply semantic color as background to writer
-    pub fn applyBg(self: ColorTheme, writer: anytype, name: SemanticColorName) !void {
+    pub fn applyBg(self: ColorTheme, writer: *std.Io.Writer, name: SemanticColorName) !void {
         const color = self.getColor(name);
         try color.writeBg(writer);
     }

@@ -112,7 +112,7 @@ fn table_config_valid(columns: usize, config: TableConfig) bool {
 }
 
 /// Write `count` copies of byte `' '` in chunks (one `writeAll` per 64 bytes).
-fn write_spaces(writer: anytype, count: usize) !void {
+fn write_spaces(writer: *std.Io.Writer, count: usize) !void {
     const chunk = &@as([64]u8, @splat(' '));
     var remaining = count;
     while (remaining > 0) {
@@ -221,7 +221,7 @@ pub const Table = struct {
     }
 
     /// Render table to writer
-    pub fn render(self: Self, writer: anytype) !void {
+    pub fn render(self: Self, writer: *std.Io.Writer) !void {
         self.check_invariants();
         maybe(self.rows.items.len == 0);
 
@@ -268,7 +268,7 @@ pub const Table = struct {
         horiz: []const u8,
     };
 
-    fn renderBorder(self: Self, writer: anytype, border_type: BorderType) !void {
+    fn renderBorder(self: Self, writer: *std.Io.Writer, border_type: BorderType) !void {
         assert(self.widths.len == self.headers.len);
         maybe(self.config.borders);
 
@@ -387,7 +387,7 @@ pub const Table = struct {
         return wrapped;
     }
 
-    fn renderRow(self: Self, writer: anytype, row: []const []const u8) !void {
+    fn renderRow(self: Self, writer: *std.Io.Writer, row: []const []const u8) !void {
         assert(row.len == self.widths.len);
         maybe(row.len == 0);
 
@@ -419,7 +419,7 @@ pub const Table = struct {
     /// when the cell has fewer lines.
     fn render_line(
         self: Self,
-        writer: anytype,
+        writer: *std.Io.Writer,
         wrapped_cells: []const std.ArrayListUnmanaged([]const u8),
         line_idx: usize,
     ) !void {
@@ -462,7 +462,7 @@ pub const Table = struct {
     /// guarantees that `cell_line` fits in `width`.
     fn render_cell(
         self: Self,
-        writer: anytype,
+        writer: *std.Io.Writer,
         cell_line: []const u8,
         width: usize,
         alignment: Alignment,
@@ -493,7 +493,7 @@ pub const Table = struct {
         try write_spaces(writer, self.config.padding_right);
     }
 
-    fn renderBlankRow(self: Self, writer: anytype) !void {
+    fn renderBlankRow(self: Self, writer: *std.Io.Writer) !void {
         assert(self.widths.len == self.headers.len);
         maybe(self.config.borders);
 
@@ -776,7 +776,7 @@ pub fn Plain(comptime WriterType: type) type {
 }
 
 /// Helper: write JSON-escaped string. Every byte below 0x20 leaves as an escape sequence.
-fn writeJsonString(writer: anytype, s: []const u8) !void {
+fn writeJsonString(writer: *std.Io.Writer, s: []const u8) !void {
     maybe(s.len == 0);
     for (s) |c| {
         switch (c) {

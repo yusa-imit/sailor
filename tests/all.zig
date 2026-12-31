@@ -1,7 +1,5 @@
 //! All tests in this folder that `zig build test` runs, as one program: to link one for each file
 //! took a minute. The tests inside `src/` are another program. A new file has to be named here.
-//!
-//! windows_console_test.zig stands here too and has never been built.
 
 comptime {
     _ = @import("activity_feed_test.zig");
@@ -38,6 +36,7 @@ comptime {
     _ = @import("minimap_test.zig");
     _ = @import("paragraph_test.zig");
     _ = @import("platform_edge_cases_test.zig");
+    _ = @import("public_api_test.zig");
     _ = @import("radar_chart_test.zig");
     _ = @import("radial_bar_test.zig");
     _ = @import("ring_menu_test.zig");

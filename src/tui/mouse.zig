@@ -55,7 +55,7 @@ pub const TrackingMode = enum {
 };
 
 /// Enable mouse tracking
-pub fn enableTracking(writer: anytype, mode: TrackingMode) !void {
+pub fn enableTracking(writer: *std.Io.Writer, mode: TrackingMode) !void {
     switch (mode) {
         .off => try writer.writeAll("\x1b[?1000l\x1b[?1002l\x1b[?1003l"),
         .click => try writer.writeAll("\x1b[?1000h\x1b[?1006h"),
@@ -65,7 +65,7 @@ pub fn enableTracking(writer: anytype, mode: TrackingMode) !void {
 }
 
 /// Disable mouse tracking
-pub fn disableTracking(writer: anytype) !void {
+pub fn disableTracking(writer: *std.Io.Writer) !void {
     try enableTracking(writer, .off);
 }
 

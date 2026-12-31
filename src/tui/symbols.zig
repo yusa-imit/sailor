@@ -152,7 +152,7 @@ pub const BoxSet = struct {
     };
 
     /// Draw a horizontal line
-    pub fn drawHorizontal(self: BoxSet, writer: anytype, width: usize) !void {
+    pub fn drawHorizontal(self: BoxSet, writer: *std.Io.Writer, width: usize) !void {
         var i: usize = 0;
         while (i < width) : (i += 1) {
             try writer.writeAll(self.horizontal);
@@ -160,7 +160,7 @@ pub const BoxSet = struct {
     }
 
     /// Draw a vertical line
-    pub fn drawVertical(self: BoxSet, writer: anytype, height: usize) !void {
+    pub fn drawVertical(self: BoxSet, writer: *std.Io.Writer, height: usize) !void {
         var i: usize = 0;
         while (i < height) : (i += 1) {
             try writer.writeAll(self.vertical);
@@ -171,7 +171,7 @@ pub const BoxSet = struct {
     }
 
     /// Draw a complete box border
-    pub fn drawBox(self: BoxSet, writer: anytype, width: usize, height: usize) !void {
+    pub fn drawBox(self: BoxSet, writer: *std.Io.Writer, width: usize, height: usize) !void {
         if (width < 2 or height < 2) return error.BoxTooSmall;
 
         // Top border

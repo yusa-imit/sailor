@@ -310,7 +310,7 @@ pub fn diff(allocator: Allocator, old: Buffer, new: Buffer) ![]DiffOp {
 /// Render diff operations to writer with ANSI escape codes.
 /// Cursor coordinates are widened to `u32`, so any `DiffOp` position is renderable. Code
 /// points that are not valid UTF-8 (surrogates, above U+10FFFF) are written as U+FFFD.
-pub fn renderDiff(diff_ops: []const DiffOp, writer: anytype) !void {
+pub fn renderDiff(diff_ops: []const DiffOp, writer: *std.Io.Writer) !void {
     var current_style: ?Style = null;
     var current_x: ?u32 = null;
     var current_y: ?u32 = null;

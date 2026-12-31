@@ -229,7 +229,7 @@ pub const Rect = struct {
     }
 
     /// Format rectangle for debugging output
-    pub fn debugFormat(self: Rect, writer: anytype) !void {
+    pub fn debugFormat(self: Rect, writer: *std.Io.Writer) !void {
         try writer.print("Rect{{x={d}, y={d}, width={d}, height={d}}}", .{
             self.x,
             self.y,
@@ -862,7 +862,7 @@ pub const LayoutDebugger = struct {
     }
 
     /// Print layout tree to writer
-    pub fn print(self: *LayoutDebugger, writer: anytype) !void {
+    pub fn print(self: *LayoutDebugger, writer: *std.Io.Writer) !void {
         maybe(self.nodes.items.len == 0);
         for (self.nodes.items, 0..) |node, i| {
             assert(self.nodes.items.len > 0);
@@ -874,7 +874,7 @@ pub const LayoutDebugger = struct {
     }
 
     /// Print a single node with indentation
-    fn printNode(writer: anytype, node: DebugNode, depth: usize) !void {
+    fn printNode(writer: *std.Io.Writer, node: DebugNode, depth: usize) !void {
         assert(depth < debug_depth_max);
         // Print indentation
         var i: usize = 0;

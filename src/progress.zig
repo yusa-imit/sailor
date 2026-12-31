@@ -178,7 +178,7 @@ pub const Bar = struct {
 
     /// Render to writer
     /// Writer can be std.io.AnyWriter or any writer type
-    pub fn render(self: Self, writer: anytype) !void {
+    pub fn render(self: Self, writer: *std.Io.Writer) !void {
         // Calculate percentage
         const percent = if (self.total > 0)
             @as(f64, @floatFromInt(self.current)) / @as(f64, @floatFromInt(self.total)) * 100.0
@@ -244,7 +244,7 @@ pub const Bar = struct {
     }
 
     /// Render with ANSI clear line (for terminal updates)
-    pub fn renderLine(self: Self, writer: anytype) !void {
+    pub fn renderLine(self: Self, writer: *std.Io.Writer) !void {
         try writer.writeAll("\r\x1b[K");
         try self.render(writer);
     }
@@ -283,7 +283,7 @@ pub const Spinner = struct {
     }
 
     /// Render to writer
-    pub fn render(self: Self, writer: anytype) !void {
+    pub fn render(self: Self, writer: *std.Io.Writer) !void {
         const frames_list = self.style.frames();
         const frame = frames_list[self.frame_index];
 
@@ -302,7 +302,7 @@ pub const Spinner = struct {
     }
 
     /// Render with ANSI clear line (for terminal updates)
-    pub fn renderLine(self: Self, writer: anytype) !void {
+    pub fn renderLine(self: Self, writer: *std.Io.Writer) !void {
         try writer.writeAll("\r\x1b[K");
         try self.render(writer);
     }
@@ -387,7 +387,7 @@ pub const Multi = struct {
     }
 
     /// Render all indicators to writer (thread-safe)
-    pub fn render(self: *Self, writer: anytype) !void {
+    pub fn render(self: *Self, writer: *std.Io.Writer) !void {
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
 

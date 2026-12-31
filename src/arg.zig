@@ -408,7 +408,7 @@ pub fn Parser(comptime flags: []const FlagDef) type {
         }
 
         /// Generate help text
-        pub fn writeHelp(writer: anytype) !void {
+        pub fn writeHelp(writer: *std.Io.Writer) !void {
             // Collect unique groups
             var groups: [flags.len]?[]const u8 = @splat(null);
             var group_count: usize = 0;
@@ -471,7 +471,7 @@ pub fn Parser(comptime flags: []const FlagDef) type {
 }
 
 /// Write one flag's help line. Precondition: `flag.name` is non-empty.
-fn writeFlagHelp(writer: anytype, flag: FlagDef) !void {
+fn writeFlagHelp(writer: *std.Io.Writer, flag: FlagDef) !void {
     assert(flag.name.len > 0); // Precondition: comptime-authored flags are never unnamed.
     try writer.writeAll("  ");
     if (flag.short) |ch| {
@@ -515,7 +515,7 @@ pub const CommandDef = struct {
 pub const CommandError = error{ NoCommand, UnknownCommand } || Error;
 
 /// Write one command's help entry: its name, then its help text if any.
-fn writeCommandHelp(writer: anytype, cmd: CommandDef) !void {
+fn writeCommandHelp(writer: *std.Io.Writer, cmd: CommandDef) !void {
     try writer.print("  {s}", .{cmd.name});
     if (cmd.help.len > 0) {
         try writer.print("\n      {s}", .{cmd.help});
@@ -612,7 +612,7 @@ pub fn Commands(comptime commands: []const CommandDef) type {
         }
 
         /// Write help text listing all commands
-        pub fn writeHelp(writer: anytype) !void {
+        pub fn writeHelp(writer: *std.Io.Writer) !void {
             try writer.writeAll("Commands:\n");
             inline for (commands) |cmd| try writeCommandHelp(writer, cmd);
         }
