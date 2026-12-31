@@ -43,11 +43,11 @@ test "TextArea builder methods chain correctly" {
         .withCursor(5, 10)
         .withOffset(2, 3)
         .withBlock(block)
-        .withTextStyle(.{ .fg = .{ .basic = .white } })
-        .withCursorStyle(.{ .fg = .{ .basic = .black }, .bg = .{ .basic = .yellow } })
+        .withTextStyle(.{ .fg = .white })
+        .withCursorStyle(.{ .fg = .black, .bg = .yellow })
         .withShowCursor(false)
         .withShowLineNumbers(true)
-        .withLineNumberStyle(.{ .fg = .{ .basic = .cyan } });
+        .withLineNumberStyle(.{ .fg = .cyan });
 
     try testing.expectEqual(5, textarea.cursor_row);
     try testing.expectEqual(10, textarea.cursor_col);
@@ -95,7 +95,7 @@ test "TextArea renders with line numbers" {
 
     const textarea = TextArea.init(&lines)
         .withShowLineNumbers(true)
-        .withLineNumberStyle(.{ .fg = .{ .basic = .cyan } });
+        .withLineNumberStyle(.{ .fg = .cyan });
 
     const area = Rect{ .x = 0, .y = 0, .width = 40, .height = 10 };
 
@@ -254,7 +254,7 @@ test "TextArea applies custom text style" {
     defer buffer.deinit();
 
     const lines = [_][]const u8{"Styled text"};
-    const text_style = Style{ .fg = .{ .basic = .green }, .italic = true };
+    const text_style = Style{ .fg = .green, .italic = true };
 
     const textarea = TextArea.init(&lines).withTextStyle(text_style);
     const area = Rect{ .x = 0, .y = 0, .width = 35, .height = 8 };
@@ -272,8 +272,8 @@ test "TextArea applies custom cursor style" {
 
     const lines = [_][]const u8{"Text with cursor"};
     const cursor_style = Style{
-        .fg = .{ .basic = .black },
-        .bg = .{ .basic = .yellow },
+        .fg = .black,
+        .bg = .yellow,
         .bold = true,
     };
 
@@ -298,7 +298,7 @@ test "TextArea applies custom line number style" {
         "Line 2",
     };
 
-    const line_num_style = Style{ .fg = .{ .basic = .magenta }, .dim = true };
+    const line_num_style = Style{ .fg = .magenta, .dim = true };
 
     const textarea = TextArea.init(&lines)
         .withShowLineNumbers(true)
@@ -448,26 +448,19 @@ test "TextArea handles many lines" {
     var buffer = try Buffer.init(allocator, 30, 10);
     defer buffer.deinit();
 
-    // Create 100 lines
-    const lines_storage = blk: {
-        var list = std.ArrayList([]const u8).init(allocator);
-        defer list.deinit();
-        var i: usize = 0;
-        while (i < 100) : (i += 1) {
-            try list.append("Line content");
-        }
-        break :blk try list.toOwnedSlice();
-    };
-    defer allocator.free(lines_storage);
+    const lines: [100][]const u8 = @splat("Line content");
 
-    const textarea = TextArea.init(lines_storage)
+    const textarea = TextArea.init(&lines)
         .withCursor(50, 0)
         .withShowLineNumbers(true);
 
     const area = Rect{ .x = 0, .y = 0, .width = 30, .height = 10 };
 
-    // Should handle many lines with auto-scroll
     textarea.render(&buffer, area);
+
+    // The line with the cursor is scrolled into view, and nothing after it is
+    try testing.expect(try showsText(&buffer, area, "51"));
+    try testing.expect(!try showsText(&buffer, area, "61"));
 }
 
 test "TextArea handles line numbers with many lines" {
@@ -475,26 +468,32 @@ test "TextArea handles line numbers with many lines" {
     var buffer = try Buffer.init(allocator, 40, 10);
     defer buffer.deinit();
 
-    // Create enough lines to require 3-digit line numbers
-    const lines_storage = blk: {
-        var list = std.ArrayList([]const u8).init(allocator);
-        defer list.deinit();
-        var i: usize = 0;
-        while (i < 150) : (i += 1) {
-            try list.append("Line");
-        }
-        break :blk try list.toOwnedSlice();
-    };
-    defer allocator.free(lines_storage);
+    const lines: [150][]const u8 = @splat("Line");
 
-    const textarea = TextArea.init(lines_storage)
+    const textarea = TextArea.init(&lines)
         .withShowLineNumbers(true)
         .withCursor(100, 0);
 
     const area = Rect{ .x = 0, .y = 0, .width = 40, .height = 10 };
 
-    // Should calculate correct gutter width for 3-digit numbers
     textarea.render(&buffer, area);
+
+    // The gutter has room for all three digits
+    try testing.expect(try showsText(&buffer, area, "101"));
+    try testing.expect(try showsText(&buffer, area, "Line"));
+}
+
+/// Whether one row of `area` holds `text`.
+fn showsText(buffer: *Buffer, area: Rect, text: []const u8) !bool {
+    var row: [200]u8 = undefined;
+    for (0..area.height) |y| {
+        for (0..area.width) |x| {
+            const cell = buffer.getConst(@intCast(area.x + x), @intCast(area.y + y)) orelse continue;
+            row[x] = if (cell.char < 128) @intCast(cell.char) else '?';
+        }
+        if (std.mem.indexOf(u8, row[0..area.width], text) != null) return true;
+    }
+    return false;
 }
 
 test "TextArea with block and line numbers together" {
@@ -519,8 +518,8 @@ test "TextArea with block and line numbers together" {
         .withBlock(block)
         .withShowLineNumbers(true)
         .withCursor(4, 10)
-        .withTextStyle(.{ .fg = .{ .basic = .white } })
-        .withLineNumberStyle(.{ .fg = .{ .basic = .cyan }, .dim = true });
+        .withTextStyle(.{ .fg = .white })
+        .withLineNumberStyle(.{ .fg = .cyan, .dim = true });
 
     const area = Rect{ .x = 0, .y = 0, .width = 60, .height = 20 };
 
