@@ -33,7 +33,8 @@ pub const Cursor = struct {
             const decoded = unicode.decode(span.content[cursor.byte..]);
             cursor.byte += decoded.length;
             const cells = unicode.UnicodeWidth.charWidth(decoded.char);
-            return .{ .char = decoded.char, .cells = cells, .style = span.style };
+            const char = if (decoded.char == '\t') ' ' else decoded.char;
+            return .{ .char = char, .cells = cells, .style = span.style };
         }
         return null;
     }

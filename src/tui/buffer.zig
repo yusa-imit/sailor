@@ -11,6 +11,7 @@ const Rect = layout_mod.Rect;
 const unicode_mod = @import("../unicode.zig");
 const UnicodeWidth = unicode_mod.UnicodeWidth;
 const decode = unicode_mod.decode;
+const printable = unicode_mod.printable;
 
 /// Single cell in the terminal grid
 pub const Cell = struct {
@@ -120,7 +121,7 @@ pub const Buffer = struct {
         if (x >= self.width or y >= self.height) return;
         const index = @as(usize, y) * @as(usize, self.width) + @as(usize, x);
         if (x > 0 and isWide(self.cells[index - 1])) self.cells[index - 1].char = ' ';
-        self.cells[index] = cell;
+        self.cells[index] = .{ .char = printable(cell.char), .style = cell.style };
         if (x + 1 < self.width and isWide(cell)) {
             self.cells[index + 1] = .{ .char = ' ', .style = cell.style };
         }
@@ -153,7 +154,7 @@ pub const Buffer = struct {
             const char_width = UnicodeWidth.charWidth(next.char);
             if (char_width > available - used) break;
             if (char_width == 0) continue;
-            row[used] = .{ .char = next.char, .style = cell_style };
+            row[used] = .{ .char = printable(next.char), .style = cell_style };
             // Its second half.
             if (char_width == 2) row[used + 1] = .{ .char = ' ', .style = cell_style };
             used += char_width;
@@ -686,14 +687,13 @@ test "Buffer.setString - CJK characters" {
     try std.testing.expectEqual(@as(u21, '界'), buffer.get(6, 0).?.char);
 }
 
-test "Buffer.set - zero-width characters" {
+test "Buffer.set - a control character is a space" {
     const allocator = std.testing.allocator;
     var buffer = try Buffer.init(allocator, 10, 5);
     defer buffer.deinit();
 
-    // Test null character
     buffer.set(0, 0, .{ .char = 0, .style = .{} });
-    try std.testing.expectEqual(@as(u21, 0), buffer.get(0, 0).?.char);
+    try std.testing.expectEqual(' ', buffer.get(0, 0).?.char);
 }
 
 test "Cell.eql - unicode comparison" {

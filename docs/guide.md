@@ -247,6 +247,7 @@ there are.
 
 A letter of Korean, Chinese or Japanese takes two cells, a combining mark none. All widgets count cells and
 not bytes. Do the same with `sailor.unicode.UnicodeWidth.stringWidth` when you place something yourself.
+A tab is one space wide; put spaces in its place if yours are to be wider.
 
 ## Widgets
 

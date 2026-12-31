@@ -27,7 +27,6 @@ src/tui/style.zig|line_length|-|3
 src/tui/symbols.zig|line_length|-|2
 src/tui/test_utils.zig|debug_print|-|3
 src/tui/test_utils.zig|line_length|-|1
-src/tui/text_measure.zig|line_length|-|1
 src/tui/tui.zig|line_length|-|6
 src/tui/widgets/activity_feed.zig|function_length|render|115
 src/tui/widgets/block.zig|line_length|-|17

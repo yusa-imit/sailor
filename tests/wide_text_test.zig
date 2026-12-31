@@ -57,6 +57,35 @@ test "wide text: letters and their marks, as macOS writes the names of files" {
     try std.testing.expectEqualStrings(korean[0..9], korean[0..UnicodeWidth.truncate(korean, 3)]);
 }
 
+test "a tab and a line end in a row are a space" {
+    try expectDrawn(widgets.List.init(&.{"a\tb\nc\r"}), 8, &.{"..a b c."});
+    const text: Line = .{ .spans = &.{Span.raw("ab\tcd\r\ne\tf")} };
+    const paragraph = widgets.Paragraph.fromLines(&.{text});
+    try expectDrawn(paragraph, 6, &.{ "ab cd.", "e f..." });
+    // A row can end there, as between words.
+    try expectDrawn(paragraph, 4, &.{ "ab..", "cd..", "e f." });
+    const area: widgets.TextArea = .{ .lines = &.{"\tx\ty"} };
+    try expectDrawn(area, 5, &.{" x y."});
+    // As wide as it is drawn.
+    var popup = widgets.Popup.init("a\tb\ncd");
+    popup.setPosition(0, 0);
+    popup.borders = .none;
+    var buffer = try Buffer.init(gpa, 20, 8);
+    defer buffer.deinit();
+    buffer.fill(.{ .x = 0, .y = 0, .width = 20, .height = 8 }, '.', .{});
+    popup.render(&buffer, .{ .x = 0, .y = 0, .width = 20, .height = 8 });
+    try expectRows(buffer, &.{ "a b    .............", "cd     ............." });
+}
+
+test "a cell never holds what moves a terminal" {
+    var buffer = try Buffer.init(gpa, 4, 1);
+    defer buffer.deinit();
+    for ([_]u21{ '\t', 0x1b, 0x7f, 0x9b }, 0..) |char, x| {
+        buffer.set(@intCast(x), 0, .{ .char = char });
+    }
+    try expectRows(buffer, &.{"    "});
+}
+
 test "wide text: table" {
     const table: widgets.Table = .{
         .columns = &.{

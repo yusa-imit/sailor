@@ -75,11 +75,18 @@ fn decodeOne(text: []const u8) Decoded {
     return .{ .char = char, .length = length };
 }
 
+/// What a cell shows for a character: a space for a control character, which would move the
+/// terminal.
+pub fn printable(char: u21) u21 {
+    const is_control = char < ' ' or (char >= 0x7f and char < 0xa0);
+    return if (is_control) ' ' else char;
+}
+
 /// Unicode character width calculation for terminal rendering.
 /// Handles East Asian Width property (UAX #11) and emoji display width.
 pub const UnicodeWidth = struct {
     /// The number of cells that a character takes: 0, 1 or 2 (`unicode_tables.zig`).
-    /// Control characters take none.
+    /// Control characters take none, but a tab and a line end stand for a space.
     pub fn charWidth(codepoint: u21) u8 {
         return blocks[block_of[codepoint >> 8]][codepoint & 0xff];
     }
@@ -132,6 +139,7 @@ pub const UnicodeWidth = struct {
         // Control characters.
         result.fill(0, 0x1f, 0);
         result.fill(0x7f, 0x9f, 0);
+        result.fill('\t', '\n', 1);
         return result;
     }
 
@@ -145,6 +153,14 @@ pub const UnicodeWidth = struct {
             total += charWidth(next.char);
         }
         return total;
+    }
+
+    /// The number of cells that the widest line of a text takes.
+    pub fn textWidth(text: []const u8) usize {
+        var width: usize = 0;
+        var lines = std.mem.splitScalar(u8, text, '\n');
+        while (lines.next()) |line| width = @max(width, stringWidth(line));
+        return width;
     }
 
     /// The length in bytes of the start of `str` that fits into `max_width` cells. Characters stay
@@ -234,8 +250,10 @@ test "UnicodeWidth.charWidth - ASCII" {
 
 test "UnicodeWidth.charWidth - control characters" {
     try std.testing.expectEqual(@as(u8, 0), UnicodeWidth.charWidth('\x00'));
-    try std.testing.expectEqual(@as(u8, 0), UnicodeWidth.charWidth('\n'));
-    try std.testing.expectEqual(@as(u8, 0), UnicodeWidth.charWidth('\t'));
+    try std.testing.expectEqual(@as(u8, 0), UnicodeWidth.charWidth(0x1b));
+    try std.testing.expectEqual(@as(u8, 0), UnicodeWidth.charWidth('\r'));
+    try std.testing.expectEqual(1, UnicodeWidth.charWidth('\t'));
+    try std.testing.expectEqual(1, UnicodeWidth.charWidth('\n'));
     try std.testing.expectEqual(@as(u8, 0), UnicodeWidth.charWidth(0x7F)); // DEL
 }
 
