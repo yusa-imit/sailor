@@ -6,7 +6,7 @@ const std = @import("std");
 //   zig build tidy                                   # Run the tidy checks alone
 //   zig build benchmark                              # Run performance benchmarks
 //   zig build example-hello                          # Build the hello example
-//   zig build build-all                              # Compile every example and benchmark
+//   zig build build-all                              # Compile every example and the benchmark
 //   zig build -Dtarget=x86_64-linux                  # Cross-compile check
 //   zig build -Ddeprecation-mode=error               # Treat deprecations as errors
 //   zig build -Ddeprecation-mode=ignore              # Suppress deprecation warnings
@@ -38,8 +38,8 @@ pub fn build(b: *std.Build) void {
 
     // Compile-only aggregate that CI runs, so an example or benchmark that stops building fails
     // the build instead of rotting unnoticed (plan 002 item 2).
-    const build_all_step = b.step("build-all", "Compile every example and benchmark");
-    add_benchmarks(b, sailor_module, target, optimize, build_all_step);
+    const build_all_step = b.step("build-all", "Compile every example and the benchmark");
+    add_benchmark(b, sailor_module, target, optimize, build_all_step);
     add_examples(b, sailor_module, target, optimize, build_all_step);
 }
 
@@ -173,9 +173,8 @@ fn add_examples(
     }
 }
 
-/// Benchmark executables: `benchmark` and `bench-large-data` build and run on their own steps,
-/// and both are compiled (not run) by `build_all_step`.
-fn add_benchmarks(
+/// The benchmark: `benchmark` builds and runs it, `build_all_step` only compiles it.
+fn add_benchmark(
     b: *std.Build,
     sailor_module: *std.Build.Module,
     target: std.Build.ResolvedTarget,
@@ -203,28 +202,5 @@ fn add_benchmarks(
     bench_run.step.dependOn(&bench_install.step);
     bench_step.dependOn(&bench_run.step);
 
-    // Large data benchmark (v1.21.0)
-    const large_data_bench_exe = b.addExecutable(.{
-        .name = "large_data_bench",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("benchmarks/large_data_bench.zig"),
-            .target = target,
-            .optimize = .fast, // Use optimized build for accurate benchmarks
-        }),
-    });
-    large_data_bench_exe.root_module.addImport("sailor", sailor_module);
-
-    const large_data_bench_install = b.addInstallArtifact(large_data_bench_exe, .{});
-    const large_data_bench_step = b.step(
-        "bench-large-data",
-        "Run large data streaming benchmarks (1M items)",
-    );
-    large_data_bench_step.dependOn(&large_data_bench_install.step);
-
-    const large_data_bench_run = b.addRunArtifact(large_data_bench_exe);
-    large_data_bench_run.step.dependOn(&large_data_bench_install.step);
-    large_data_bench_step.dependOn(&large_data_bench_run.step);
-
     build_all_step.dependOn(&bench_install.step);
-    build_all_step.dependOn(&large_data_bench_install.step);
 }

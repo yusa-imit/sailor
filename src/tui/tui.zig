@@ -38,8 +38,6 @@ pub const widget_helpers = @import("widget_helpers.zig");
 pub const layout_cache = @import("layout_cache.zig");
 pub const incremental_layout = @import("incremental_layout.zig");
 pub const buffer_compression = @import("buffer_compression.zig");
-pub const datasource = @import("datasource.zig");
-pub const richtext_parser = @import("richtext_parser.zig");
 
 // v1.10.0+ — Mouse & Gamepad Input
 pub const mouse = @import("mouse.zig");
@@ -95,15 +93,6 @@ pub const keybinding = @import("keybinding.zig");
 // v2.22.0 — Multi-Pane Layout Management
 pub const workspace = @import("workspace.zig");
 
-// v2.24.0 — Multi-Select List Widget
-pub const multi_select_list = @import("widgets/multi_select_list.zig");
-
-// v2.14.0 — Filterable List Widget (exported at module level for test access)
-pub const filterable_list = @import("widgets/filterable_list.zig");
-
-// v1.13.0+ — Advanced Text Editing & Rich Input
-pub const syntax = @import("syntax.zig");
-
 // v1.22.0+ — Line Breaking & Hyphenation
 pub const line_break = @import("line_break.zig");
 pub const line_iter = @import("line_iter.zig");
@@ -121,11 +110,9 @@ pub const widgets = struct {
     pub const Alignment = @import("widgets/paragraph.zig").Alignment;
     pub const Wrap = @import("widgets/paragraph.zig").Wrap;
     pub const List = @import("widgets/list.zig").List;
-    pub const VirtualList = @import("widgets/virtuallist.zig").VirtualList;
     pub const Table = @import("widgets/table.zig").Table;
     pub const Column = @import("widgets/table.zig").Column;
     pub const ColumnWidth = @import("widgets/table.zig").ColumnWidth;
-    pub const StreamingTable = @import("widgets/streaming_table.zig").StreamingTable;
     pub const Input = @import("widgets/input.zig").Input;
     pub const Tabs = @import("widgets/tabs.zig").Tabs;
     pub const StatusBar = @import("widgets/statusbar.zig").StatusBar;
@@ -171,16 +158,6 @@ pub const widgets = struct {
     pub const TimeFormat = @import("widgets/timeseries.zig").TimeSeriesChart.TimeFormat;
 
     // v1.8.0+ widgets (Network & Async Integration)
-    pub const HttpClient = @import("widgets/httpclient.zig").HttpClient;
-    pub const RequestState = @import("widgets/httpclient.zig").RequestState;
-    pub const DownloadProgress = @import("widgets/httpclient.zig").DownloadProgress;
-    pub const WebSocket = @import("widgets/websocket.zig").WebSocket;
-    pub const ConnectionState = @import("widgets/websocket.zig").ConnectionState;
-    pub const Message = @import("widgets/websocket.zig").Message;
-    pub const TaskRunner = @import("widgets/taskrunner.zig").TaskRunner;
-    pub const TaskInfo = @import("widgets/taskrunner.zig").TaskInfo;
-    pub const TaskDisplayFormat = @import("widgets/taskrunner.zig").TaskDisplayFormat;
-    pub const StatusSymbols = @import("widgets/taskrunner.zig").StatusSymbols;
     pub const LogViewer = @import("widgets/logviewer.zig").LogViewer;
     pub const LogLevel = @import("widgets/logviewer.zig").LogLevel;
     pub const LogEntry = @import("widgets/logviewer.zig").LogEntry;
@@ -196,31 +173,9 @@ pub const widgets = struct {
     pub const ProfilerMode = @import("widgets/profiler.zig").ProfilerMode;
     pub const ThemeEditor = @import("widgets/theme_editor.zig").ThemeEditor;
 
-    // v1.13.0+ widgets (Advanced Text Editing & Rich Input)
-    pub const Editor = @import("widgets/editor.zig").Editor;
-    pub const Selection = @import("widgets/editor.zig").Selection;
-    pub const Position = @import("widgets/editor.zig").Position;
-    pub const Edit = @import("widgets/editor.zig").Edit;
-    pub const MultiCursorEditor = @import("widgets/multicursor.zig").MultiCursorEditor;
-    pub const MultiCursor = @import("widgets/multicursor.zig").MultiCursor;
-    pub const RichTextInput = @import("widgets/richtext.zig").RichTextInput;
-    pub const EmojiCategory = @import("widgets/richtext.zig").RichTextInput.EmojiCategory;
-    pub const RichText = @import("widgets/richtext.zig").RichText;
-
     // v1.17.0+ widgets (Advanced UI Components)
     pub const Menu = @import("widgets/menu.zig").Menu;
     pub const MenuItem = Menu.MenuItem;
-    pub const FileBrowser = @import("widgets/filebrowser.zig").FileBrowser;
-    pub const Entry = @import("widgets/filebrowser.zig").Entry;
-    pub const SelectionResult = @import("widgets/filebrowser.zig").SelectionResult;
-    pub const TerminalWidget = @import("widgets/terminal.zig").TerminalWidget;
-    pub const AnsiParseState = @import("widgets/terminal.zig").AnsiParseState;
-    pub const Markdown = @import("widgets/markdown.zig").Markdown;
-    pub const MarkdownNode = @import("widgets/markdown.zig").Node;
-    pub const MarkdownNodeType = @import("widgets/markdown.zig").NodeType;
-
-    // v1.21.0+ widgets (Large Dataset Efficiency)
-    pub const ChunkedBuffer = @import("widgets/chunkedbuffer.zig").ChunkedBuffer;
 
     // v1.33.0+ widgets (Specialized Widgets & Components)
     pub const MetricsPanel = @import("widgets/metricspanel.zig").MetricsPanel;
@@ -228,9 +183,6 @@ pub const widgets = struct {
     pub const MetricType = @import("widgets/metricspanel.zig").MetricType;
     pub const ThresholdStatus = @import("widgets/metricspanel.zig").ThresholdStatus;
     pub const Thresholds = @import("widgets/metricspanel.zig").Thresholds;
-    pub const ConfigEditor = @import("widgets/configeditor.zig").ConfigEditor;
-    pub const ConfigNode = @import("widgets/configeditor.zig").ConfigNode;
-    pub const ValueType = @import("widgets/configeditor.zig").ValueType;
     pub const Tooltip = @import("widgets/tooltip.zig").Tooltip;
     pub const TooltipPosition = @import("widgets/tooltip.zig").Position;
     pub const TooltipTrigger = @import("widgets/tooltip.zig").Trigger;
@@ -243,26 +195,6 @@ pub const widgets = struct {
     pub const ReactiveText = @import("widgets/reactive.zig").ReactiveText;
     pub const ReactiveCounter = @import("widgets/reactive.zig").ReactiveCounter;
 
-    // v2.14.0 — Fuzzy Search & Command Palette
-    pub const FilterableList = @import("widgets/filterable_list.zig").FilterableList;
-    pub const FilteredItem = @import("widgets/filterable_list.zig").FilteredItem;
-
-    // v2.16.0 — Diff Viewer & JSON Browser
-    pub const DiffViewer = @import("widgets/diff_viewer.zig").DiffViewer;
-    pub const DiffViewerLineKind = @import("widgets/diff_viewer.zig").LineKind;
-    pub const diffViewerClassifyLine = @import("widgets/diff_viewer.zig").classifyLine;
-    pub const JsonBrowser = @import("widgets/json_browser.zig").JsonBrowser;
-    pub const JsonBrowserNode = @import("widgets/json_browser.zig").Node;
-    pub const JsonBrowserNodeKind = @import("widgets/json_browser.zig").NodeKind;
-
-    // v2.17.0 — Editable Table & Record Editor
-    pub const EditableTable = @import("widgets/editable_table.zig").EditableTable;
-    pub const CellState = @import("widgets/editable_table.zig").CellState;
-    pub const RecordEditor = @import("widgets/record_editor.zig").RecordEditor;
-    pub const RecordEditorField = @import("widgets/record_editor.zig").Field;
-    pub const RecordEditorValidationResult = @import("widgets/record_editor.zig").ValidationResult;
-    pub const RecordEditorValidateFn = @import("widgets/record_editor.zig").ValidateFn;
-
     // v2.19.0 — Scrollbar & Breadcrumb (Simple API)
     pub const Scrollbar = @import("widgets/scrollbar.zig").Scrollbar;
     pub const ScrollbarOrientation = @import("widgets/scrollbar.zig").Orientation;
@@ -273,27 +205,9 @@ pub const widgets = struct {
     pub const KeybindingEntry = @import("keybinding.zig").KeybindingMap.KeybindingEntry;
     pub const KeybindingBar = @import("keybinding.zig").KeybindingBar;
 
-    // v2.24.0 — Multi-Select & Reorderable List
-    pub const MultiSelectList = @import("widgets/multi_select_list.zig").MultiSelectList;
-    pub const reorderable_list = @import("widgets/reorderable_list.zig");
-    pub const ReorderableList = @import("widgets/reorderable_list.zig").ReorderableList;
-
-    // v2.26.0 — Pager Widget
-    pub const Pager = @import("widgets/pager.zig").Pager;
-
     // v2.33.0 — Inspector Widget
     pub const Inspector = @import("widgets/inspector.zig").Inspector;
     pub const InspectorField = @import("widgets/inspector.zig").InspectorField;
-
-    // v2.42.0 — TreeTable Widget
-    pub const TreeTableNode = @import("widgets/treetable.zig").TreeTableNode;
-    pub const TreeTable = @import("widgets/treetable.zig").TreeTable;
-
-    // v2.43.0 — VirtualTable Widget
-    pub const VirtualTable = @import("widgets/virtualtable.zig").VirtualTable;
-
-    // v2.44.0 — HexViewer Widget
-    pub const HexViewer = @import("widgets/hexviewer.zig").HexViewer;
 
     // v2.45.0 — KeyValueViewer Widget
     pub const KeyValueViewer = @import("widgets/keyvalue_viewer.zig").KeyValueViewer;
@@ -435,20 +349,9 @@ pub const Span = style.Span;
 pub const Line = style.Line;
 pub const SpanBuilder = style.SpanBuilder;
 pub const LineBuilder = style.LineBuilder;
-pub const RichTextParser = richtext_parser.RichTextParser;
 pub const Buffer = buffer.Buffer;
 pub const Cell = buffer.Cell;
 pub const Rect = layout.Rect;
-
-// v2.42.0 — TreeTable Widget (top-level export)
-pub const TreeTableNode = @import("widgets/treetable.zig").TreeTableNode;
-pub const TreeTable = @import("widgets/treetable.zig").TreeTable;
-
-// v2.43.0 — VirtualTable Widget (top-level export)
-pub const VirtualTable = @import("widgets/virtualtable.zig").VirtualTable;
-
-// v2.44.0 — HexViewer Widget (top-level export)
-pub const HexViewer = @import("widgets/hexviewer.zig").HexViewer;
 
 // v2.45.0 — KeyValueViewer Widget (top-level export)
 pub const KeyValueViewer = @import("widgets/keyvalue_viewer.zig").KeyValueViewer;
@@ -1164,16 +1067,10 @@ test {
     _ = @import("widgets/notification.zig");
     // Widgets that were once orphaned (never analysed by any test root)
     _ = @import("widgets/debugger.zig");
-    _ = @import("widgets/streaming_table.zig");
-    _ = @import("widgets/virtuallist.zig");
-    _ = @import("widgets/richtext.zig");
-    _ = @import("widgets/multicursor.zig");
     _ = @import("widgets/theme_editor.zig");
-    _ = @import("widgets/websocket.zig");
     _ = @import("widgets/metricspanel.zig");
     _ = @import("widgets/dialog.zig");
     _ = @import("widgets/scrollbar.zig");
-    _ = @import("widgets/filebrowser.zig");
     _ = @import("widgets/debug.zig");
     _ = @import("widgets/statusbar.zig");
     _ = @import("widgets/popup.zig");
@@ -1186,21 +1083,13 @@ test {
     _ = @import("widgets/histogram.zig");
     _ = @import("widgets/input.zig");
     _ = @import("widgets/barchart.zig");
-    _ = @import("widgets/configeditor.zig");
-    _ = @import("widgets/editable_table.zig");
     _ = @import("widgets/select.zig");
     _ = @import("widgets/tree.zig");
     _ = @import("widgets/scatterplot.zig");
     _ = @import("widgets/timeseries.zig");
     _ = @import("widgets/linechart.zig");
-    _ = @import("widgets/markdown.zig");
-    _ = @import("widgets/httpclient.zig");
     _ = @import("widgets/menu.zig");
     _ = @import("widgets/metrics_dashboard.zig");
     _ = @import("widgets/profiler.zig");
-    _ = @import("widgets/record_editor.zig");
-    _ = @import("widgets/taskrunner.zig");
-    _ = @import("widgets/terminal.zig");
     _ = @import("widgets/textarea.zig");
-    _ = @import("widgets/chunkedbuffer.zig");
 }

@@ -22,6 +22,12 @@ sailor gets smaller: what no program uses goes, see
   `NumberInput`, `Pagination`, the widget `ParticleSystem`, `Pipeline`, `RangeSlider`, `Rating`,
   `SplitText`, `SplitPane`, `StatusGrid`, `Stepper`, `Timeline`, `ToastManager`, `ToggleSwitch` and
   `Wizard`; and `fuzzy`.
+- 27 editors, lists, tables and network widgets: `ChunkedBuffer`, `ConfigEditor`, `DiffViewer`,
+  `EditableTable`, `Editor`, `FileBrowser`, `FilterableList`, `HexViewer`, `HttpClient`,
+  `JsonBrowser`, `Markdown`, `MultiSelectList`, `MultiCursorEditor`, `Pager`, `RecordEditor`,
+  `ReorderableList`, `RichTextInput`, `StreamingTable`, the widget `TaskRunner`, `TerminalWidget`,
+  `TreeTable`, `VirtualList`, `VirtualTable` and `WebSocket`; and `datasource`, `RichTextParser` and
+  `syntax`. The benchmark `bench-large-data` measured only these.
 
 ## [4.0.0] - 2026-12-24
 
