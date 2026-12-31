@@ -1,300 +1,188 @@
-//! Benchmark runner for sailor library performance tests
+//! Measures how long it takes to draw widgets and to send a frame to the terminal.
 //!
-//! Usage: zig build benchmark
+//! Usage: zig build benchmark -Doptimize=ReleaseFast
+//!
+//! `scripts/check_benchmarks.zig` reads what it prints.
 
 const std = @import("std");
 const sailor = @import("sailor");
 
 const Buffer = sailor.tui.Buffer;
-const Block = sailor.tui.widgets.Block;
-const Paragraph = sailor.tui.widgets.Paragraph;
-const Table = sailor.tui.widgets.Table;
-const Column = sailor.tui.widgets.Column;
-const Row = sailor.tui.widgets.Row;
-const Gauge = sailor.tui.widgets.Gauge;
-const Sparkline = sailor.tui.widgets.Sparkline;
-const List = sailor.tui.widgets.List;
-const Input = sailor.tui.widgets.Input;
-const Tabs = sailor.tui.widgets.Tabs;
-const StatusBar = sailor.tui.widgets.StatusBar;
-// const Tree = sailor.tui.widgets.Tree; // Skipped: BoundedArray error
-// const TreeNode = sailor.tui.widgets.TreeNode;
-// const TextArea = sailor.tui.widgets.TextArea; // Skipped: error set discard issue
-// const BarChart = sailor.tui.widgets.BarChart; // Skipped: setCell error
-// const LineChart = sailor.tui.widgets.LineChart; // Skipped: setCell error
-// const Menu = sailor.tui.widgets.Menu; // Skipped for now
-// const Dialog = sailor.tui.widgets.Dialog; // Skipped for now
-const Rect = sailor.tui.Rect;
-const Style = sailor.tui.Style;
-const Color = sailor.tui.Color;
 const Line = sailor.tui.Line;
+const Rect = sailor.tui.Rect;
 const Span = sailor.tui.Span;
+const Style = sailor.tui.Style;
+const widgets = sailor.tui.widgets;
 
-const ITERATIONS = 10000;
+const area: Rect = .{ .x = 0, .y = 0, .width = 80, .height = 24 };
+const frame: widgets.Block = .{ .title = "Title", .borders = .all };
 
-fn benchmark(
+const spans = [_]Span{
+    Span.raw("This is a "),
+    Span.styled("test", .{ .fg = .red, .bold = true }),
+    Span.raw(" paragraph with 한글과 "),
+    Span.styled("several", .{ .fg = .blue }),
+    Span.raw(" styled spans that go on over the end of the line, so that it wraps."),
+};
+const long_text = "a text of more than seventy cells, 한글도 조금, and then the rest of it";
+const items = [_][]const u8{ "Item 1", "Item 2", "세 번째", "Item 4", "Item 5" };
+const rows: [16]widgets.Row = @splat(&.{ "first", "두 번째", "a longer text for the third" });
+
+/// A frame that differs from the one before in every row.
+const Frames = struct {
+    before: Buffer,
+    after: Buffer,
+    output: []u8,
     allocator: std.mem.Allocator,
-    io: std.Io,
-    comptime name: []const u8,
-    comptime func: fn (std.mem.Allocator) anyerror!void,
-) !void {
-    const start = std.Io.Clock.awake.now(io);
+};
 
-    var i: usize = 0;
-    while (i < ITERATIONS) : (i += 1) {
-        try func(allocator);
-    }
+/// What is measured. Each draws into a buffer that exists already, since making one takes longer
+/// than most of them.
+const Benchmark = union(enum) {
+    draw: *const fn (*Buffer) void,
+    send: *const fn (Frames) anyerror!void,
+};
 
-    const elapsed_ns = start.untilNow(io, .awake).toNanoseconds();
-    const elapsed = @as(f64, @floatFromInt(elapsed_ns)) / 1_000_000.0; // Convert to ms
-    const per_op = elapsed / @as(f64, @floatFromInt(ITERATIONS));
+const benchmarks = [_]struct { []const u8, Benchmark }{
+    .{ "Buffer.fill", .{ .draw = drawFill } },
+    .{ "Buffer.setString", .{ .draw = drawStrings } },
+    .{ "Block.render", .{ .draw = drawBlock } },
+    .{ "Paragraph.render", .{ .draw = drawParagraph } },
+    .{ "List.render", .{ .draw = drawList } },
+    .{ "Table.render", .{ .draw = drawTable } },
+    .{ "Input.render", .{ .draw = drawInput } },
+    .{ "Tabs.render", .{ .draw = drawTabs } },
+    .{ "StatusBar.render", .{ .draw = drawStatusBar } },
+    .{ "Gauge.render", .{ .draw = drawGauge } },
+    .{ "Sparkline.render", .{ .draw = drawSparkline } },
+    .{ "diff and renderDiff", .{ .send = sendFrame } },
+};
 
-    std.debug.print("{s}: {d:.2}ms total, {d:.4}ms per op ({d:.0} ops/sec)\n", .{
-        name,
-        elapsed,
-        per_op,
-        1000.0 / per_op,
-    });
-}
-
-fn benchBufferCreate(allocator: std.mem.Allocator) !void {
-    var buffer = try Buffer.init(allocator, 80, 24);
-    defer buffer.deinit();
-}
-
-fn benchBufferFill(allocator: std.mem.Allocator) !void {
-    var buffer = try Buffer.init(allocator, 80, 24);
-    defer buffer.deinit();
-
-    const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
+fn drawFill(buffer: *Buffer) void {
     buffer.fill(area, 'x', .{ .fg = .red });
 }
 
-fn benchBufferDiff(allocator: std.mem.Allocator) !void {
-    var buf1 = try Buffer.init(allocator, 80, 24);
-    defer buf1.deinit();
-    var buf2 = try Buffer.init(allocator, 80, 24);
-    defer buf2.deinit();
-
-    buf1.setString(10, 5, "Hello World", .{ .fg = .blue });
-    buf2.setString(10, 5, "Hello Sailor!", .{ .fg = .green });
-
-    const diff_ops = try sailor.tui.buffer.diff(allocator, buf1, buf2);
-    defer allocator.free(diff_ops);
+fn drawStrings(buffer: *Buffer) void {
+    for (0..area.height) |y| {
+        buffer.setString(0, @intCast(y), long_text, .{});
+    }
 }
 
-fn benchBlockRender(allocator: std.mem.Allocator) !void {
-    var buffer = try Buffer.init(allocator, 80, 24);
-    defer buffer.deinit();
-
-    const block = Block{
-        .title = "Test Block",
-        .borders = .all,
-        .border_style = .{ .fg = .cyan },
-    };
-
-    block.render(&buffer, Rect{ .x = 0, .y = 0, .width = 40, .height = 10 });
+fn drawBlock(buffer: *Buffer) void {
+    frame.render(buffer, area);
 }
 
-fn benchParagraphRender(allocator: std.mem.Allocator) !void {
-    var buffer = try Buffer.init(allocator, 80, 24);
-    defer buffer.deinit();
+fn drawParagraph(buffer: *Buffer) void {
+    const lines: [10]Line = @splat(.{ .spans = &spans });
+    const paragraph: widgets.Paragraph = .{ .lines = &lines, .block = frame };
+    paragraph.render(buffer, area);
+}
 
-    const spans = [_]Span{
-        Span.raw("This is a "),
-        Span.styled("test", .{ .fg = .red, .bold = true }),
-        Span.raw(" paragraph with "),
-        Span.styled("multiple", .{ .fg = .blue }),
-        Span.raw(" styled spans."),
-    };
-    const line = Line{ .spans = &spans };
-    const lines: [5]Line = @splat(line);
+fn drawList(buffer: *Buffer) void {
+    const list: widgets.List = .{ .items = &(items ++ items ++ items), .selected = 2, .block = frame };
+    list.render(buffer, area);
+}
 
-    const para = Paragraph{
-        .lines = &lines,
-        .block = Block{
-            .title = "Paragraph",
-            .borders = .all,
+fn drawTable(buffer: *Buffer) void {
+    const table: widgets.Table = .{
+        .columns = &.{
+            .{ .title = "First", .width = .{ .fixed = 10 } },
+            .{ .title = "Second", .width = .{ .fixed = 10 }, .alignment = .right },
+            .{ .title = "Third", .width = .{ .min = 10 } },
         },
-    };
-
-    para.render(&buffer, Rect{ .x = 0, .y = 0, .width = 60, .height = 10 });
-}
-
-fn benchTableRender(allocator: std.mem.Allocator) !void {
-    var buffer = try Buffer.init(allocator, 80, 24);
-    defer buffer.deinit();
-
-    const columns = [_]Column{
-        .{ .title = "Column 1", .width = .{ .fixed = 20 } },
-        .{ .title = "Column 2", .width = .{ .fixed = 20 } },
-    };
-
-    const row1 = [_][]const u8{ "Row 1", "Data 1" };
-    const row2 = [_][]const u8{ "Row 2", "Data 2" };
-    const row3 = [_][]const u8{ "Row 3", "Data 3" };
-
-    const rows = [_]Row{ &row1, &row2, &row3 };
-
-    const table = Table{
-        .columns = &columns,
         .rows = &rows,
-        .block = Block{
-            .title = "Table",
-            .borders = .all,
-        },
+        .block = frame,
     };
-
-    table.render(&buffer, Rect{ .x = 0, .y = 0, .width = 50, .height = 10 });
+    table.render(buffer, area);
 }
 
-fn benchGaugeRender(allocator: std.mem.Allocator) !void {
-    var buffer = try Buffer.init(allocator, 80, 24);
-    defer buffer.deinit();
-
-    const gauge = Gauge{
-        .ratio = 0.65,
-        .filled_style = .{ .fg = .green },
-        .block = Block{
-            .title = "Progress",
-            .borders = .all,
-        },
-    };
-
-    gauge.render(&buffer, Rect{ .x = 0, .y = 0, .width = 40, .height = 3 });
+fn drawInput(buffer: *Buffer) void {
+    const input: widgets.Input = .{ .value = "Test input value", .cursor = 5, .block = frame };
+    input.render(buffer, .{ .x = 0, .y = 0, .width = 40, .height = 3 });
 }
 
-fn benchSparklineRender(allocator: std.mem.Allocator) !void {
-    var buffer = try Buffer.init(allocator, 80, 24);
-    defer buffer.deinit();
+fn drawTabs(buffer: *Buffer) void {
+    const tabs: widgets.Tabs = .{ .titles = &items, .selected = 1, .block = frame };
+    tabs.render(buffer, .{ .x = 0, .y = 0, .width = 50, .height = 3 });
+}
 
+fn drawStatusBar(buffer: *Buffer) void {
+    const status_bar: widgets.StatusBar = .{
+        .left = &.{Span.raw("Ready")},
+        .center = &.{Span.raw("file.txt")},
+        .right = &.{Span.raw("Ln 10, Col 5")},
+    };
+    status_bar.render(buffer, .{ .x = 0, .y = 0, .width = 80, .height = 1 });
+}
+
+fn drawGauge(buffer: *Buffer) void {
+    const gauge: widgets.Gauge = .{ .ratio = 0.65, .label = "65%", .block = frame };
+    gauge.render(buffer, .{ .x = 0, .y = 0, .width = 40, .height = 3 });
+}
+
+fn drawSparkline(buffer: *Buffer) void {
     const data = [_]u64{ 10, 20, 15, 30, 25, 40, 35, 50, 45, 55 };
-    const sparkline = Sparkline{
-        .data = &data,
-        .style = .{ .fg = .cyan },
-        .block = Block{
-            .title = "Sparkline",
-            .borders = .all,
-        },
-    };
-
-    sparkline.render(&buffer, Rect{ .x = 0, .y = 0, .width = 40, .height = 5 });
+    const sparkline: widgets.Sparkline = .{ .data = &data, .block = frame };
+    sparkline.render(buffer, .{ .x = 0, .y = 0, .width = 40, .height = 5 });
 }
 
-fn benchListRender(allocator: std.mem.Allocator) !void {
-    var buffer = try Buffer.init(allocator, 80, 24);
-    defer buffer.deinit();
-
-    const items = [_][]const u8{ "Item 1", "Item 2", "Item 3", "Item 4", "Item 5" };
-    const list = List{
-        .items = &items,
-        .selected = 2,
-        .block = Block{
-            .title = "List",
-            .borders = .all,
-        },
-    };
-
-    list.render(&buffer, Rect{ .x = 0, .y = 0, .width = 30, .height = 10 });
+fn sendFrame(frames: Frames) !void {
+    const ops = try sailor.tui.buffer.diff(frames.allocator, frames.before, frames.after);
+    defer frames.allocator.free(ops);
+    var writer: std.Io.Writer = .fixed(frames.output);
+    try sailor.tui.buffer.renderDiff(ops, &writer);
+    std.mem.doNotOptimizeAway(writer.end);
 }
-
-fn benchInputRender(allocator: std.mem.Allocator) !void {
-    var buffer = try Buffer.init(allocator, 80, 24);
-    defer buffer.deinit();
-
-    var input = Input{
-        .value = "Test input value",
-        .cursor = 5,
-        .block = Block{
-            .title = "Input",
-            .borders = .all,
-        },
-    };
-
-    input.render(&buffer, Rect{ .x = 0, .y = 0, .width = 40, .height = 3 });
-}
-
-fn benchTabsRender(allocator: std.mem.Allocator) !void {
-    var buffer = try Buffer.init(allocator, 80, 24);
-    defer buffer.deinit();
-
-    const titles = [_][]const u8{ "Tab 1", "Tab 2", "Tab 3" };
-    const tabs = Tabs{
-        .titles = &titles,
-        .selected = 1,
-        .block = Block{
-            .title = "Tabs",
-            .borders = .all,
-        },
-    };
-
-    tabs.render(&buffer, Rect{ .x = 0, .y = 0, .width = 50, .height = 3 });
-}
-
-fn benchStatusBarRender(allocator: std.mem.Allocator) !void {
-    var buffer = try Buffer.init(allocator, 80, 24);
-    defer buffer.deinit();
-
-    const left_spans = [_]Span{Span.raw("Ready")};
-    const center_spans = [_]Span{Span.raw("file.txt")};
-    const right_spans = [_]Span{Span.raw("Ln 10, Col 5")};
-    const statusbar = StatusBar{
-        .left = &left_spans,
-        .center = &center_spans,
-        .right = &right_spans,
-        .style = .{ .bg = .blue },
-    };
-
-    statusbar.render(&buffer, Rect{ .x = 0, .y = 0, .width = 80, .height = 1 });
-}
-
-// fn benchTreeRender(allocator: std.mem.Allocator) !void {
-//     var buffer = try Buffer.init(allocator, 80, 24);
-//     defer buffer.deinit();
-//     // Skipped: BoundedArray compilation error in tree.zig
-// }
-
-// fn benchTextAreaRender - Skipped: error set discard issue
-
-// Skipped: BarChart, LineChart, Menu, Dialog (setCell error or API mismatches)
 
 pub fn main(init: std.process.Init) !void {
-    const allocator = init.gpa;
-    const io = init.io;
+    const gpa = init.gpa;
+    var buffer = try Buffer.init(gpa, area.width, area.height);
+    defer buffer.deinit();
+    var frames: Frames = .{
+        .before = try Buffer.init(gpa, area.width, area.height),
+        .after = try Buffer.init(gpa, area.width, area.height),
+        .output = try gpa.alloc(u8, 1 << 20),
+        .allocator = gpa,
+    };
+    defer {
+        frames.before.deinit();
+        frames.after.deinit();
+        gpa.free(frames.output);
+    }
+    // The same text, one cell further to the right.
+    for (0..area.height) |y| {
+        frames.before.setString(0, @intCast(y), long_text, .{});
+        frames.after.setString(1, @intCast(y), long_text, .{});
+    }
 
-    std.debug.print("\nSailor TUI Framework - Performance Benchmarks\n", .{});
-    std.debug.print("============================================\n\n", .{});
-    std.debug.print("Running {d} iterations per benchmark...\n\n", .{ITERATIONS});
+    var output: [256]u8 = undefined;
+    var stdout = std.Io.File.stdout().writerStreaming(init.io, &output);
+    for (benchmarks) |benchmark| {
+        const name, const kind = benchmark;
+        try stdout.interface.print("{s}: {d} ns\n", .{ name, try measure(init.io, kind, &buffer, frames) });
+        try stdout.interface.flush();
+    }
+}
 
-    // Core Infrastructure
-    std.debug.print("=== Core Infrastructure ===\n", .{});
-    try benchmark(allocator, io, "Buffer.init (80x24)", benchBufferCreate);
-    try benchmark(allocator, io, "Buffer.fill", benchBufferFill);
-    try benchmark(allocator, io, "Buffer.diff", benchBufferDiff);
-
-    // Basic Widgets
-    std.debug.print("\n=== Basic Widgets ===\n", .{});
-    try benchmark(allocator, io, "Block.render", benchBlockRender);
-    try benchmark(allocator, io, "Paragraph.render", benchParagraphRender);
-    try benchmark(allocator, io, "List.render", benchListRender);
-    try benchmark(allocator, io, "Input.render", benchInputRender);
-    try benchmark(allocator, io, "Tabs.render", benchTabsRender);
-    try benchmark(allocator, io, "StatusBar.render", benchStatusBarRender);
-    try benchmark(allocator, io, "Gauge.render", benchGaugeRender);
-
-    // Advanced Widgets
-    std.debug.print("\n=== Advanced Widgets ===\n", .{});
-    try benchmark(allocator, io, "Table.render", benchTableRender);
-    // Skipped: Tree, TextArea, Menu, Dialog (source file issues)
-
-    // Chart Widgets
-    std.debug.print("\n=== Chart Widgets ===\n", .{});
-    try benchmark(allocator, io, "Sparkline.render", benchSparklineRender);
-    // try benchmark(allocator, io, "BarChart.render", benchBarChartRender); // Skipped: setCell
-    // try benchmark(allocator, io, "LineChart.render", benchLineChartRender); // Skipped: setCell
-
-    std.debug.print("\n✅ Core widget benchmarks complete!\n", .{});
-    std.debug.print("📊 Total widgets benchmarked: 12 core widgets\n", .{});
-    std.debug.print("⚠️  Note: Advanced widgets skipped due to source file compilation issues\n", .{});
-    std.debug.print("         (Tree/TextArea/BarChart/LineChart - to be fixed in separate session)\n", .{});
+/// The time of one call in nanoseconds, from the best of several rounds: whatever else the computer
+/// does only adds to it.
+fn measure(io: std.Io, benchmark: Benchmark, buffer: *Buffer, frames: Frames) !u64 {
+    const round_count = 20;
+    const call_count = 500;
+    var best: u64 = std.math.maxInt(u64);
+    for (0..round_count) |_| {
+        const start = std.Io.Clock.awake.now(io);
+        for (0..call_count) |_| {
+            switch (benchmark) {
+                .draw => |draw| {
+                    draw(buffer);
+                    std.mem.doNotOptimizeAway(buffer.cells.ptr);
+                },
+                .send => |send| try send(frames),
+            }
+        }
+        const elapsed: u64 = @intCast(start.untilNow(io, .awake).toNanoseconds());
+        best = @min(best, elapsed / call_count);
+    }
+    return best;
 }

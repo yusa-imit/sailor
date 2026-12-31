@@ -143,6 +143,8 @@ pub const Buffer = struct {
     ) u16 {
         if (x >= self.width or y >= self.height) return 0;
         const available = @min(width_max, self.width - x);
+        const index = @as(usize, y) * @as(usize, self.width) + @as(usize, x);
+        const row = self.cells[index..][0..available];
         var used: u16 = 0;
         var rest = text;
         while (rest.len > 0) {
@@ -151,10 +153,13 @@ pub const Buffer = struct {
             const char_width = UnicodeWidth.charWidth(next.char);
             if (char_width > available - used) break;
             if (char_width == 0) continue;
-            self.set(x + used, y, .{ .char = next.char, .style = cell_style });
+            row[used] = .{ .char = next.char, .style = cell_style };
+            // Its second half.
+            if (char_width == 2) row[used + 1] = .{ .char = ' ', .style = cell_style };
             used += char_width;
         }
-        assert(used <= width_max);
+        assert(used <= available);
+        if (used > 0 and x > 0 and isWide(self.cells[index - 1])) self.cells[index - 1].char = ' ';
         return used;
     }
 
@@ -249,7 +254,8 @@ pub const Buffer = struct {
 
 /// Whether `cell` hides the one to its right.
 fn isWide(cell: Cell) bool {
-    return UnicodeWidth.charWidth(cell.char) == 2;
+    // None is before that.
+    return cell.char >= 0x1100 and UnicodeWidth.charWidth(cell.char) == 2;
 }
 
 /// Diff operation for incremental rendering

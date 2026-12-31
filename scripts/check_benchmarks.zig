@@ -1,260 +1,103 @@
-//! Benchmark regression detection tool
+//! Compares two sets of benchmark results, and fails when something has become much slower.
 //!
-//! Parses benchmark output and compares against baseline to detect performance regressions.
+//! Usage: zig run scripts/check_benchmarks.zig -- HEAD_RESULTS BASE_RESULTS
 //!
-//! Usage:
-//!   zig run scripts/check_benchmarks.zig -- <current_results.txt> [baseline_results.txt]
-//!
-//! Exit codes:
-//!   0 - No regression detected
-//!   1 - Regression detected (> threshold)
-//!   2 - Error (missing files, parse error, etc.)
+//! A file can hold the output of several runs of `examples/benchmark.zig`; the best of each counts.
+//! Exits with 1 when a benchmark is slower than `slower_max` allows, and with 2 when there is
+//! nothing to compare.
 
 const std = @import("std");
 
-const REGRESSION_THRESHOLD_PERCENT = 10.0; // Fail if >10% slower
+/// How much slower a benchmark can be, in percent. Two runs of the same program on a runner of
+/// GitHub differ by up to about ten. A change that has to be slower than this raises it.
+const slower_max = 30;
 
-const BenchmarkResult = struct {
-    name: []const u8,
-    total_ms: f64,
-    per_op_ms: f64,
-    ops_per_sec: f64,
+const Results = std.array_hash_map.String(u64);
 
-    pub fn parseFromLine(allocator: std.mem.Allocator, line: []const u8) !?BenchmarkResult {
-        // Expected format: "Block.render: 12.34ms total, 0.0012ms per op (833333 ops/sec)"
-        const colon_idx = std.mem.find(u8, line, ":") orelse return null;
-        const name = try allocator.dupe(u8, std.mem.trim(u8, line[0..colon_idx], " \t"));
+pub fn main(init: std.process.Init) !u8 {
+    const arena = init.arena.allocator();
+    const args = try init.minimal.args.toSlice(arena);
+    if (args.len != 3) {
+        std.debug.print("usage: check_benchmarks HEAD_RESULTS BASE_RESULTS\n", .{});
+        return 2;
+    }
+    var texts: [2][]const u8 = undefined;
+    for (&texts, args[1..]) |*text, path| {
+        const limit: std.Io.Limit = .limited(1 << 20);
+        text.* = try std.Io.Dir.cwd().readFileAlloc(init.io, path, arena, limit);
+    }
+    var output: [256]u8 = undefined;
+    var stdout = std.Io.File.stdout().writerStreaming(init.io, &output);
+    const code = try compare(arena, texts[0], texts[1], &stdout.interface);
+    try stdout.interface.flush();
+    return code;
+}
 
-        // Parse "12.34ms total"
-        const total_marker = "ms total";
-        const total_idx = std.mem.find(u8, line, total_marker) orelse return null;
-        var total_start = colon_idx + 1;
-        while (total_start < total_idx and (line[total_start] == ' ' or line[total_start] == '\t')) : (total_start += 1) {}
-        const total_str = line[total_start..total_idx];
-        const total_ms = std.fmt.parseFloat(f64, total_str) catch return null;
-
-        // Parse "0.0012ms per op"
-        const per_op_marker = "ms per op";
-        const per_op_idx = std.mem.find(u8, line, per_op_marker) orelse return null;
-        var per_op_start = total_idx + total_marker.len + 1;
-        while (per_op_start < per_op_idx and (line[per_op_start] == ' ' or line[per_op_start] == '\t' or line[per_op_start] == ',')) : (per_op_start += 1) {}
-        const per_op_str = line[per_op_start..per_op_idx];
-        const per_op_ms = std.fmt.parseFloat(f64, per_op_str) catch return null;
-
-        // Parse "833333 ops/sec"
-        const ops_marker = " ops/sec)";
-        const ops_end_idx = std.mem.find(u8, line, ops_marker) orelse return null;
-        const ops_start_marker = "(";
-        const ops_start_idx = std.mem.findLast(u8, line[0..ops_end_idx], ops_start_marker) orelse return null;
-        const ops_str = line[ops_start_idx + 1 .. ops_end_idx];
-        const ops_per_sec = std.fmt.parseFloat(f64, ops_str) catch return null;
-
-        return BenchmarkResult{
-            .name = name,
-            .total_ms = total_ms,
-            .per_op_ms = per_op_ms,
-            .ops_per_sec = ops_per_sec,
+fn compare(
+    arena: std.mem.Allocator,
+    head_text: []const u8,
+    base_text: []const u8,
+    writer: *std.Io.Writer,
+) !u8 {
+    const head = try parse(arena, head_text);
+    const base = try parse(arena, base_text);
+    var compared: usize = 0;
+    var slower: usize = 0;
+    try writer.print("{s:<24} {s:>9} {s:>9}\n", .{ "", "base", "head" });
+    for (head.keys(), head.values()) |name, now| {
+        const before = base.get(name) orelse {
+            try writer.print("{s:<24} {s:>9} {d:>6} ns\n", .{ name, "new", now });
+            continue;
         };
+        compared += 1;
+        const is_slower = now * 100 > before * (100 + slower_max);
+        if (is_slower) slower += 1;
+        const mark = if (is_slower) "  SLOWER" else "";
+        try writer.print("{s:<24} {d:>6} ns {d:>6} ns{s}\n", .{ name, before, now, mark });
     }
-
-    pub fn deinit(self: BenchmarkResult, allocator: std.mem.Allocator) void {
-        allocator.free(self.name);
+    if (compared == 0) {
+        try writer.writeAll("There is nothing to compare.\n");
+        return 2;
     }
+    if (slower == 0) return 0;
+    try writer.print("{d} of {d} are more than {d}% slower.\n", .{ slower, compared, slower_max });
+    return 1;
+}
 
-    pub fn calculateRegression(self: BenchmarkResult, baseline: BenchmarkResult) f64 {
-        // Calculate regression as percentage increase in per-op time
-        // Positive = slower (regression), negative = faster (improvement)
-        return ((self.per_op_ms - baseline.per_op_ms) / baseline.per_op_ms) * 100.0;
-    }
-};
-
-fn parseBenchmarkFile(
-    allocator: std.mem.Allocator,
-    io: std.Io,
-    path: []const u8,
-) !std.StringHashMap(BenchmarkResult) {
-    var results = std.StringHashMap(BenchmarkResult).init(allocator);
-    errdefer {
-        var it = results.valueIterator();
-        while (it.next()) |result| result.deinit(allocator);
-        results.deinit();
-    }
-
-    const contents = try std.Io.Dir.cwd().readFileAlloc(
-        io,
-        path,
-        allocator,
-        .limited(10 * 1024 * 1024), // 10MB max
-    );
-    defer allocator.free(contents);
-
-    var lines = std.mem.splitScalar(u8, contents, '\n');
+/// The best time for each name, from lines such as `List.render: 1234 ns`.
+fn parse(arena: std.mem.Allocator, text: []const u8) !Results {
+    var results: Results = .empty;
+    var lines = std.mem.tokenizeAny(u8, text, "\r\n");
     while (lines.next()) |line| {
-        if (try BenchmarkResult.parseFromLine(allocator, line)) |result| {
-            try results.put(result.name, result);
-        }
+        const colon = std.mem.findScalarLast(u8, line, ':') orelse continue;
+        const number = std.mem.cutSuffix(u8, line[colon + 1 ..], " ns") orelse continue;
+        const time = std.fmt.parseInt(u64, std.mem.trim(u8, number, " "), 10) catch continue;
+        const entry = try results.getOrPutValue(arena, line[0..colon], time);
+        entry.value_ptr.* = @min(entry.value_ptr.*, time);
     }
-
     return results;
 }
 
-pub fn main(init: std.process.Init) !void {
-    const allocator = init.gpa;
-    const io = init.io;
-
-    const args = try init.minimal.args.toSlice(init.arena.allocator());
-
-    if (args.len < 2) {
-        std.debug.print("Usage: {s} <current_results.txt> [baseline_results.txt]\n", .{args[0]});
-        std.process.exit(2);
-    }
-
-    const current_path = args[1];
-    const baseline_path = if (args.len > 2) args[2] else null;
-
-    // Parse current results
-    var current_results = try parseBenchmarkFile(allocator, io, current_path);
-    defer {
-        var it = current_results.valueIterator();
-        while (it.next()) |result| result.deinit(allocator);
-        current_results.deinit();
-    }
-
-    std.debug.print("\n=== Benchmark Results ===\n\n", .{});
-
-    if (baseline_path) |baseline| {
-        // Parse baseline results
-        var baseline_results = try parseBenchmarkFile(allocator, io, baseline);
-        defer {
-            var it = baseline_results.valueIterator();
-            while (it.next()) |result| result.deinit(allocator);
-            baseline_results.deinit();
-        }
-
-        // Compare results
-        var has_regression = false;
-        var it = current_results.iterator();
-
-        std.debug.print("Benchmark                           Current      Baseline     Change\n", .{});
-        std.debug.print("================================================================\n", .{});
-
-        while (it.next()) |entry| {
-            const current = entry.value_ptr.*;
-            if (baseline_results.get(current.name)) |base| {
-                const regression_pct = current.calculateRegression(base);
-                const symbol = if (regression_pct > REGRESSION_THRESHOLD_PERCENT)
-                    "❌"
-                else if (regression_pct > 0)
-                    "⚠️ "
-                else
-                    "✅";
-
-                const sign: u8 = if (regression_pct >= 0) '+' else '-';
-                std.debug.print("{s} {s:<30} {d:>7.4}ms   {d:>7.4}ms   {c}{d:>5.1}%\n", .{
-                    symbol,
-                    current.name,
-                    current.per_op_ms,
-                    base.per_op_ms,
-                    sign,
-                    @abs(regression_pct),
-                });
-
-                if (regression_pct > REGRESSION_THRESHOLD_PERCENT) {
-                    has_regression = true;
-                }
-            } else {
-                std.debug.print("➕ {s:<30} {d:>7.4}ms   (new)\n", .{ current.name, current.per_op_ms });
-            }
-        }
-
-        // Check for removed benchmarks
-        var baseline_it = baseline_results.iterator();
-        while (baseline_it.next()) |entry| {
-            if (!current_results.contains(entry.key_ptr.*)) {
-                std.debug.print("➖ {s:<30} (removed)\n", .{entry.key_ptr.*});
-            }
-        }
-
-        std.debug.print("\n", .{});
-
-        if (has_regression) {
-            std.debug.print("⚠️  PERFORMANCE REGRESSION DETECTED ⚠️\n", .{});
-            std.debug.print("Some benchmarks are >{}% slower than baseline.\n", .{REGRESSION_THRESHOLD_PERCENT});
-            std.process.exit(1);
-        } else {
-            std.debug.print("✅ No performance regressions detected.\n", .{});
-            std.process.exit(0);
-        }
-    } else {
-        // No baseline - just print current results
-        var it = current_results.iterator();
-        while (it.next()) |entry| {
-            const result = entry.value_ptr.*;
-            std.debug.print("{s}: {d:.4}ms per op ({d:.0} ops/sec)\n", .{
-                result.name,
-                result.per_op_ms,
-                result.ops_per_sec,
-            });
-        }
-        std.debug.print("\nℹ️  No baseline provided. Skipping regression detection.\n", .{});
-        std.process.exit(0);
-    }
+fn expectCode(code: u8, head: []const u8, base: []const u8) !void {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var discarding: std.Io.Writer.Discarding = .init(&.{});
+    try std.testing.expectEqual(code, try compare(arena.allocator(), head, base, &discarding.writer));
 }
 
-// Tests
-
-const testing = std.testing;
-
-test "BenchmarkResult.parseFromLine: valid line" {
-    const line = "Block.render: 12.34ms total, 0.0012ms per op (833333 ops/sec)";
-    const result = try BenchmarkResult.parseFromLine(testing.allocator, line);
-    try testing.expect(result != null);
-    defer result.?.deinit(testing.allocator);
-
-    try testing.expectEqualStrings("Block.render", result.?.name);
-    try testing.expectApproxEqAbs(12.34, result.?.total_ms, 0.01);
-    try testing.expectApproxEqAbs(0.0012, result.?.per_op_ms, 0.0001);
-    try testing.expectApproxEqAbs(833333.0, result.?.ops_per_sec, 1.0);
+test "slower by more than the limit fails" {
+    try expectCode(0, "a: 130 ns\nb: 5 ns\n", "a: 100 ns\nb: 5 ns\n");
+    try expectCode(1, "a: 131 ns\nb: 5 ns\n", "a: 100 ns\nb: 5 ns\n");
+    try expectCode(0, "a: 10 ns\n", "a: 100 ns\n");
 }
 
-test "BenchmarkResult.parseFromLine: invalid line" {
-    const line = "This is not a benchmark result";
-    const result = try BenchmarkResult.parseFromLine(testing.allocator, line);
-    try testing.expect(result == null);
+test "the best of several runs counts" {
+    try expectCode(0, "a: 900 ns\na: 100 ns\n", "a: 100 ns\r\na: 300 ns\r\n");
+    try expectCode(1, "a: 200 ns\na: 190 ns\n", "a: 300 ns\na: 100 ns\n");
 }
 
-test "BenchmarkResult.calculateRegression: slower" {
-    const current = BenchmarkResult{
-        .name = "test",
-        .total_ms = 100.0,
-        .per_op_ms = 1.1,
-        .ops_per_sec = 909.0,
-    };
-    const baseline = BenchmarkResult{
-        .name = "test",
-        .total_ms = 100.0,
-        .per_op_ms = 1.0,
-        .ops_per_sec = 1000.0,
-    };
-
-    const regression = current.calculateRegression(baseline);
-    try testing.expectApproxEqAbs(10.0, regression, 0.1); // 10% slower
-}
-
-test "BenchmarkResult.calculateRegression: faster" {
-    const current = BenchmarkResult{
-        .name = "test",
-        .total_ms = 100.0,
-        .per_op_ms = 0.9,
-        .ops_per_sec = 1111.0,
-    };
-    const baseline = BenchmarkResult{
-        .name = "test",
-        .total_ms = 100.0,
-        .per_op_ms = 1.0,
-        .ops_per_sec = 1000.0,
-    };
-
-    const regression = current.calculateRegression(baseline);
-    try testing.expectApproxEqAbs(-10.0, regression, 0.1); // 10% faster (improvement)
+test "a new benchmark passes, and no result at all does not" {
+    try expectCode(0, "a: 1 ns\nnew: 9 ns\n", "a: 1 ns\nold: 1 ns\n");
+    try expectCode(2, "", "a: 1 ns\n");
+    try expectCode(2, "error: something\n", "a: 1 ns\n");
 }
