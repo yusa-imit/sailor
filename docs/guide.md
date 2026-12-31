@@ -87,7 +87,8 @@ while (try repl.readLine(out)) |line| {
 }
 ```
 
-`completer` gets the text so far and returns what could stand there:
+`completer` gets the text up to the cursor and returns the words that the end of it can become. If there are
+several, Tab writes what they have in common, and then lists them:
 
 ```zig
 fn complete(text: Text, allocator: std.mem.Allocator) anyerror![]const Text {
