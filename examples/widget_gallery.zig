@@ -98,19 +98,6 @@ const examples = [_]WidgetExample{
         \\textarea.render(&buffer, area);
         ,
     },
-    .{
-        .name = "Calendar",
-        .category = "Advanced Widgets (v1.17.0)",
-        .description = "Date picker with month/year navigation",
-        .code =
-        \\const cal = Calendar{
-        \\    .year = 2026,
-        \\    .month = 3,
-        \\    .selected_day = 21,
-        \\};
-        \\cal.render(&buffer, area);
-        ,
-    },
     // Data Visualization
     .{
         .name = "BarChart",
