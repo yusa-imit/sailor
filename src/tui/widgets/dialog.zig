@@ -10,6 +10,7 @@ const Block = @import("block.zig").Block;
 const Borders = @import("block.zig").Borders;
 const Paragraph = @import("paragraph.zig").Paragraph;
 const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
+const measureText = @import("../text_measure.zig").measureText;
 
 /// Dialog widget for modal confirmation prompts and user interaction
 /// Renders a centered modal dialog with title, message, and button options
@@ -103,32 +104,24 @@ pub const Dialog = struct {
 
     /// Calculate required size for the dialog
     fn calculateSize(self: Dialog) struct { width: u16, height: u16 } {
-        // Title length + borders + padding
-        const min_width = @as(u16, @intCast(@min(UnicodeWidth.stringWidth(self.title) + 4, 80)));
-
-        // Message lines (estimate by length / width ratio)
-        const msg_width = if (self.width > 0) self.width -| 4 else min_width -| 4;
-        const message_width = UnicodeWidth.stringWidth(self.message);
-        const msg_lines = if (msg_width > 0)
-            @as(u16, @intCast((message_width + msg_width - 1) / msg_width))
-        else
-            1;
-
-        // Buttons line
-        var btn_width: usize = 0;
+        var buttons_width: usize = 0;
         for (self.buttons) |btn| {
-            btn_width += UnicodeWidth.stringWidth(btn) + 4; // Button + spacing
+            buttons_width += UnicodeWidth.stringWidth(btn) + 4; // Button + spacing
         }
+        const auto_width = @max(
+            UnicodeWidth.stringWidth(self.title) + 4, // Borders + padding
+            measureText(self.message, .{}).width + 4,
+            buttons_width + 2,
+        );
+        const width: u16 = if (self.width > 0) self.width else @intCast(@min(auto_width, 80));
 
-        const width = if (self.width > 0)
-            self.width
-        else
-            @max(min_width, @as(u16, @intCast(@min(btn_width + 2, 80))));
-
+        const message = Paragraph.fromLines(&.{.{ .spans = &.{Span.raw(self.message)} }});
+        const rows = message.rowCount(.{ .x = 0, .y = 0, .width = width -| 2, .height = 1 });
         const height = if (self.height > 0)
             self.height
         else
-            msg_lines + 5; // Title + message + buttons + borders + spacing
+            // Title + message + buttons + borders + spacing
+            @as(u16, @intCast(@min(rows + 5, std.math.maxInt(u16))));
 
         return .{ .width = width, .height = height };
     }
@@ -327,27 +320,27 @@ fn expect_row(buf: *const Buffer, x: u16, y: u16, text: []const u8) !void {
 test "Dialog.render centers frame, message and buttons" {
     const buttons = [_][]const u8{ "OK", "Cancel" };
     const dialog = Dialog.init("Alert", "Test message", &buttons);
-    // Auto size is 18x8, so the frame sits at x=11, y=1 inside the 40x10 area.
+    // Auto size is 18x6, so the frame sits at x=11, y=2 inside the 40x10 area.
     try std.testing.expectEqual(@as(u16, 18), dialog.calculateSize().width);
-    try std.testing.expectEqual(@as(u16, 8), dialog.calculateSize().height);
+    try std.testing.expectEqual(@as(u16, 6), dialog.calculateSize().height);
 
     var buf = try Buffer.init(std.testing.allocator, test_area.width, test_area.height);
     defer buf.deinit();
 
     dialog.render(&buf, test_area);
 
-    try std.testing.expectEqual(@as(u21, '┌'), buf.getConst(11, 1).?.char);
-    try std.testing.expectEqual(@as(u21, '┐'), buf.getConst(28, 1).?.char);
-    try std.testing.expectEqual(@as(u21, '└'), buf.getConst(11, 8).?.char);
-    try std.testing.expectEqual(@as(u21, '┘'), buf.getConst(28, 8).?.char);
-    try expect_row(&buf, 13, 1, "Alert");
+    try std.testing.expectEqual(@as(u21, '┌'), buf.getConst(11, 2).?.char);
+    try std.testing.expectEqual(@as(u21, '┐'), buf.getConst(28, 2).?.char);
+    try std.testing.expectEqual(@as(u21, '└'), buf.getConst(11, 7).?.char);
+    try std.testing.expectEqual(@as(u21, '┘'), buf.getConst(28, 7).?.char);
+    try expect_row(&buf, 13, 2, "Alert");
     // Message is centered in the 16 column inner area: (16 - 12) / 2 = 2.
-    try expect_row(&buf, 14, 2, "Test message");
-    try expect_row(&buf, 12, 6, "[OK]");
-    try expect_row(&buf, 18, 6, "[Cancel]");
+    try expect_row(&buf, 14, 3, "Test message");
+    try expect_row(&buf, 12, 5, "[OK]");
+    try expect_row(&buf, 18, 5, "[Cancel]");
     // Nothing leaks outside the frame.
-    try std.testing.expectEqual(@as(u21, ' '), buf.getConst(10, 1).?.char);
-    try std.testing.expectEqual(@as(u21, ' '), buf.getConst(29, 8).?.char);
+    try std.testing.expectEqual(@as(u21, ' '), buf.getConst(10, 2).?.char);
+    try std.testing.expectEqual(@as(u21, ' '), buf.getConst(29, 7).?.char);
     try std.testing.expectEqual(@as(u21, ' '), buf.getConst(0, 0).?.char);
 }
 
@@ -362,10 +355,10 @@ test "Dialog.render styles the message and only the selected button" {
 
     dialog.render(&buf, test_area);
 
-    // Auto size is 15x7: frame x = 12, y = 1; inner x = 13, width 13, height 5.
-    try expect_row(&buf, 13, 2, "Delete file?");
-    try std.testing.expectEqual(dialog.style, buf.getConst(13, 2).?.style);
-    // Buttons start below the two message rows; their total width fills the inner width.
+    // Auto size is 16x6: frame x = 12, y = 2; inner x = 13, width 14, height 4.
+    try expect_row(&buf, 14, 3, "Delete file?");
+    try std.testing.expectEqual(dialog.style, buf.getConst(14, 3).?.style);
+    // An empty row stands between the message and the buttons.
     try expect_row(&buf, 13, 5, "[Yes]");
     try std.testing.expectEqual(dialog.style, buf.getConst(13, 5).?.style);
     try expect_row(&buf, 20, 5, "[No]");

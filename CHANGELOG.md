@@ -57,11 +57,15 @@ sailor gets smaller: what no program uses goes, see
   `terminal.draw(writer, &app, render)` calls `render(&app, frame)`. It did not compile before.
 - **Breaking**: functions that write take a `*std.Io.Writer`. They took `anytype`.
 - `term.win32` is empty on other systems than Windows.
+- `Paragraph` wraps. `wrap` was `.word` before, but had no effect. `.wrap = .none` cuts lines off as
+  before. `scroll` counts the rows that are seen, and `rowCount` says how many there are.
+- `Popup` breaks its text between words, and `Dialog` gets as wide and as high as its message needs.
 - A byte that is no UTF-8 shows as `U+FFFD`. It showed as a character of Latin-1, or as a space.
 
 ### Added
 
 - `Terminal.initSize` for a part of the terminal, or a test without one.
+- `tui.wrap` breaks the text of a line into rows of a number of cells.
 - `Buffer.drawText` draws the start of a text that fits into a number of cells, and returns how many
   it takes. `unicode.decode` takes the first character from a text.
 
@@ -77,6 +81,7 @@ sailor gets smaller: what no program uses goes, see
   `Popup` and `KeyValueViewer` drew each byte by itself, so that text with other letters than those
   of ASCII was not readable; the title of a `Block`, the buttons of a `Dialog`, `Input`, `LogViewer`,
   `LineChart`, `Spinner`, `Tooltip` and `Line.width` counted bytes or characters.
+- `Paragraph`, and with it the message of a `Dialog`, draws characters and not bytes.
 - What is drawn over half of a wide character, as the border of a popup, is seen.
 
 ## [4.0.0] - 2026-12-24
