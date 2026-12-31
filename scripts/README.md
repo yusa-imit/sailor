@@ -2,61 +2,18 @@
 
 ## check_benchmarks.zig
 
-Benchmark regression detection tool for CI integration.
-
-### Usage
-
-```bash
-# Compare current benchmarks against baseline
-zig run scripts/check_benchmarks.zig -- <current_results.txt> [baseline_results.txt]
-
-# Example
-zig run scripts/check_benchmarks.zig -- benchmark-current.txt benchmark-baseline.txt
-```
-
-### Exit Codes
-
-- `0` - No regression detected
-- `1` - Regression detected (>10% slower)
-- `2` - Error (missing files, parse error, etc.)
-
-### Features
-
-- Parses benchmark output format from `examples/benchmark.zig`
-- Compares per-operation time across benchmarks
-- Detects new/removed benchmarks
-- Configurable regression threshold (default: 10%)
-- Color-coded output:
-  - ✅ No regression or improvement
-  - ⚠️ Minor slowdown (within threshold)
-  - ❌ Regression (exceeds threshold)
-
-### CI Integration
-
-The GitHub Actions workflow (`.github/workflows/ci.yml`) uses this tool to:
-
-1. Run benchmarks on current PR code
-2. Fetch baseline results from main branch
-3. Compare and detect regressions
-4. Report results in PR summary
-5. Fail CI if regression exceeds threshold
-
-### Regression Threshold
-
-Default threshold: **10%** slower than baseline.
-
-To adjust, modify `REGRESSION_THRESHOLD_PERCENT` in `scripts/check_benchmarks.zig`.
-
-### Tests
+Compares the results of `examples/benchmark.zig` for a change with those for its base, and fails when
+a benchmark is more than 30% slower. CI does this for every pull request, with both on one runner and
+in turns.
 
 ```bash
-zig test scripts/check_benchmarks.zig
+zig build benchmark -Doptimize=ReleaseFast > head.txt
+# The same in a worktree of the base, with the benchmark of the change: > base.txt
+zig run scripts/check_benchmarks.zig -- head.txt base.txt
 ```
 
-Tests cover:
-- Benchmark line parsing
-- Regression calculation (slower/faster)
-- Edge cases
+A file can hold several runs, and the best of each benchmark counts. A change that has to be slower
+raises `slower_max` in the script and says why.
 
 ## unicode_widths.py
 

@@ -103,70 +103,52 @@ jobs:
 
   benchmark:
     name: Performance Benchmarks
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     needs: test-native
     timeout-minutes: 15
+    defaults:
+      run:
+        # With pipefail, so that a failure in front of `tee` counts.
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0  # Fetch all history for comparison
+          fetch-depth: 0
 
       - name: Install Zig
         uses: mlugg/setup-zig@v2
 
-      - name: Build Benchmark Executable
-        run: zig build benchmark
+      - name: Test the comparison
+        run: zig test scripts/check_benchmarks.zig
 
-      - name: Run Current Benchmarks
-        run: ./zig-out/bin/benchmark 2>&1 | tee benchmark-current.txt
-
-      - name: Get Baseline from Main Branch
-        if: github.event_name == 'pull_request'
+      - name: Build the benchmark for this change and for its base
         run: |
-          # Fetch baseline from main branch artifact (if available)
-          gh run list --branch main --workflow ci.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId' > main_run_id.txt || echo "0" > main_run_id.txt
-          MAIN_RUN_ID=$(cat main_run_id.txt)
-          if [ "$MAIN_RUN_ID" != "0" ]; then
-            gh run download $MAIN_RUN_ID --name benchmark-results --dir baseline || echo "No baseline found"
-          fi
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-      - name: Run Baseline Benchmarks (fallback)
-        if: github.event_name == 'pull_request' && !hashFiles('baseline/benchmark-current.txt')
-        run: |
-          # Build baseline from main branch
-          git fetch origin main
-          git checkout origin/main
-          zig build benchmark
-          ./zig-out/bin/benchmark 2>&1 | tee benchmark-baseline.txt
-          git checkout -
-
-      - name: Detect Regressions
-        if: github.event_name == 'pull_request'
-        run: |
-          if [ -f baseline/benchmark-current.txt ]; then
-            BASELINE_FILE=baseline/benchmark-current.txt
-          elif [ -f benchmark-baseline.txt ]; then
-            BASELINE_FILE=benchmark-baseline.txt
-          else
-            echo "No baseline found - skipping regression detection"
-            exit 0
+          git worktree add ../base "origin/$GITHUB_BASE_REF"
+          # The same benchmark for both, so that only the library differs.
+          cp examples/benchmark.zig ../base/examples/benchmark.zig
+          zig build benchmark -Doptimize=ReleaseFast
+          cd ../base
+          if ! zig build benchmark -Doptimize=ReleaseFast; then
+            echo "The base does not have what the benchmark needs." >> "$GITHUB_STEP_SUMMARY"
+            touch ../base-differs
           fi
 
-          zig run scripts/check_benchmarks.zig -- benchmark-current.txt $BASELINE_FILE 2>&1 | tee regression-report.txt
-          REGRESSION_EXIT=$?
+      # On one runner and in turns, so that both have the same conditions.
+      - name: Run both
+        run: |
+          if [ -e ../base-differs ]; then exit 0; fi
+          for _ in 1 2 3 4 5; do
+            zig-out/bin/benchmark >> head.txt
+            ../base/zig-out/bin/benchmark >> base.txt
+          done
 
-          echo "## Benchmark Regression Report" >> $GITHUB_STEP_SUMMARY
-          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-          cat regression-report.txt >> $GITHUB_STEP_SUMMARY
-          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-
-          exit $REGRESSION_EXIT
-
-      - name: Upload Benchmark Results
-        uses: actions/upload-artifact@v4
-        with:
-          name: benchmark-results
-          path: benchmark-current.txt
-          retention-days: 90
+      - name: Compare
+        run: |
+          if [ -e ../base-differs ]; then exit 0; fi
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          status=0
+          zig run scripts/check_benchmarks.zig -- head.txt base.txt | tee result.txt || status=$?
+          cat result.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
