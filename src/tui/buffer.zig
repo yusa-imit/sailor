@@ -1444,6 +1444,28 @@ test "diff - model-based: ops equal the reference's changed cells, then replay m
     }
 }
 
+test "Buffer.set: half of a wide character does not stay" {
+    const gpa = std.testing.allocator;
+    var buffer = try Buffer.init(gpa, 4, 1);
+    defer buffer.deinit();
+    buffer.setString(0, 0, "한글", .{ .bold = true });
+    // As the border of a popup that begins in the middle of a character.
+    buffer.set(1, 0, .{ .char = '│', .style = .{} });
+    try std.testing.expectEqualSlices(u21, &.{ ' ', '│', '글', ' ' }, &charsOf(buffer));
+    try std.testing.expect(buffer.getStyle(0, 0).bold);
+    // The cell that a wide character takes has its style too.
+    try std.testing.expect(buffer.getStyle(3, 0).bold);
+    buffer.set(1, 0, .{ .char = '한', .style = .{} });
+    try std.testing.expectEqualSlices(u21, &.{ ' ', '한', ' ', ' ' }, &charsOf(buffer));
+    try std.testing.expect(!buffer.getStyle(2, 0).bold);
+}
+
+fn charsOf(buffer: Buffer) [4]u21 {
+    var chars: [4]u21 = undefined;
+    for (&chars, buffer.cells) |*char, cell| char.* = cell.char;
+    return chars;
+}
+
 /// A terminal that knows what a character of two cells does to its neighbors.
 const Screen = struct {
     const covered = 0;
