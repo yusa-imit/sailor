@@ -82,6 +82,9 @@ sailor gets smaller: what no program uses goes, see
   of ASCII was not readable; the title of a `Block`, the buttons of a `Dialog`, `Input`, `LogViewer`,
   `LineChart`, `Spinner`, `Tooltip` and `Line.width` counted bytes or characters.
 - `Paragraph`, and with it the message of a `Dialog`, draws characters and not bytes.
+- `fmt.Table` counts cells, so that its columns stand under each other with Korean text or `é` too,
+  and breaks a cell that is too wide between characters, where it cut them in the middle. A cell of
+  several lines makes its column as wide as the longest of them, not as all together.
 - What is drawn over half of a wide character, as the border of a popup, is seen.
 
 ## [4.0.0] - 2026-12-24

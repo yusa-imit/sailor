@@ -4,7 +4,7 @@
 //! All output is written to user-provided Writer.
 //!
 //! Features:
-//! - Table: auto-width columns, borders, alignment
+//! - Table: auto-width columns, borders, alignment, widths in cells of a terminal
 //! - JSON: streaming output, proper escaping
 //! - CSV: configurable delimiter, quoting
 //! - Plain: simple key-value pairs
@@ -18,12 +18,15 @@
 //! a valid `CsvConfig`; check user-supplied ones with `csv_config_valid`).
 //!
 //! Allocation: `Table.init` allocates the widths slice and `addRow` grows the row list;
-//! `render` allocates short-lived wrapping scratch and frees it before returning (also on
+//! `render` allocates the state of the cells of a row and frees it before returning (also on
 //! error). The JSON, CSV and Plain writers never allocate. Cell and header slices are borrowed
 //! and must outlive the table.
 
 const std = @import("std");
 const stdx = @import("stdx.zig");
+const wrap = @import("tui/wrap.zig");
+const Span = @import("tui/style.zig").Span;
+const UnicodeWidth = @import("unicode.zig").UnicodeWidth;
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const maybe = stdx.maybe;
@@ -111,6 +114,14 @@ fn table_config_valid(columns: usize, config: TableConfig) bool {
     return config.padding_bottom <= config_extent_max;
 }
 
+/// The number of cells that the widest line of `text` takes.
+fn textWidth(text: []const u8) usize {
+    var width: usize = 0;
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    while (lines.next()) |line| width = @max(width, UnicodeWidth.stringWidth(line));
+    return width;
+}
+
 /// Write `count` copies of byte `' '` in chunks (one `writeAll` per 64 bytes).
 fn write_spaces(writer: *std.Io.Writer, count: usize) !void {
     const chunk = &@as([64]u8, @splat(' '));
@@ -149,7 +160,7 @@ pub const Table = struct {
 
         // Initialize widths with header lengths
         for (headers, widths) |header, *width| {
-            width.* = @max(header.len, config.min_width);
+            width.* = @max(textWidth(header), config.min_width);
         }
 
         const table: Self = .{
@@ -182,14 +193,14 @@ pub const Table = struct {
 
         const cap = self.config.max_width orelse std.math.maxInt(usize);
         for (self.headers, self.widths) |header, width| {
-            assert(width >= header.len);
+            assert(width >= textWidth(header));
             assert(width >= self.config.min_width);
         }
         for (self.rows.items) |row| {
             assert(row.len == self.widths.len);
             for (row, self.widths) |cell, width| {
                 assert(cell.len <= cell_len_max);
-                assert(width >= @min(cell.len, cap));
+                assert(width >= @min(textWidth(cell), cap));
             }
         }
     }
@@ -215,7 +226,7 @@ pub const Table = struct {
         // Update column widths
         const cap = self.config.max_width orelse std.math.maxInt(usize);
         for (row, self.widths) |cell, *width| {
-            width.* = @max(width.*, @min(cell.len, cap));
+            width.* = @max(width.*, @min(textWidth(cell), cap));
         }
         assert(self.rows.items.len == rows_before + 1);
     }
@@ -291,159 +302,52 @@ pub const Table = struct {
         try writer.writeByte('\n');
     }
 
-    /// Wrap a cell string into lines based on max_width. The caller owns the result and gets
-    /// at least one line (an empty cell is one empty line).
-    fn wrapCell(self: Self, cell: []const u8) !std.ArrayListUnmanaged([]const u8) {
-        assert(cell.len <= cell_len_max);
-        maybe(cell.len == 0);
-
-        var lines = std.ArrayListUnmanaged([]const u8).empty;
-        errdefer lines.deinit(self.allocator);
-
-        // First split on explicit newlines
-        var line_iter = std.mem.splitScalar(u8, cell, '\n');
-        while (line_iter.next()) |line| {
-            if (self.config.max_width) |max_width| {
-                // Further split by word wrapping if line exceeds max_width
-                var wrapped_lines = try self.wrapLine(line, max_width);
-                defer wrapped_lines.deinit(self.allocator);
-
-                for (wrapped_lines.items) |wrapped_line| {
-                    try lines.append(self.allocator, wrapped_line);
-                }
-            } else {
-                try lines.append(self.allocator, line);
-            }
-        }
-
-        assert(lines.items.len >= 1);
-        return lines;
-    }
-
-    /// Wrap a single line by word boundaries. Every piece is at most `max_width` bytes and
-    /// only the single piece of an empty line is empty. `max_width` must be at least 1.
-    fn wrapLine(
-        self: Self,
-        line: []const u8,
-        max_width: usize,
-    ) !std.ArrayListUnmanaged([]const u8) {
-        assert(max_width >= 1);
-        maybe(line.len == 0);
-
-        var wrapped = std.ArrayListUnmanaged([]const u8).empty;
-        errdefer wrapped.deinit(self.allocator);
-
-        if (line.len <= max_width) {
-            try wrapped.append(self.allocator, line);
-            return wrapped;
-        }
-        // Past the early return `current_pos + max_width` stays below 2 * line.len.
-        assert(line.len <= cell_len_max);
-
-        var current_pos: usize = 0;
-
-        // Every pass consumes at least one byte, so `line.len` passes always suffice.
-        for (0..line.len) |_| {
-            if (current_pos >= line.len) break;
-            var line_end = @min(current_pos + max_width, line.len);
-
-            // If we're not at the end, try to find a word boundary
-            if (line_end < line.len) {
-                // Look backwards for last space
-                var search_pos = line_end;
-                while (search_pos > current_pos) {
-                    if (line[search_pos - 1] == ' ') {
-                        // Found a space, trim trailing spaces
-                        while (search_pos > current_pos and line[search_pos - 1] == ' ') {
-                            search_pos -= 1;
-                        }
-                        break;
-                    }
-                    search_pos -= 1;
-                }
-
-                // If we found a space position that's reasonable
-                if (search_pos > current_pos) {
-                    line_end = search_pos;
-                } else {
-                    // No good word boundary, hard break at max_width
-                    line_end = current_pos + max_width;
-                }
-            }
-
-            assert(line_end > current_pos);
-            assert(line_end - current_pos <= max_width);
-            try wrapped.append(self.allocator, line[current_pos..line_end]);
-            current_pos = line_end;
-
-            // Skip leading spaces on next line
-            while (current_pos < line.len and line[current_pos] == ' ') {
-                current_pos += 1;
-            }
-        }
-
-        assert(current_pos >= line.len);
-        assert(wrapped.items.len >= 1);
-        return wrapped;
-    }
+    /// A cell of a row, and which of its lines come next.
+    const Cell = struct { text: []const u8, spans: [1]Span, rows: wrap.Rows };
 
     fn renderRow(self: Self, writer: *std.Io.Writer, row: []const []const u8) !void {
         assert(row.len == self.widths.len);
         maybe(row.len == 0);
 
-        // Wrap all cells first. Every list starts empty so the cleanup is safe when a later
-        // `wrapCell` fails.
-        const wrapped_cells = try self.allocator.alloc(std.ArrayListUnmanaged([]const u8), row.len);
-        for (wrapped_cells) |*cell_lines| cell_lines.* = .empty;
-        defer {
-            for (wrapped_cells) |*cell_lines| {
-                cell_lines.deinit(self.allocator);
-            }
-            self.allocator.free(wrapped_cells);
+        const cells = try self.allocator.alloc(Cell, row.len);
+        defer self.allocator.free(cells);
+        for (row, cells) |text, *cell| {
+            const mode: wrap.Wrap = if (self.config.max_width != null) .word else .none;
+            cell.* = .{ .text = text, .spans = .{Span.raw(text)}, .rows = undefined };
+            cell.rows = wrap.rows(.{ .spans = &cell.spans }, mode);
         }
-
-        var max_lines: usize = 1;
-        for (row, wrapped_cells) |cell, *cell_lines| {
-            cell_lines.* = try self.wrapCell(cell);
-            max_lines = @max(max_lines, cell_lines.items.len);
-        }
-        assert(max_lines >= 1);
-
-        // Render each line of the row
-        for (0..max_lines) |line_idx| {
-            try self.render_line(writer, wrapped_cells, line_idx);
+        try self.render_line(writer, cells);
+        while (for (cells) |cell| {
+            if (cell.rows.at != null) break true;
+        } else false) {
+            try self.render_line(writer, cells);
         }
     }
 
-    /// Render output line `line_idx` of a wrapped row: one slot per column, an empty slot
-    /// when the cell has fewer lines.
-    fn render_line(
-        self: Self,
-        writer: *std.Io.Writer,
-        wrapped_cells: []const std.ArrayListUnmanaged([]const u8),
-        line_idx: usize,
-    ) !void {
-        assert(wrapped_cells.len == self.widths.len);
-        maybe(wrapped_cells.len == 0);
+    /// Render the next line of a row: one slot per column, an empty slot when the cell has fewer
+    /// lines.
+    fn render_line(self: Self, writer: *std.Io.Writer, cells: []Cell) !void {
+        assert(cells.len == self.widths.len);
+        maybe(cells.len == 0);
 
         if (self.config.borders) {
             try writer.writeAll("│ ");
         }
 
-        for (wrapped_cells, self.widths, 0..) |cell_lines, width, i| {
+        const width_max = self.config.max_width orelse std.math.maxInt(usize);
+        for (cells, self.widths, 0..) |*cell, width, i| {
             const alignment: Alignment = if (self.config.alignments) |aligns|
                 aligns[i]
             else
                 .left;
 
-            // Get the cell line content (or empty if this cell doesn't have this many lines)
-            const cell_line = if (line_idx < cell_lines.items.len)
-                cell_lines.items[line_idx]
+            const line = if (cell.rows.next(width_max)) |found|
+                cell.text[found.start.byte..found.end.byte]
             else
                 "";
-            try self.render_cell(writer, cell_line, width, alignment);
+            try self.render_cell(writer, line, width, alignment);
 
-            if (i + 1 < wrapped_cells.len) {
+            if (i + 1 < cells.len) {
                 if (self.config.borders) {
                     try writer.writeAll(" │ ");
                 } else {
@@ -458,8 +362,8 @@ pub const Table = struct {
         try writer.writeByte('\n');
     }
 
-    /// Render one padded, aligned cell line of exactly `width` content bytes. `check_invariants`
-    /// guarantees that `cell_line` fits in `width`.
+    /// Render one padded, aligned cell line of `width` cells. `check_invariants` guarantees that
+    /// `cell_line` fits, but for a wide character in a column of one cell.
     fn render_cell(
         self: Self,
         writer: *std.Io.Writer,
@@ -467,10 +371,9 @@ pub const Table = struct {
         width: usize,
         alignment: Alignment,
     ) !void {
-        assert(cell_line.len <= width);
         maybe(cell_line.len == 0);
 
-        const cell_pad = width - cell_line.len;
+        const cell_pad = width -| UnicodeWidth.stringWidth(cell_line);
         try write_spaces(writer, self.config.padding_left);
 
         switch (alignment) {
@@ -1959,25 +1862,46 @@ test "Table wrapped output never exceeds the column widths" {
     }
 }
 
-test "wrapLine wraps long words and never returns an empty or oversized piece" {
+test "Table: columns are as wide as their text on the screen" {
     const gpa = std.testing.allocator;
-
-    var table = try Table.init(gpa, &.{"h"}, .{ .max_width = 3 });
+    var table = try Table.init(gpa, &.{ "이름", "n" }, .{ .alignments = &.{ .left, .right } });
     defer table.deinit();
+    try table.addRow(&.{ "홍길동", "1" });
+    try table.addRow(&.{ "é", "10" });
+    try table.addRow(&.{ "a\nbc", "" });
+    const out = try render_to_owned(gpa, table);
+    defer gpa.free(out);
+    try std.testing.expectEqualStrings(
+        \\┌────────┬────┐
+        \\│ 이름   │  n │
+        \\├────────┼────┤
+        \\│ 홍길동 │  1 │
+        \\│ é      │ 10 │
+        \\│ a      │    │
+        \\│ bc     │    │
+        \\└────────┴────┘
+        \\
+    , out);
+}
 
-    var pieces = try table.wrapLine("abcdefgh ij", 3);
-    defer pieces.deinit(gpa);
+test "Table: a cell that is too wide goes on in the next line, by whole characters" {
+    const gpa = std.testing.allocator;
+    var table = try Table.init(gpa, &.{"h"}, .{ .borders = false, .max_width = 5 });
+    defer table.deinit();
+    table.config.header_separator = false;
+    try table.addRow(&.{"한글은 두칸 abcdefg"});
+    const out = try render_to_owned(gpa, table);
+    defer gpa.free(out);
+    try std.testing.expectEqualStrings("h    \n한글 \n은   \n두칸 \nabcde\nfg   \n", out);
 
-    try std.testing.expectEqual(@as(usize, 4), pieces.items.len);
-    try std.testing.expectEqualStrings("abc", pieces.items[0]);
-    try std.testing.expectEqualStrings("def", pieces.items[1]);
-    try std.testing.expectEqualStrings("gh", pieces.items[2]);
-    try std.testing.expectEqualStrings("ij", pieces.items[3]);
-
-    var single = try table.wrapLine("x", 1);
-    defer single.deinit(gpa);
-
-    try std.testing.expectEqual(@as(usize, 1), single.items.len);
+    // A column that has no place for a character loses nothing.
+    var narrow = try Table.init(gpa, &.{"h"}, .{ .borders = false, .max_width = 1 });
+    defer narrow.deinit();
+    narrow.config.header_separator = false;
+    try narrow.addRow(&.{"한a"});
+    const lines = try render_to_owned(gpa, narrow);
+    defer gpa.free(lines);
+    try std.testing.expectEqualStrings("h\n한\na\n", lines);
 }
 
 test "JsonArray and JsonObject reject non-finite numbers without writing" {
