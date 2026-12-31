@@ -35,6 +35,9 @@ sailor gets smaller: what no program uses goes, see
   `audit`, `error_recovery`, `hotreload`, `inspector`, `session` and the widgets `DebugOverlay`,
   `Inspector`, `MetricsDashboard`, `MetricsPanel`, `PerformanceProfiler`, `ThemeEditor` and
   `WidgetDebugger`. `profiler` stays.
+- Pictures and effects, all of `tui`: `sixel`, `kitty`, `iterm2`, `ansi_art`, `image_renderer`,
+  `adaptive_renderer`, `animation`, `transition`, `transitions`, `particles`, `effects`, `blur`,
+  `gradient` and `shadow`.
 
 ## [4.0.0] - 2026-12-24
 

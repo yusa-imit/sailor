@@ -459,9 +459,6 @@ term.setTheme(theme);
 
 ### Graphics
 
-- Sixel graphics protocol support
-- Kitty graphics protocol support
-- Image rendering in supported terminals
 
 ### Internationalization
 
