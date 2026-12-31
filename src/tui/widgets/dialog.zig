@@ -10,7 +10,6 @@ const Block = @import("block.zig").Block;
 const Borders = @import("block.zig").Borders;
 const Paragraph = @import("paragraph.zig").Paragraph;
 const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
-const measureText = @import("../text_measure.zig").measureText;
 
 /// Dialog widget for modal confirmation prompts and user interaction
 /// Renders a centered modal dialog with title, message, and button options
@@ -110,7 +109,7 @@ pub const Dialog = struct {
         }
         const auto_width = @max(
             UnicodeWidth.stringWidth(self.title) + 4, // Borders + padding
-            measureText(self.message, .{}).width + 4,
+            UnicodeWidth.textWidth(self.message) + 4,
             buttons_width + 2,
         );
         const width: u16 = if (self.width > 0) self.width else @intCast(@min(auto_width, 80));

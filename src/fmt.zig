@@ -114,12 +114,16 @@ fn table_config_valid(columns: usize, config: TableConfig) bool {
     return config.padding_bottom <= config_extent_max;
 }
 
-/// The number of cells that the widest line of `text` takes.
-fn textWidth(text: []const u8) usize {
-    var width: usize = 0;
-    var lines = std.mem.splitScalar(u8, text, '\n');
-    while (lines.next()) |line| width = @max(width, UnicodeWidth.stringWidth(line));
-    return width;
+/// Writes a line of a cell. A tab is a space, and the rest of a Windows line end nothing: both
+/// would move what follows.
+fn write_line(writer: *std.Io.Writer, line: []const u8) !void {
+    var rest = line;
+    while (std.mem.findAny(u8, rest, "\t\r")) |index| {
+        try writer.writeAll(rest[0..index]);
+        if (rest[index] == '\t') try writer.writeByte(' ');
+        rest = rest[index + 1 ..];
+    }
+    try writer.writeAll(rest);
 }
 
 /// Write `count` copies of byte `' '` in chunks (one `writeAll` per 64 bytes).
@@ -160,7 +164,7 @@ pub const Table = struct {
 
         // Initialize widths with header lengths
         for (headers, widths) |header, *width| {
-            width.* = @max(textWidth(header), config.min_width);
+            width.* = @max(UnicodeWidth.textWidth(header), config.min_width);
         }
 
         const table: Self = .{
@@ -193,14 +197,14 @@ pub const Table = struct {
 
         const cap = self.config.max_width orelse std.math.maxInt(usize);
         for (self.headers, self.widths) |header, width| {
-            assert(width >= textWidth(header));
+            assert(width >= UnicodeWidth.textWidth(header));
             assert(width >= self.config.min_width);
         }
         for (self.rows.items) |row| {
             assert(row.len == self.widths.len);
             for (row, self.widths) |cell, width| {
                 assert(cell.len <= cell_len_max);
-                assert(width >= @min(textWidth(cell), cap));
+                assert(width >= @min(UnicodeWidth.textWidth(cell), cap));
             }
         }
     }
@@ -226,7 +230,7 @@ pub const Table = struct {
         // Update column widths
         const cap = self.config.max_width orelse std.math.maxInt(usize);
         for (row, self.widths) |cell, *width| {
-            width.* = @max(width.*, @min(textWidth(cell), cap));
+            width.* = @max(width.*, @min(UnicodeWidth.textWidth(cell), cap));
         }
         assert(self.rows.items.len == rows_before + 1);
     }
@@ -378,17 +382,17 @@ pub const Table = struct {
 
         switch (alignment) {
             .left => {
-                try writer.writeAll(cell_line);
+                try write_line(writer, cell_line);
                 try write_spaces(writer, cell_pad);
             },
             .right => {
                 try write_spaces(writer, cell_pad);
-                try writer.writeAll(cell_line);
+                try write_line(writer, cell_line);
             },
             .center => {
                 const left_pad = @divFloor(cell_pad, 2);
                 try write_spaces(writer, left_pad);
-                try writer.writeAll(cell_line);
+                try write_line(writer, cell_line);
                 try write_spaces(writer, cell_pad - left_pad);
             },
         }
@@ -1882,6 +1886,24 @@ test "Table: columns are as wide as their text on the screen" {
         \\└────────┴────┘
         \\
     , out);
+}
+
+test "Table: a tab and the end of a Windows line do not move what follows" {
+    var out: std.Io.Writer.Allocating = .init(std.testing.allocator);
+    defer out.deinit();
+    var table: Table = try .init(std.testing.allocator, &.{ "a", "b" }, .{});
+    defer table.deinit();
+    try table.addRow(&.{ "x\ty\r\nz\r", "1" });
+    try table.render(&out.writer);
+    try std.testing.expectEqualStrings(
+        \\┌─────┬───┐
+        \\│ a   │ b │
+        \\├─────┼───┤
+        \\│ x y │ 1 │
+        \\│ z   │   │
+        \\└─────┴───┘
+        \\
+    , out.written());
 }
 
 test "Table: a cell that is too wide goes on in the next line, by whole characters" {

@@ -10,7 +10,7 @@ const Color = @import("../style.zig").Color;
 const Block = @import("block.zig").Block;
 const Borders = @import("block.zig").Borders;
 const Paragraph = @import("paragraph.zig").Paragraph;
-const measureText = @import("../text_measure.zig").measureText;
+const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
 
 /// Popup widget for overlay content (help text, detail views, tooltips)
 /// Renders floating content over the main interface at a specified position
@@ -101,7 +101,7 @@ pub const Popup = struct {
         // Calculate width
         const popup_width = if (self.width == 0)
             // Auto-size: content length + padding, capped at 80% of parent
-            fit(measureText(self.content, .{}).width + 4, parent.width)
+            fit(UnicodeWidth.textWidth(self.content) + 4, parent.width)
         else if (self.width <= 100)
             // Percentage
             parent.width * self.width / 100

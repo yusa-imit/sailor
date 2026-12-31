@@ -65,6 +65,8 @@ sailor gets smaller: what no program uses goes, see
 - `tui.input.Decoder` takes the place of `async_loop.decodeEventBytes`.
 - `Paragraph` wraps. `wrap` was `.word` before, but had no effect. `.wrap = .none` cuts lines off as
   before. `scroll` counts the rows that are seen, and `rowCount` says how many there are.
+- **Breaking**: `tui.text_measure` is gone. `unicode.UnicodeWidth.textWidth` is the width of a text,
+  and `Line.width` that of a line. A tab takes one cell, as it is drawn; it was measured as four.
 - **Breaking**: all widgets are drawn in the same way. `render` of `Popup`, `Notification` and
   `Canvas` returned an error that never came, and `Tooltip` took the buffer by value.
 - The title of a `Popup`, `Dialog` and `Notification` has the style of its border.
@@ -112,6 +114,9 @@ sailor gets smaller: what no program uses goes, see
 - `term.RawMode` keeps what was typed before it begins, and a `read` waits for a byte in it.
 - `Popup`, `Dialog`, `Notification` and `Tooltip` clear their place, and give it their background
   color. What stood behind them showed between their words and in their empty rows.
+- A tab and a line end within a row, as in an item of a `List`, are drawn as a space. They took no
+  place, so that words ran together. In `fmt.Table` they moved what stands behind them.
+- `Buffer` keeps no control character, which would move the terminal or change its colors.
 - Letters with their marks, and Korean syllables in parts, are drawn as one character. Names of files
   on macOS are written so: `한글` showed as `ㅎㄱ`, and `café` as `cafe`.
 - What is drawn over half of a wide character, as the border of a popup, is seen.
