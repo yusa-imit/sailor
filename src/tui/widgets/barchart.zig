@@ -23,7 +23,6 @@ const assert = std.debug.assert;
 const buffer_mod = @import("../buffer.zig");
 const Buffer = buffer_mod.Buffer;
 const Cell = buffer_mod.Cell;
-const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
 const layout_mod = @import("../layout.zig");
 const Rect = layout_mod.Rect;
 const style_mod = @import("../style.zig");
@@ -181,10 +180,9 @@ pub const BarChart = struct {
         }
 
         // Truncate the label by terminal cells to the bar width and the room left on the right.
-        const label_cells: usize = @min(bar_w, right - bar_x);
-        const label_len = UnicodeWidth.truncate(bar.label, label_cells);
         const label_y = inner.y +| (inner.height - 1);
-        buf.setString(bar_x, label_y, bar.label[0..label_len], self.label_style);
+        const label_cells = @min(bar_w, right - bar_x);
+        _ = buf.drawText(bar_x, label_y, bar.label, self.label_style, label_cells);
     }
 };
 

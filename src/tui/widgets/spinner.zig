@@ -122,28 +122,14 @@ pub const Spinner = struct {
         // Get current frame string
         const frame_str = self.currentFrame();
 
-        // Render spinner character at the start of the area
-        buf.setString(inner_area.x, inner_area.y, frame_str, self.style);
+        const y = inner_area.y;
+        const x_end = inner_area.x + inner_area.width;
+        var x = inner_area.x;
+        x += buf.drawText(x, y, frame_str, self.style, x_end - x);
 
-        // Render label if present
-        if (self.label) |label_text| {
-            if (label_text.len > 0) {
-                // Calculate position: spinner (1 cell) + space (1 cell) + label
-                // For simplicity, assume spinner frames are 1 display-width wide
-                const label_start_x = inner_area.x + 1 + 1; // spinner + space
-
-                // Only render label if there's enough space
-                if (label_start_x < inner_area.x + inner_area.width) {
-                    // Calculate available space for label
-                    const available_width = @as(isize, @intCast(inner_area.x + @as(u16, @intCast(inner_area.width)))) - @as(isize, @intCast(label_start_x));
-                    if (available_width > 0) {
-                        // Render space separator
-                        buf.setString(inner_area.x + 1, inner_area.y, " ", self.style);
-                        // Render label text
-                        buf.setString(@intCast(label_start_x), inner_area.y, label_text, self.label_style);
-                    }
-                }
-            }
-        }
+        const label = self.label orelse return;
+        if (label.len == 0) return;
+        x += buf.drawText(x, y, " ", self.style, x_end - x);
+        _ = buf.drawText(x, y, label, self.label_style, x_end - x);
     }
 };

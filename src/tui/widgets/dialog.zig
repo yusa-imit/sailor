@@ -9,6 +9,7 @@ const Span = @import("../style.zig").Span;
 const Block = @import("block.zig").Block;
 const Borders = @import("block.zig").Borders;
 const Paragraph = @import("paragraph.zig").Paragraph;
+const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
 
 /// Dialog widget for modal confirmation prompts and user interaction
 /// Renders a centered modal dialog with title, message, and button options
@@ -103,19 +104,20 @@ pub const Dialog = struct {
     /// Calculate required size for the dialog
     fn calculateSize(self: Dialog) struct { width: u16, height: u16 } {
         // Title length + borders + padding
-        const min_width = @as(u16, @intCast(@min(self.title.len + 4, 80)));
+        const min_width = @as(u16, @intCast(@min(UnicodeWidth.stringWidth(self.title) + 4, 80)));
 
         // Message lines (estimate by length / width ratio)
         const msg_width = if (self.width > 0) self.width -| 4 else min_width -| 4;
+        const message_width = UnicodeWidth.stringWidth(self.message);
         const msg_lines = if (msg_width > 0)
-            @as(u16, @intCast((self.message.len + msg_width - 1) / msg_width))
+            @as(u16, @intCast((message_width + msg_width - 1) / msg_width))
         else
             1;
 
         // Buttons line
         var btn_width: usize = 0;
         for (self.buttons) |btn| {
-            btn_width += btn.len + 4; // Button + spacing
+            btn_width += UnicodeWidth.stringWidth(btn) + 4; // Button + spacing
         }
 
         const width = if (self.width > 0)
@@ -194,7 +196,7 @@ pub const Dialog = struct {
         // Calculate total buttons width
         var total_width: usize = 0;
         for (self.buttons) |btn| {
-            total_width += btn.len + 4; // [Button] format with spacing
+            total_width += UnicodeWidth.stringWidth(btn) + 4; // [Button] format with spacing
         }
 
         // Center buttons horizontally
@@ -213,12 +215,7 @@ pub const Dialog = struct {
                 buf.set(x, area.y, .{ .char = '[', .style = btn_style });
                 x += 1;
 
-                // Button text
-                for (btn) |ch| {
-                    if (x >= area.x + area.width) break;
-                    buf.set(x, area.y, .{ .char = ch, .style = btn_style });
-                    x += 1;
-                }
+                x += buf.drawText(x, area.y, btn, btn_style, area.x + area.width - x);
 
                 if (x < area.x + area.width) {
                     buf.set(x, area.y, .{ .char = ']', .style = btn_style });

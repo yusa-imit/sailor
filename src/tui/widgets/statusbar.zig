@@ -32,6 +32,7 @@ const Style = style_mod.Style;
 const Color = style_mod.Color;
 const Span = style_mod.Span;
 const Line = style_mod.Line;
+const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
 
 /// Status bar widget typically shown at bottom of screen
 pub const StatusBar = struct {
@@ -84,7 +85,7 @@ pub const StatusBar = struct {
     fn spansWidth(spans: []const Span) usize {
         var total: usize = 0;
         for (spans) |span| {
-            total += span.content.len;
+            total += UnicodeWidth.stringWidth(span.content);
         }
         return total;
     }
@@ -95,19 +96,13 @@ pub const StatusBar = struct {
         for (spans) |span| {
             if (x >= max_x) break;
 
-            const remaining = max_x - x;
-            const width: u16 = @intCast(@min(span.content.len, remaining));
-
             // Merge span style with background
             var merged_style = span.style;
             if (merged_style.bg == null) {
                 merged_style.bg = bg_style.bg;
             }
 
-            for (span.content[0..width], 0..) |c, offset| {
-                buf.set(x + @as(u16, @intCast(offset)), y, .{ .char = c, .style = merged_style });
-            }
-            x += width;
+            x += buf.drawText(x, y, span.content, merged_style, max_x - x);
         }
         return x;
     }

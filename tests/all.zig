@@ -57,6 +57,7 @@ comptime {
     _ = @import("treemap_test.zig");
     _ = @import("violin_plot_test.zig");
     _ = @import("waterfall_chart_test.zig");
+    _ = @import("wide_text_test.zig");
     _ = @import("widget_integration_test.zig");
     _ = @import("widget_lifecycle_test.zig");
     _ = @import("widget_snapshots_test.zig");

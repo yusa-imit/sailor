@@ -31,6 +31,8 @@ const style_mod = @import("../style.zig");
 const Style = style_mod.Style;
 const symbols_mod = @import("../symbols.zig");
 const BoxSet = symbols_mod.BoxSet;
+const unicode = @import("../../unicode.zig");
+const UnicodeWidth = unicode.UnicodeWidth;
 
 /// Border configuration for a block
 pub const Borders = packed struct {
@@ -189,29 +191,26 @@ pub const Block = struct {
     fn renderBorders(self: Block, buf: *Buffer, area: Rect) void {
         const symbols = self.border_set;
 
-        // Helper to decode first UTF-8 codepoint
-        const decodeUtf8 = struct {
-            fn decode(str: []const u8) u21 {
-                if (str.len == 0) return ' ';
-                const len = std.unicode.utf8ByteSequenceLength(str[0]) catch return str[0];
-                return std.unicode.utf8Decode(str[0..len]) catch str[0];
+        const firstChar = struct {
+            fn firstChar(symbol: []const u8) u21 {
+                return if (symbol.len > 0) unicode.decode(symbol).char else ' ';
             }
-        }.decode;
+        }.firstChar;
 
         // Top border
         if (self.borders.top) {
             const y = area.y;
             if (self.borders.left) {
-                buf.set(area.x, y, .{ .char = decodeUtf8(symbols.top_left), .style = self.border_style });
+                buf.set(area.x, y, .{ .char = firstChar(symbols.top_left), .style = self.border_style });
             }
             var x: u16 = area.x +| @intFromBool(self.borders.left);
             const end_x = (area.x +| area.width) -| @intFromBool(self.borders.right);
-            const h_char = decodeUtf8(symbols.horizontal);
+            const h_char = firstChar(symbols.horizontal);
             while (x < end_x) : (x += 1) {
                 buf.set(x, y, .{ .char = h_char, .style = self.border_style });
             }
             if (self.borders.right and area.width > 0) {
-                buf.set((area.x +| area.width) -| 1, y, .{ .char = decodeUtf8(symbols.top_right), .style = self.border_style });
+                buf.set((area.x +| area.width) -| 1, y, .{ .char = firstChar(symbols.top_right), .style = self.border_style });
             }
         }
 
@@ -219,22 +218,22 @@ pub const Block = struct {
         if (self.borders.bottom and area.height > 0) {
             const y = (area.y +| area.height) -| 1;
             if (self.borders.left) {
-                buf.set(area.x, y, .{ .char = decodeUtf8(symbols.bottom_left), .style = self.border_style });
+                buf.set(area.x, y, .{ .char = firstChar(symbols.bottom_left), .style = self.border_style });
             }
             var x: u16 = area.x +| @intFromBool(self.borders.left);
             const end_x = (area.x +| area.width) -| @intFromBool(self.borders.right);
-            const h_char = decodeUtf8(symbols.horizontal);
+            const h_char = firstChar(symbols.horizontal);
             while (x < end_x) : (x += 1) {
                 buf.set(x, y, .{ .char = h_char, .style = self.border_style });
             }
             if (self.borders.right and area.width > 0) {
-                buf.set((area.x +| area.width) -| 1, y, .{ .char = decodeUtf8(symbols.bottom_right), .style = self.border_style });
+                buf.set((area.x +| area.width) -| 1, y, .{ .char = firstChar(symbols.bottom_right), .style = self.border_style });
             }
         }
 
         // Left border
         if (self.borders.left) {
-            const v_char = decodeUtf8(symbols.vertical);
+            const v_char = firstChar(symbols.vertical);
             var y: u16 = area.y +| @intFromBool(self.borders.top);
             const end_y = (area.y +| area.height) -| @intFromBool(self.borders.bottom);
             while (y < end_y) : (y += 1) {
@@ -245,7 +244,7 @@ pub const Block = struct {
         // Right border
         if (self.borders.right and area.width > 0) {
             const x = (area.x +| area.width) -| 1;
-            const v_char = decodeUtf8(symbols.vertical);
+            const v_char = firstChar(symbols.vertical);
             var y: u16 = area.y +| @intFromBool(self.borders.top);
             const end_y = (area.y +| area.height) -| @intFromBool(self.borders.bottom);
             while (y < end_y) : (y += 1) {
@@ -270,7 +269,8 @@ pub const Block = struct {
         if (area.width < border_offset + 2) return; // Need space for borders + title
 
         const available_width = area.width -| border_offset -| 2; // -2 for padding around title
-        const title_len = @min(title_text.len, available_width);
+        const title = title_text[0..UnicodeWidth.truncate(title_text, available_width)];
+        const title_len: u16 = @intCast(UnicodeWidth.stringWidth(title));
         if (title_len == 0) return;
 
         const title_x = switch (self.title_position) {
@@ -293,7 +293,7 @@ pub const Block = struct {
         };
 
         // Render title
-        buf.setString(title_x, title_y, title_text[0..title_len], self.title_style);
+        buf.setString(title_x, title_y, title, self.title_style);
     }
 };
 

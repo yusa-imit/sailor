@@ -10,6 +10,7 @@ const layout_mod = @import("layout.zig");
 const Rect = layout_mod.Rect;
 const unicode_mod = @import("../unicode.zig");
 const UnicodeWidth = unicode_mod.UnicodeWidth;
+const decode = unicode_mod.decode;
 
 /// Single cell in the terminal grid
 pub const Cell = struct {
@@ -110,51 +111,51 @@ pub const Buffer = struct {
     }
 
     /// Set cell at position. Out-of-bounds writes are ignored (clipping), not errors.
+    ///
+    /// A wide character has the cell to its right too, and does not stay when that is written.
     pub fn set(self: *Buffer, x: u16, y: u16, cell: Cell) void {
         maybe(x >= self.width);
         maybe(y >= self.height);
         // Bounds check once, then direct array access (no redundant get() call)
         if (x >= self.width or y >= self.height) return;
         const index = @as(usize, y) * @as(usize, self.width) + @as(usize, x);
+        if (x > 0 and isWide(self.cells[index - 1])) self.cells[index - 1].char = ' ';
         self.cells[index] = cell;
+        if (x + 1 < self.width and isWide(cell)) {
+            self.cells[index + 1] = .{ .char = ' ', .style = cell.style };
+        }
     }
 
     /// Write string at position with optional style
     pub fn setString(self: *Buffer, x: u16, y: u16, str: []const u8, cell_style: Style) void {
-        // Early return if y is out of bounds
-        if (y >= self.height) return;
+        _ = self.drawText(x, y, str, cell_style, std.math.maxInt(u16));
+    }
 
-        var col = x;
-        var i: usize = 0;
-        while (i < str.len and col < self.width) {
-            const byte = str[i];
-            const char_len = std.unicode.utf8ByteSequenceLength(byte) catch 1;
-
-            if (i + char_len > str.len) break;
-
-            const codepoint = if (char_len == 1)
-                @as(u21, byte)
-            else
-                std.unicode.utf8Decode(str[i .. i + char_len]) catch @as(u21, byte);
-
-            // Get character display width (0, 1, or 2 cells)
-            const char_width = UnicodeWidth.charWidth(codepoint);
-
-            // Skip zero-width characters (combining marks, etc.)
-            if (char_width == 0) {
-                i += char_len;
-                continue;
-            }
-
-            // Check if wide character would overflow
-            if (char_width == 2 and col + 1 >= self.width) break;
-
-            // Direct array access - bounds already checked in loop condition (col < self.width)
-            const idx = @as(usize, y) * @as(usize, self.width) + @as(usize, col);
-            self.cells[idx] = Cell{ .char = codepoint, .style = cell_style };
-            i += char_len;
-            col += char_width;
+    /// Draws the start of `text` that fits into `width_max` cells, and returns how many it takes.
+    /// Characters stay whole, and what takes no cell, such as a combining mark, is left out.
+    pub fn drawText(
+        self: *Buffer,
+        x: u16,
+        y: u16,
+        text: []const u8,
+        cell_style: Style,
+        width_max: u16,
+    ) u16 {
+        if (x >= self.width or y >= self.height) return 0;
+        const available = @min(width_max, self.width - x);
+        var used: u16 = 0;
+        var rest = text;
+        while (rest.len > 0) {
+            const next = decode(rest);
+            rest = rest[next.length..];
+            const char_width = UnicodeWidth.charWidth(next.char);
+            if (char_width > available - used) break;
+            if (char_width == 0) continue;
+            self.set(x + used, y, .{ .char = next.char, .style = cell_style });
+            used += char_width;
         }
+        assert(used <= width_max);
+        return used;
     }
 
     /// Fill area with character and style. The area is clipped to the buffer; extents whose
@@ -1441,6 +1442,28 @@ test "diff - model-based: ops equal the reference's changed cells, then replay m
             model_old = model_new;
         }
     }
+}
+
+test "Buffer.set: half of a wide character does not stay" {
+    const gpa = std.testing.allocator;
+    var buffer = try Buffer.init(gpa, 4, 1);
+    defer buffer.deinit();
+    buffer.setString(0, 0, "한글", .{ .bold = true });
+    // As the border of a popup that begins in the middle of a character.
+    buffer.set(1, 0, .{ .char = '│', .style = .{} });
+    try std.testing.expectEqualSlices(u21, &.{ ' ', '│', '글', ' ' }, &charsOf(buffer));
+    try std.testing.expect(buffer.getStyle(0, 0).bold);
+    // The cell that a wide character takes has its style too.
+    try std.testing.expect(buffer.getStyle(3, 0).bold);
+    buffer.set(1, 0, .{ .char = '한', .style = .{} });
+    try std.testing.expectEqualSlices(u21, &.{ ' ', '한', ' ', ' ' }, &charsOf(buffer));
+    try std.testing.expect(!buffer.getStyle(2, 0).bold);
+}
+
+fn charsOf(buffer: Buffer) [4]u21 {
+    var chars: [4]u21 = undefined;
+    for (&chars, buffer.cells) |*char, cell| char.* = cell.char;
+    return chars;
 }
 
 /// A terminal that knows what a character of two cells does to its neighbors.

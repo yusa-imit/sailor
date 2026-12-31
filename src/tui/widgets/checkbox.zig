@@ -7,15 +7,8 @@ const Style = @import("../style.zig").Style;
 const Color = @import("../style.zig").Color;
 const Block = @import("block.zig").Block;
 const symbols = @import("../symbols.zig");
-const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
 
 const help_text = "↑/↓: Navigate | Space: Toggle | A: All | N: None";
-
-/// Draw `text` at (x, y), clipped to `max_cells` terminal cells (never splits a character).
-fn putText(buf: *Buffer, x: u16, y: u16, max_cells: u16, text: []const u8, style: Style) void {
-    const bytes = UnicodeWidth.truncate(text, max_cells);
-    buf.setString(x, y, text[0..bytes], style);
-}
 
 /// Single checkbox widget
 pub const Checkbox = struct {
@@ -115,7 +108,7 @@ pub const Checkbox = struct {
         });
 
         // Render label (UTF-8 aware, clipped to the area)
-        putText(buf, area.x +| 4, area.y, area.width - 4, self.label, display_style);
+        _ = buf.drawText(area.x +| 4, area.y, self.label, display_style, area.width - 4);
     }
 };
 
@@ -264,7 +257,8 @@ pub const CheckboxGroup = struct {
         // Render help text
         if (self.show_help and render_area.height > 0) {
             const help_y = render_area.y + render_area.height - 1;
-            putText(buf, render_area.x, help_y, render_area.width, help_text, .{ .fg = .gray });
+            const help_style: Style = .{ .fg = .gray };
+            _ = buf.drawText(render_area.x, help_y, help_text, help_style, render_area.width);
         }
     }
 };

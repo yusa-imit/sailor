@@ -39,6 +39,7 @@ const style_mod = @import("../style.zig");
 const Style = style_mod.Style;
 const block_mod = @import("block.zig");
 const Block = block_mod.Block;
+const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
 
 /// Column alignment
 pub const Alignment = enum {
@@ -291,7 +292,7 @@ pub const Table = struct {
 
     /// Calculate x offset for text based on alignment
     fn alignText(text: []const u8, width: u16, alignment: Alignment) u16 {
-        const text_len = @min(text.len, width);
+        const text_len = @min(UnicodeWidth.stringWidth(text), width);
         return switch (alignment) {
             .left => 0,
             .center => (width -| @as(u16, @intCast(text_len))) / 2,
@@ -311,12 +312,7 @@ pub const Table = struct {
             buf.set(x + col, y, .{ .char = ' ', .style = cell_style });
         }
 
-        // Render text
-        var text_idx: usize = 0;
-        while (col < width and text_idx < text.len) : (col += 1) {
-            buf.set(x + col, y, .{ .char = text[text_idx], .style = cell_style });
-            text_idx += 1;
-        }
+        col += buf.drawText(x + col, y, text, cell_style, width - col);
 
         // Fill remaining width with spaces
         while (col < width) : (col += 1) {

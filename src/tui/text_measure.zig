@@ -46,79 +46,20 @@ pub fn measureText(text: []const u8, opts: MeasureOptions) TextSize {
         return .{ .width = 0, .height = 0 };
     }
 
-    var lines: usize = 1;
-    var current_line_width: usize = 0;
-    var max_width: usize = 0;
-
-    var i: usize = 0;
-    while (i < text.len) {
-        if (text[i] == '\n') {
-            max_width = @max(max_width, current_line_width);
-            current_line_width = 0;
-            lines += 1;
-            i += 1;
-        } else if (text[i] == '\t' and opts.tab_width > 0) {
-            current_line_width += opts.tab_width;
-            i += 1;
-        } else {
-            // Handle UTF-8 character
-            const byte = text[i];
-            const char_len = std.unicode.utf8ByteSequenceLength(byte) catch 1;
-
-            if (i + char_len <= text.len) {
-                const codepoint = if (char_len == 1)
-                    @as(u21, byte)
-                else
-                    std.unicode.utf8Decode(text[i .. i + char_len]) catch @as(u21, byte);
-
-                current_line_width += UnicodeWidth.charWidth(codepoint);
-                i += char_len;
-            } else {
-                i += 1;
-            }
-        }
+    var size: TextSize = .{ .width = 0, .height = 0 };
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    while (lines.next()) |line| {
+        size.width = @max(size.width, measureSpanWidth(line, opts));
+        size.height += 1;
     }
-
-    max_width = @max(max_width, current_line_width);
-
-    return .{
-        .width = max_width,
-        .height = lines,
-    };
+    return size;
 }
 
 /// Internal: Measure width of a span's content string
 fn measureSpanWidth(content: []const u8, opts: MeasureOptions) usize {
-    var width: usize = 0;
-    var i: usize = 0;
-
-    while (i < content.len) {
-        if (content[i] == '\t' and opts.tab_width > 0) {
-            width += opts.tab_width;
-            i += 1;
-        } else if (content[i] == '\n') {
-            // Newline should be handled by caller, but if present, just skip
-            i += 1;
-        } else {
-            // Handle UTF-8 character
-            const byte = content[i];
-            const char_len = std.unicode.utf8ByteSequenceLength(byte) catch 1;
-
-            if (i + char_len <= content.len) {
-                const codepoint = if (char_len == 1)
-                    @as(u21, byte)
-                else
-                    std.unicode.utf8Decode(content[i .. i + char_len]) catch @as(u21, byte);
-
-                width += UnicodeWidth.charWidth(codepoint);
-                i += char_len;
-            } else {
-                i += 1;
-            }
-        }
-    }
-
-    return width;
+    // A tab takes no cell by itself.
+    const tabs = std.mem.countScalar(u8, content, '\t');
+    return UnicodeWidth.stringWidth(content) + tabs * opts.tab_width;
 }
 
 // =============================================================================

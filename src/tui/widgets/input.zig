@@ -33,6 +33,8 @@ const Style = style_mod.Style;
 const Color = style_mod.Color;
 const block_mod = @import("block.zig");
 const Block = block_mod.Block;
+const unicode = @import("../../unicode.zig");
+const UnicodeWidth = unicode.UnicodeWidth;
 
 /// Single-line text input widget with cursor
 pub const Input = struct {
@@ -145,8 +147,8 @@ pub const Input = struct {
 
     /// Render the input widget on the first line of its (block-inner) area.
     ///
-    /// A cursor past the end of `value` is clamped to the end. Invalid or truncated UTF-8 in
-    /// `value` never panics: a truncated trailing sequence is drawn as one blank cell.
+    /// A cursor past the end of `value` is clamped to the end. A byte of `value` that is no UTF-8
+    /// is drawn as U+FFFD.
     pub fn render(self: Input, buf: *Buffer, area: Rect) void {
         var inner_area = area;
         if (self.block) |blk| {
@@ -161,34 +163,34 @@ pub const Input = struct {
         const display_text = if (self.value.len > 0) self.value else (self.placeholder orelse "");
         const display_style = if (self.value.len > 0) self.style else self.placeholder_style;
 
-        // The cursor never leaves the value; scroll so that it stays inside the window.
-        const cursor = @min(self.cursor, countChars(self.value));
-        const scroll_offset: usize = if (cursor >= inner_area.width)
-            cursor - inner_area.width + 1
+        // The cursor never leaves the value; leave out as much of the start as it needs.
+        const cursor = skipChars(self.value, self.cursor);
+        const at_cursor = self.value[cursor..];
+        const cursor_cells = if (at_cursor.len > 0)
+            UnicodeWidth.charWidth(unicode.decode(at_cursor).char)
         else
-            0;
+            1;
+        var start: usize = 0;
+        var cells = UnicodeWidth.stringWidth(self.value[0..cursor]) + cursor_cells;
+        while (cells > inner_area.width and start < cursor) {
+            const next = unicode.decode(self.value[start..]);
+            cells -= UnicodeWidth.charWidth(next.char);
+            start += next.length;
+        }
 
-        var byte_idx = skipChars(display_text, scroll_offset);
-        var char_idx = scroll_offset;
         var x = inner_area.x;
-        while (x < x_end and byte_idx < display_text.len) {
-            const char_len = charLen(display_text, byte_idx);
-            const bytes = display_text[byte_idx..][0..char_len];
-            // A lone byte >= 0x80 is invalid UTF-8 (utf8Decode would echo it as Latin-1).
-            const invalid = char_len == 1 and bytes[0] >= 0x80;
-            const codepoint = if (invalid) ' ' else std.unicode.utf8Decode(bytes) catch ' ';
-            const char_style = if (char_idx == cursor and self.value.len > 0)
-                self.cursor_style
-            else
-                display_style;
-            buf.set(x, y, .{ .char = codepoint, .style = char_style });
-            x += 1;
-            byte_idx += char_len;
-            char_idx += 1;
+        var at = start;
+        while (at < display_text.len) {
+            const next = unicode.decode(display_text[at..]);
+            if (UnicodeWidth.charWidth(next.char) > x_end - x) break;
+            const has_cursor = at == cursor and self.value.len > 0;
+            const char_style = if (has_cursor) self.cursor_style else display_style;
+            x += buf.drawText(x, y, display_text[at..][0..next.length], char_style, x_end - x);
+            at += next.length;
         }
 
         // Cursor after the last character of an empty or fully shown value.
-        if (cursor == char_idx and x < x_end) {
+        if (cursor == at and x < x_end) {
             buf.set(x, y, .{ .char = ' ', .style = self.cursor_style });
             x += 1;
         }
@@ -198,30 +200,14 @@ pub const Input = struct {
         }
     }
 
-    /// Byte length of the UTF-8 sequence starting at `idx`, clamped to the text end so a
-    /// truncated trailing sequence cannot index out of bounds. Invalid lead bytes count as 1.
-    fn charLen(text: []const u8, idx: usize) usize {
-        std.debug.assert(idx < text.len);
-        const len = std.unicode.utf8ByteSequenceLength(text[idx]) catch 1;
-        const clamped = @min(len, text.len - idx);
-        std.debug.assert(clamped >= 1);
-        return clamped;
-    }
-
-    /// Number of characters (as the renderer counts them) in `text`.
-    fn countChars(text: []const u8) usize {
-        var count: usize = 0;
-        var idx: usize = 0;
-        while (idx < text.len) : (count += 1) idx += charLen(text, idx);
-        return count;
-    }
-
-    /// Byte offset after skipping up to `n` characters (stops at the text end).
+    /// The offset in bytes behind the first `n` characters, or the end of the text.
     fn skipChars(text: []const u8, n: usize) usize {
-        var idx: usize = 0;
+        var at: usize = 0;
         var skipped: usize = 0;
-        while (idx < text.len and skipped < n) : (skipped += 1) idx += charLen(text, idx);
-        return idx;
+        while (at < text.len and skipped < n) : (skipped += 1) {
+            at += unicode.decode(text[at..]).length;
+        }
+        return at;
     }
 };
 
@@ -500,20 +486,20 @@ test "input: scrolling skips whole multibyte characters" {
     try expectCursorAt(buf, 0, 3, 2);
 }
 
-test "input: truncated trailing UTF-8 sequence renders as a blank cell" {
+test "input: truncated trailing UTF-8 sequence renders as one sign" {
     // Regression: a lead byte whose continuation bytes are missing indexed past the end.
     var buf = try renderInput(Input.init("a\xE4").withCursor(0), 4, 1);
     defer buf.deinit();
 
-    try expectRow(buf, 0, 0, &.{ 'a', ' ', ' ', ' ' });
+    try expectRow(buf, 0, 0, &.{ 'a', 0xfffd, ' ', ' ' });
     try expectCursorAt(buf, 0, 4, 0);
 }
 
-test "input: invalid lead byte renders as a blank cell and rendering continues" {
+test "input: invalid lead byte renders as one sign and rendering continues" {
     var buf = try renderInput(Input.init("a\xFFb").withCursor(3), 5, 1);
     defer buf.deinit();
 
-    try expectRow(buf, 0, 0, &.{ 'a', ' ', 'b', ' ', ' ' });
+    try expectRow(buf, 0, 0, &.{ 'a', 0xfffd, 'b', ' ', ' ' });
     try expectCursorAt(buf, 0, 5, 3);
 }
 

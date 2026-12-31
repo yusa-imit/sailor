@@ -186,17 +186,6 @@ pub const Tree = struct {
         return walkVisible(self.nodes, null);
     }
 
-    /// Draws `text` at (x, y), clipped to the cells left of `x_end`; returns the next column.
-    fn putText(buf: *Buffer, x: u16, y: u16, x_end: u16, text: []const u8, style: Style) u16 {
-        const limit: usize = x_end -| x;
-        const len = UnicodeWidth.truncate(text, limit);
-        const width = UnicodeWidth.stringWidth(text[0..len]);
-        std.debug.assert(width <= limit);
-        std.debug.assert(len <= text.len);
-        buf.setString(x, y, text[0..len], style);
-        return x +| @as(u16, @intCast(width));
-    }
-
     /// Render the tree widget
     /// Note: Uses a fixed-size buffer to avoid allocations. At most 256 visible nodes are shown.
     pub fn render(self: Tree, buf: *Buffer, area: Rect) void {
@@ -258,7 +247,7 @@ pub const Tree = struct {
                 std.math.maxInt(u16),
             ));
             if (is_selected) {
-                x = putText(buf, x, y, x_end, self.highlight_symbol, style);
+                x += buf.drawText(x, y, self.highlight_symbol, style, x_end - x);
             } else {
                 x +|= hl_width;
             }
@@ -275,11 +264,11 @@ pub const Tree = struct {
                 self.collapsed_symbol;
 
             if (UnicodeWidth.stringWidth(node_symbol) <= x_end -| x) {
-                x = putText(buf, x, y, x_end, node_symbol, style);
+                x += buf.drawText(x, y, node_symbol, style, x_end - x);
             }
 
             // Render label
-            _ = putText(buf, x, y, x_end, flat.node.label, style);
+            _ = buf.drawText(x, y, flat.node.label, style, x_end -| x);
 
             y +|= 1;
         }

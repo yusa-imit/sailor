@@ -1,6 +1,7 @@
 //! Terminal text styling: `Color`, `Style`, and rich-text `Span`/`Line` builders.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const UnicodeWidth = @import("../unicode.zig").UnicodeWidth;
 
 /// Color representation supporting multiple palettes
 pub const Color = union(enum) {
@@ -507,14 +508,11 @@ pub const Line = struct {
         }
     }
 
-    /// Calculate display width (sum of all span content lengths)
-    /// Note: This is a simple implementation that doesn't account for
-    /// multi-byte UTF-8 or wide characters. For TUI use, buffer.zig
-    /// will handle proper Unicode width calculation.
+    /// The number of cells that the line takes.
     pub fn width(self: Line) usize {
         var w: usize = 0;
         for (self.spans) |span| {
-            w += span.content.len;
+            w += UnicodeWidth.stringWidth(span.content);
         }
         return w;
     }

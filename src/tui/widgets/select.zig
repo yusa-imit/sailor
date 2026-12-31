@@ -5,7 +5,6 @@ const Rect = @import("../layout.zig").Rect;
 const Style = @import("../style.zig").Style;
 const Color = @import("../style.zig").Color;
 const Block = @import("block.zig").Block;
-const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
 const assert = std.debug.assert;
 
 /// Select/Dropdown widget for single or multi-select
@@ -162,17 +161,6 @@ pub const Select = struct {
         }
     }
 
-    /// Draws `text` at (x, y) clipped to the cells left of `x_end`; returns the next free column.
-    /// Cell-wise: wide characters take two cells and are never split at the clip edge.
-    fn putText(buf: *Buffer, x: u16, y: u16, x_end: u16, text: []const u8, style: Style) u16 {
-        const limit: usize = x_end -| x;
-        const len = UnicodeWidth.truncate(text, limit);
-        assert(len <= text.len);
-        assert(UnicodeWidth.stringWidth(text[0..len]) <= limit);
-        buf.setString(x, y, text[0..len], style);
-        return x +| @as(u16, @intCast(@min(UnicodeWidth.stringWidth(text[0..len]), limit)));
-    }
-
     /// Renders the select widget to the given buffer within the specified area.
     /// Items show an indicator: checkbox (multi-select) or radio button (single-select).
     /// Scrolls when items exceed max visible count. The highlighted item is visually distinct.
@@ -204,7 +192,6 @@ pub const Select = struct {
         const visible_end = @min(visible_start +| max_visible, self.items.len);
         assert(visible_start <= visible_end);
 
-        // Render items
         var y: u16 = 0;
         for (visible_start..visible_end) |i| {
             if (y >= items_height) break;
@@ -228,8 +215,9 @@ pub const Select = struct {
             else
                 "○ ";
 
-            const text_x = putText(buf, render_area.x, item_y, x_end, indicator, item_style);
-            _ = putText(buf, text_x, item_y, x_end, self.items[i], item_style);
+            var x = render_area.x;
+            x += buf.drawText(x, item_y, indicator, item_style, x_end - x);
+            _ = buf.drawText(x, item_y, self.items[i], item_style, x_end - x);
 
             y += 1;
         }
@@ -253,8 +241,8 @@ pub const Select = struct {
                 "↑/↓: Navigate | Space: Toggle | Enter: Confirm"
             else
                 "↑/↓: Navigate | Enter: Select";
-            const help_style = Style{ .fg = .bright_black };
-            _ = putText(buf, render_area.x, help_y, x_end, help_text, help_style);
+            const style: Style = .{ .fg = .bright_black };
+            _ = buf.drawText(render_area.x, help_y, help_text, style, render_area.width);
         }
     }
 };

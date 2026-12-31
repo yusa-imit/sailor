@@ -3,6 +3,19 @@
 const std = @import("std");
 const widths = @import("unicode_widths.zig");
 
+/// A character of a text, and its length there in bytes.
+pub const Decoded = struct { char: u21, length: u3 };
+
+/// The first character of a text that is not empty. A byte that is no UTF-8 is a U+FFFD.
+pub fn decode(text: []const u8) Decoded {
+    std.debug.assert(text.len > 0);
+    const invalid: Decoded = .{ .char = std.unicode.replacement_character, .length = 1 };
+    const length = std.unicode.utf8ByteSequenceLength(text[0]) catch return invalid;
+    if (length > text.len) return invalid;
+    const char = std.unicode.utf8Decode(text[0..length]) catch return invalid;
+    return .{ .char = char, .length = length };
+}
+
 /// Unicode character width calculation for terminal rendering.
 /// Handles East Asian Width property (UAX #11) and emoji display width.
 pub const UnicodeWidth = struct {
@@ -16,60 +29,30 @@ pub const UnicodeWidth = struct {
         return if (within(&widths.hidden, codepoint)) 0 else 1;
     }
 
-    /// Calculate total display width of a UTF-8 string in terminal cells.
-    /// Sums character widths for all codepoints in the string.
-    /// Handles CJK (2 cells), emoji (2 cells), combining marks (0 cells).
-    /// Returns total number of terminal columns needed to display the string.
+    /// The number of cells that a text takes.
     pub fn stringWidth(str: []const u8) usize {
         var total: usize = 0;
-        var i: usize = 0;
-
-        while (i < str.len) {
-            const byte = str[i];
-            const char_len = std.unicode.utf8ByteSequenceLength(byte) catch 1;
-
-            if (i + char_len > str.len) break;
-
-            const codepoint = if (char_len == 1)
-                @as(u21, byte)
-            else
-                std.unicode.utf8Decode(str[i .. i + char_len]) catch @as(u21, byte);
-
-            total += charWidth(codepoint);
-            i += char_len;
+        var rest = str;
+        while (rest.len > 0) {
+            const next = decode(rest);
+            rest = rest[next.length..];
+            total += charWidth(next.char);
         }
-
         return total;
     }
 
-    /// Truncate string to fit within max_width terminal cells.
-    /// Returns the byte index where truncation should occur.
-    /// Ensures wide characters (CJK, emoji) are not split mid-character.
-    /// Use this for text fitting in fixed-width terminal areas.
-    /// Example: truncate("Hello 你好", 7) → byte index of end of "Hello 你" (9)
+    /// The length in bytes of the start of `str` that fits into `max_width` cells. Characters stay
+    /// whole: "Hello 你好" in 7 cells is "Hello ", and in 8 cells "Hello 你".
     pub fn truncate(str: []const u8, max_width: usize) usize {
         var width: usize = 0;
-        var i: usize = 0;
-
-        while (i < str.len) {
-            const byte = str[i];
-            const char_len = std.unicode.utf8ByteSequenceLength(byte) catch 1;
-
-            if (i + char_len > str.len) break;
-
-            const codepoint = if (char_len == 1)
-                @as(u21, byte)
-            else
-                std.unicode.utf8Decode(str[i .. i + char_len]) catch @as(u21, byte);
-
-            const char_w = charWidth(codepoint);
-            if (width + char_w > max_width) break;
-
-            width += char_w;
-            i += char_len;
+        var end: usize = 0;
+        while (end < str.len) {
+            const next = decode(str[end..]);
+            width += charWidth(next.char);
+            if (width > max_width) break;
+            end += next.length;
         }
-
-        return i;
+        return end;
     }
 
     fn within(ranges: []const widths.Range, codepoint: u21) bool {
