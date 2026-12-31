@@ -68,10 +68,7 @@ pub fn main(init: std.process.Init) !void {
         \\  • Histogram  — Frequency distribution bars
         \\  • TimeSeriesChart — Time-based data visualization
         \\
-        \\NETWORK & ASYNC (v1.8.0)
-        \\  • HttpClient — Download progress visualization
-        \\  • WebSocket  — Live data feed with auto-scroll
-        \\  • TaskRunner — Parallel operation status
+        \\LOGS (v1.8.0)
         \\  • LogViewer  — Tail -f style log display
         \\
         \\DEVELOPER TOOLS (v1.9.0)

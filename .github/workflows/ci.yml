@@ -57,12 +57,12 @@ jobs:
 
       - name: Check formatting
         if: matrix.os == 'Linux'
-        run: zig fmt --check src build.zig build_support examples benchmarks scripts tests
+        run: zig fmt --check src build.zig build_support examples scripts tests
 
       - name: Build
         run: zig build
 
-      - name: Build all examples and benchmarks
+      - name: Build all examples and the benchmark
         run: zig build build-all
 
       - name: Run Tests
