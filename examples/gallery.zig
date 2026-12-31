@@ -71,12 +71,6 @@ pub fn main(init: std.process.Init) !void {
         \\LOGS (v1.8.0)
         \\  • LogViewer  — Tail -f style log display
         \\
-        \\DEVELOPER TOOLS (v1.9.0)
-        \\  • DebugOverlay — Layout rect visualization
-        \\  • WidgetDebugger — Widget tree inspector
-        \\  • PerformanceProfiler — Frame timing & memory stats
-        \\  • ThemeEditor — Live theme customization
-        \\
         \\TOTAL: 40+ widgets across 7 categories
         \\Tests: 827+ passing | Cross-platform: Linux, macOS, Windows
         \\Zero dependencies — Pure Zig stdlib

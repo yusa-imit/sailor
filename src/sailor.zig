@@ -30,9 +30,6 @@ pub const fmt = @import("fmt.zig");
 // Phase 3+ modules (v0.3.0+)
 pub const tui = @import("tui/tui.zig");
 
-// Phase 6 modules (v1.0.0)
-pub const bench = @import("bench.zig");
-
 // Post-v1.0 modules (v1.1.0 — Accessibility & Internationalization)
 pub const accessibility = @import("accessibility.zig");
 pub const focus = @import("focus.zig");
@@ -57,19 +54,6 @@ pub const profiler = @import("profiler.zig");
 // v1.16.0 — Terminal Capability Database
 pub const termcap = @import("termcap.zig");
 
-// v1.18.0 — Developer Experience & Tooling
-pub const ThemeWatcher = @import("tui/hotreload.zig").ThemeWatcher;
-pub const WidgetInspector = @import("tui/inspector.zig").WidgetInspector;
-pub const WidgetNode = @import("tui/inspector.zig").WidgetNode;
-pub const docgen = @import("docgen.zig");
-
-// v1.20.0 — Quality & Completeness
-pub const error_context = @import("error_context.zig");
-
-// v1.30.0 — Error Handling & Debugging Enhancements
-pub const debug_log = @import("debug_log.zig");
-pub const stack_trace = @import("stack_trace.zig");
-
 // v1.34.0 — Terminal Clipboard & System Integration
 pub const clipboard = @import("clipboard.zig");
 pub const terminal_detect = @import("terminal_detect.zig");
@@ -79,11 +63,6 @@ pub const paste = @import("paste.zig");
 // v1.35.0 — Widget Accessibility & Keyboard Navigation
 pub const aria = @import("aria.zig");
 pub const focus_trap = @import("focus_trap.zig");
-
-// v1.36.0 — Widget Performance Metrics
-pub const render_metrics = @import("render_metrics.zig");
-pub const memory_metrics = @import("memory_metrics.zig");
-pub const event_metrics = @import("event_metrics.zig");
 
 // v1.37.0 — v2.0.0 Deprecation Warnings & Bridge APIs
 pub const deprecation = @import("deprecation.zig");
@@ -106,52 +85,6 @@ pub const validation = @import("validation.zig");
 
 // v2.8.0 — Event System & Async Integration
 pub const taskrunner = @import("taskrunner.zig");
-
-// v2.9.0 — Error Recovery & Resilience
-pub const ErrorBoundary = @import("tui/error_recovery.zig").ErrorBoundary;
-pub const StateRecovery = @import("tui/error_recovery.zig").StateRecovery;
-pub const ErrorReporter = @import("tui/error_recovery.zig").ErrorReporter;
-pub const GracefulDegradation = @import("tui/error_recovery.zig").GracefulDegradation;
-pub const ErrorInjector = @import("tui/error_recovery.zig").ErrorInjector;
-
-pub const DeveloperConsole = @import("developer_console.zig").DeveloperConsole;
-pub const WidgetInfo = @import("developer_console.zig").WidgetInfo;
-pub const Recording = @import("developer_console.zig").Recording;
-pub const Keypress = @import("developer_console.zig").Keypress;
-pub const ExportFormat = @import("developer_console.zig").ExportFormat;
-
-// v2.10.0 — LLM Integration Layer
-pub const LlmClient = @import("llm_client.zig").LlmClient;
-pub const TokenBudget = @import("llm_client.zig").TokenBudget;
-pub const RateLimiter = @import("llm_client.zig").RateLimiter;
-pub const PromptTemplate = @import("llm_client.zig").PromptTemplate;
-pub const ResponseStreamWidget = @import("llm_client.zig").ResponseStreamWidget;
-
-// v2.10.0 — Smart Autocomplete
-pub const smart_autocomplete = @import("smart_autocomplete.zig");
-pub const CompletionContext = smart_autocomplete.CompletionContext;
-pub const Suggestion = smart_autocomplete.Suggestion;
-pub const LocalSource = smart_autocomplete.LocalSource;
-pub const LlmSource = smart_autocomplete.LlmSource;
-pub const PatternSource = smart_autocomplete.PatternSource;
-pub const SmartAutocomplete = smart_autocomplete.SmartAutocomplete;
-pub const CompletionMode = smart_autocomplete.CompletionMode;
-
-// v2.10.0 — Layout Intelligence
-pub const layout_intelligence = @import("layout_intelligence.zig");
-pub const LayoutIssue = layout_intelligence.LayoutIssue;
-pub const LayoutAnalyzer = layout_intelligence.LayoutAnalyzer;
-pub const ResponsivenessChecker = layout_intelligence.ResponsivenessChecker;
-pub const AccessibilityChecker = layout_intelligence.AccessibilityChecker;
-pub const PerformanceAnalyzer = layout_intelligence.PerformanceAnalyzer;
-
-// v2.10.0 — Natural Language Commands
-pub const natural_language_commands = @import("natural_language_commands.zig");
-pub const Intent = natural_language_commands.Intent;
-pub const CommandParser = natural_language_commands.CommandParser;
-pub const CommandHistory = natural_language_commands.CommandHistory;
-pub const TutorialMode = natural_language_commands.TutorialMode;
-pub const Context = natural_language_commands.Context;
 
 // v2.11.0 — Extended Graphics & Protocol Support
 pub const sixel = @import("tui/sixel.zig");
