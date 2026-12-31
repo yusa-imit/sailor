@@ -65,8 +65,6 @@ pub fn main(init: std.process.Init) !void {
         \\  • RadioGroup — Mutually exclusive selection
         \\
         \\DATA VISUALIZATION (v1.6.0)
-        \\  • Heatmap    — 2D data grid with color gradients
-        \\  • PieChart   — Circular percentage display
         \\  • ScatterPlot — X-Y coordinate plotting
         \\  • Histogram  — Frequency distribution bars
         \\  • TimeSeriesChart — Time-based data visualization

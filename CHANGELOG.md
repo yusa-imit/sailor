@@ -6,6 +6,16 @@ consumer has to change code. History before v3.0.0 is summarised in
 
 ## [Unreleased]
 
+sailor gets smaller: what no program uses goes, see
+[ADR 0002](docs/adr/0002-sailor-keeps-what-is-used.md). `git show v4.0.0:src/PATH` has every file.
+
+### Removed
+
+- 18 charts: `AreaChart`, `BulletChart`, `BumpChart`, `CalendarHeatmap`, `CandlestickChart`,
+  `DonutChart`, `ErrorBarChart`, `GanttChart` of `gantt_chart`, `Heatmap`, `IcicleChart`,
+  `MosaicPlot`, `ParallelCoordinates`, `ParetoChart`, `PieChart`, `ProgressRing`, `RidgelinePlot`,
+  `SlopeChart` and `WordCloud`.
+
 ## [4.0.0] - 2026-12-24
 
 Zig 0.17.1 toolchain. A project on Zig 0.16 stays on v3.1.0. Besides the compiler requirement,

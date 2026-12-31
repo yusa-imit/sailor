@@ -202,14 +202,12 @@ pub const layout = tui.layout;
 pub const Rect = tui.layout.Rect;
 pub const Style = tui.style.Style;
 pub const widgets = tui.widgets;
-pub const Word = tui.Word;
 pub const KanbanBoard = tui.widgets.KanbanBoard;
 pub const kanban = tui.widgets.kanban;
 pub const BracketViewer = tui.widgets.BracketViewer;
 pub const bracket_viewer = tui.widgets.bracket_viewer;
 pub const ActivityFeed = tui.widgets.ActivityFeed;
 pub const activity_feed = tui.widgets.activity_feed;
-pub const GanttChart = tui.widgets.GanttChart;
 pub const gantt = tui.widgets.gantt;
 pub const FlowChart = tui.widgets.FlowChart;
 pub const FlowNode = tui.widgets.FlowNode;
@@ -225,8 +223,6 @@ pub const TreemapItem = tui.widgets.TreemapItem;
 pub const treemap = tui.widgets.treemap;
 pub const MatrixView = tui.widgets.MatrixView;
 pub const matrix_view = tui.widgets.matrix_view;
-pub const gantt_chart = tui.widgets.gantt_chart;
-pub const GanttTask = tui.widgets.GanttTask;
 pub const BubbleChart = tui.widgets.BubbleChart;
 pub const Bubble = tui.widgets.Bubble;
 pub const bubble_chart = tui.widgets.bubble_chart;
@@ -242,13 +238,6 @@ pub const funnel_chart = tui.widgets.funnel_chart;
 pub const DotPlot = tui.widgets.DotPlot;
 pub const DotPlotItem = tui.widgets.DotPlotItem;
 pub const dot_plot = tui.widgets.dot_plot;
-
-pub const ErrorBarChart = tui.widgets.ErrorBarChart;
-pub const ErrorBarItem = tui.widgets.ErrorBarItem;
-pub const error_bar_chart = tui.widgets.error_bar_chart;
-
-pub const DonutChart = tui.widgets.DonutChart;
-pub const donut_chart = tui.widgets.donut_chart;
 
 pub const RadialBar = tui.widgets.RadialBar;
 pub const RadialArc = tui.widgets.RadialArc;
@@ -266,60 +255,10 @@ pub const BoxPlot = tui.widgets.BoxPlot;
 pub const BoxPlotSeries = tui.widgets.BoxPlotSeries;
 pub const FiveNumberSummary = tui.widgets.FiveNumberSummary;
 pub const box_plot = tui.widgets.box_plot;
-pub const CandlestickChart = tui.widgets.CandlestickChart;
-pub const Candle = tui.widgets.Candle;
-pub const candlestick_chart = tui.widgets.candlestick_chart;
-pub const BulletChart = tui.widgets.BulletChart;
-pub const Bullet = tui.widgets.Bullet;
-pub const bullet_chart = tui.widgets.bullet_chart;
-pub const ParallelCoordinates = tui.widgets.ParallelCoordinates;
-pub const PCAxis = tui.widgets.PCAxis;
-pub const PCItem = tui.widgets.PCItem;
-
-// v2.86.0 — ParetoChart Widget
-pub const ParetoChart = tui.widgets.ParetoChart;
-pub const ParetoItem = tui.widgets.ParetoItem;
-pub const pareto_chart = tui.widgets.pareto_chart;
-pub const parallel_coordinates = tui.widgets.parallel_coordinates;
-
-// v2.87.0 — SlopeChart Widget
-pub const SlopeChart = tui.widgets.SlopeChart;
-pub const SlopeItem = tui.widgets.SlopeItem;
-pub const slope_chart = tui.widgets.slope_chart;
-
-// v2.88.0 — RidgelinePlot Widget
-pub const RidgelinePlot = tui.widgets.RidgelinePlot;
-pub const RidgelineSeries = tui.widgets.RidgelineSeries;
-pub const ridgeline_plot = tui.widgets.ridgeline_plot;
-
-// v2.89.0 — BumpChart Widget
-pub const BumpChart = tui.widgets.BumpChart;
-pub const BumpSeries = tui.widgets.BumpSeries;
-pub const bump_chart = tui.widgets.bump_chart;
-
-// v2.90.0 — MosaicPlot Widget
-pub const MosaicPlot = tui.widgets.MosaicPlot;
-pub const MosaicColumn = tui.widgets.MosaicColumn;
-pub const MosaicSegment = tui.widgets.MosaicSegment;
-pub const mosaic_plot = tui.widgets.mosaic_plot;
-
-// v2.91.0 — IcicleChart Widget
-pub const IcicleChart = tui.widgets.IcicleChart;
-pub const IcicleNode = tui.widgets.IcicleNode;
-pub const icicle_chart = tui.widgets.icicle_chart;
 
 // v2.92.0 — ToggleSwitch Widget
 pub const ToggleSwitch = tui.widgets.ToggleSwitch;
 pub const ToggleSwitchGroup = tui.widgets.ToggleSwitchGroup;
-
-// v2.93.0 — CalendarHeatmap Widget
-pub const CalendarHeatmap = tui.widgets.CalendarHeatmap;
-pub const calendar_heatmap = tui.widgets.calendar_heatmap;
-
-// v2.95.0 — AreaChart Widget
-pub const AreaChart = tui.widgets.AreaChart;
-pub const AreaSeries = tui.widgets.AreaSeries;
-pub const area_chart = tui.widgets.area_chart;
 
 // v2.96.0 — Rating Widget
 pub const Rating = tui.widgets.Rating;
