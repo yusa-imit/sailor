@@ -60,6 +60,8 @@ comptime {
     _ = @import("wide_text_test.zig");
     _ = @import("widget_integration_test.zig");
     _ = @import("wrap_test.zig");
+    _ = @import("keys_test.zig");
+    _ = @import("terminal_test.zig");
     _ = @import("widget_lifecycle_test.zig");
     _ = @import("widget_snapshots_test.zig");
     _ = @import("windows_unicode_test.zig");

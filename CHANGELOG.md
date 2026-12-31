@@ -57,6 +57,10 @@ sailor gets smaller: what no program uses goes, see
   `terminal.draw(writer, &app, render)` calls `render(&app, frame)`. It did not compile before.
 - **Breaking**: functions that write take a `*std.Io.Writer`. They took `anytype`.
 - `term.win32` is empty on other systems than Windows.
+- **Breaking**: `KeyCode.char` is a `u21`, so that every letter has a place in it. It was a `u8`.
+- **Breaking**: `term.readByte` returns `error.EndOfStream` when the terminal is closed. It returned
+  null, as for a time without a byte, so that a loop around it never ended.
+- `tui.input.Decoder` takes the place of `async_loop.decodeEventBytes`.
 - `Paragraph` wraps. `wrap` was `.word` before, but had no effect. `.wrap = .none` cuts lines off as
   before. `scroll` counts the rows that are seen, and `rowCount` says how many there are.
 - `Popup` breaks its text between words, and `Dialog` gets as wide and as high as its message needs.
@@ -64,6 +68,9 @@ sailor gets smaller: what no program uses goes, see
 
 ### Added
 
+- `tui.input.Decoder` turns the bytes of a terminal into keys and mouse events, however they are cut
+  into pieces: letters of any script, keys with control, alt and shift, and all sequences that
+  `Event` has a place for.
 - `Terminal.initSize` for a part of the terminal, or a test without one.
 - `tui.wrap` breaks the text of a line into rows of a number of cells.
 - `Buffer.drawText` draws the start of a text that fits into a number of cells, and returns how many
@@ -85,6 +92,11 @@ sailor gets smaller: what no program uses goes, see
 - `fmt.Table` counts cells, so that its columns stand under each other with Korean text or `é` too,
   and breaks a cell that is too wide between characters, where it cut them in the middle. A cell of
   several lines makes its column as wide as the longest of them, not as all together.
+- `AsyncEventLoop` took a click for the keys `5` and `M` and left out letters other than those of
+  ASCII, keys with control or shift such as `Ctrl+Right`, and `Shift+Tab`. `.nonblocking` never
+  looked at the terminal.
+- `mouse.parseSGR` knows a drag or a turn of the wheel with a key held, and a move without a button.
+  `disableTracking` takes back all that `enableTracking` has asked for.
 - What is drawn over half of a wide character, as the border of a popup, is seen.
 
 ## [4.0.0] - 2026-12-24
