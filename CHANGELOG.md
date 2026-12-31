@@ -118,6 +118,8 @@ sailor gets smaller: what no program uses goes, see
 - `Repl` adds each line to its history file at once. It wrote the file anew at its end: of two programs
   only the last one's lines were left, those of a program that was stopped were lost, and so was all
   that a file of more than 10 MB had. Others on the machine cannot read a new file.
+- A completion in `Repl` takes the place of the word that was begun: `sel` and Tab gave `selselect`. If
+  there are several, Tab lists them.
 - `term.RawMode` keeps what was typed before it begins, and a `read` waits for a byte in it.
 - `Popup`, `Dialog`, `Notification` and `Tooltip` clear their place, and give it their background
   color. What stood behind them showed between their words and in their empty rows.

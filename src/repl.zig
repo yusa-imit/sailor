@@ -6,7 +6,7 @@
 //! Features:
 //! - Line editing: cursor movement, word jump, kill line
 //! - History: up/down navigation, persistent file support
-//! - Tab completion: user callback with popup menu
+//! - Tab completion: user callback, and a list if there are several
 //! - Syntax highlighting: real-time via user callback
 //! - Multi-line input: validator callback support
 //! - Signal handling: Ctrl+C clears, Ctrl+D exits
@@ -55,7 +55,8 @@ pub const Validation = enum {
     invalid, // Syntax error, reject input
 };
 
-/// Completion callback signature
+/// Says which words could stand at the end of `buf`. Each begins with what is there of it, in upper or
+/// lower case, and takes its place. The words and their list are freed with `allocator`.
 pub const Completer = *const fn (buf: []const u8, allocator: Allocator) anyerror![]const []const u8;
 
 /// Syntax highlighting callback signature
@@ -449,7 +450,7 @@ pub const Repl = struct {
         return false;
     }
 
-    /// Tab: inserts what all completions begin with.
+    /// Tab: writes what all completions begin with, or lists them if that is there already.
     fn complete(self: *Self, writer: *std.Io.Writer) !void {
         const completer = self.config.completer orelse return;
         const completions = try completer(self.buffer.items[0..self.cursor], self.allocator);
@@ -460,7 +461,37 @@ pub const Repl = struct {
             self.allocator.free(completions);
         }
         const common = findCommonPrefix(completions);
-        if (common.len > 0) try self.insert(common, writer);
+        const text = self.buffer.items[0..self.cursor];
+        const begun = for (0..text.len) |start| {
+            if (std.ascii.startsWithIgnoreCase(common, text[start..])) break text.len - start;
+        } else 0;
+        if (begun < common.len) {
+            try self.buffer.replaceRange(text.len - begun, begun, common);
+            self.cursor += common.len - begun;
+            try self.redraw(writer);
+        } else if (completions.len > 1) {
+            try self.list(completions, writer);
+        }
+    }
+
+    /// Shows the words under the text, and the text again under them.
+    fn list(self: *Self, words: []const []const u8, writer: *std.Io.Writer) !void {
+        var width: usize = 0;
+        for (words) |word| width = @max(width, UnicodeWidth.textWidth(word) + 2);
+        const row_len = @max(1, (self.columns +| 2) / width);
+        const cursor = self.cursor;
+        try self.moveTo(self.buffer.items.len, writer);
+        for (words, 0..) |word, index| {
+            const is_first = index % row_len == 0;
+            const is_last = index % row_len == row_len - 1 or index == words.len - 1;
+            if (is_first) try writer.writeAll("\r\n");
+            try writer.writeAll(word);
+            if (!is_last) try writer.splatByteAll(' ', width - UnicodeWidth.textWidth(word));
+        }
+        try writer.writeAll("\r\n");
+        self.place = .{};
+        self.cursor = cursor;
+        try self.redraw(writer);
     }
 
     fn insert(self: *Self, text: []const u8, writer: *std.Io.Writer) !void {
@@ -632,7 +663,8 @@ pub const Repl = struct {
             }
             prefix_len += 1;
         }
-
+        // Two letters can begin with the same bytes.
+        while (prefix_len < first.len and first[prefix_len] & 0xc0 == 0x80) prefix_len -= 1;
         return first[0..prefix_len];
     }
 
@@ -2105,12 +2137,23 @@ const Screen = struct {
     }
 };
 
+fn completeWord(text: []const u8, allocator: Allocator) anyerror![]const []const u8 {
+    const begun = text[Repl.wordStartBefore(text, text.len)..];
+    var found: std.ArrayList([]const u8) = .empty;
+    for ([_][]const u8{ "show", "select", "seal", "k가", "k각" }) |word| {
+        if (!std.ascii.startsWithIgnoreCase(word, begun)) continue;
+        try found.append(allocator, try allocator.dupe(u8, word));
+    }
+    return found.toOwnedSlice(allocator);
+}
+
 /// Types each text, and expects what stands behind it on a terminal of 10 columns.
 fn expectShown(steps: []const [2][]const u8) !void {
     const allocator = std.testing.allocator;
     var repl = try testRepl(allocator, .{
         .continuation_prompt = ". ",
         .validator = validatorIncompleteUntilSemicolon,
+        .completer = completeWord,
     });
     defer repl.deinit();
     repl.columns = 10;
@@ -2176,6 +2219,27 @@ test "an older text takes the place of all rows of the newer one" {
         .{ "\x1b[B", "> a long o\nne\n. of two l\nines;|" },
         .{ "\x1b[B", "> |" },
     });
+}
+
+test "a completion takes the place of the word that was begun" {
+    try expectShown(&.{
+        .{ "sh\t", "> show|" },
+        .{ "\t", "> show|" },
+        .{ "\x15x SH\t", "> x show|" },
+        // What stands behind the cursor stays there.
+        .{ "\x15 y\x01sho\t", "> show| y" },
+        .{ "\x15zz\t", "> zz| y" },
+        .{ "\x15se\t", "> se y\nselect\nseal\n> se| y" },
+    });
+}
+
+test "completions are listed when there are several" {
+    try expectShown(&.{
+        .{ "x se\t", "> x se\nselect\nseal\n> x se|" },
+        .{ "a\t", "> x se\nselect\nseal\n> x seal|" },
+    });
+    // They have no more than this letter in common, though their bytes do.
+    try expectShown(&.{.{ "k\t", "> k\nk가  k각\n> k|" }});
 }
 
 test "the colors of a prompt take no cells" {
