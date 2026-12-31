@@ -8,23 +8,10 @@ const std = @import("std");
 //   zig build example-hello                          # Build the hello example
 //   zig build build-all                              # Compile every example and the benchmark
 //   zig build -Dtarget=x86_64-linux                  # Cross-compile check
-//   zig build -Ddeprecation-mode=error               # Treat deprecations as errors
-//   zig build -Ddeprecation-mode=ignore              # Suppress deprecation warnings
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
-
-    // Deprecation mode option: warn (default), error, or ignore
-    const deprecation_mode = b.option(
-        []const u8,
-        "deprecation-mode",
-        "How to handle deprecation warnings: 'warn' (default), 'error', or 'ignore'",
-    ) orelse "warn";
-
-    // Build options for comptime configuration
-    const options = b.addOptions();
-    options.addOption([]const u8, "deprecation_mode", deprecation_mode);
 
     // Library module — consumed by other projects via build.zig.zon
     const sailor_module = b.addModule("sailor", .{
@@ -32,9 +19,8 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    sailor_module.addImport("build_options", options.createModule());
 
-    add_tests(b, sailor_module, options, target, optimize);
+    add_tests(b, sailor_module, target, optimize);
 
     // Compile-only aggregate that CI runs, so an example or benchmark that stops building fails
     // the build instead of rotting unnoticed (plan 002 item 2).
@@ -48,7 +34,6 @@ pub fn build(b: *std.Build) void {
 fn add_tests(
     b: *std.Build,
     sailor_module: *std.Build.Module,
-    options: *std.Build.Step.Options,
     target: std.Build.ResolvedTarget,
     optimize: std.builtin.OptimizeMode,
 ) void {
@@ -60,7 +45,6 @@ fn add_tests(
             .link_libc = true, // Required for env.zig tests (setenv/unsetenv)
         }),
     });
-    lib_tests.root_module.addImport("build_options", options.createModule());
 
     const all_tests = b.addTest(.{
         .name = "all_tests",
@@ -138,16 +122,9 @@ fn add_examples(
         .{ .name = "task_list", .source = "examples/task_list.zig", .description = "Build and run task list example" },
         .{ .name = "layout_showcase", .source = "examples/layout_showcase.zig", .description = "Build and run layout showcase (v1.2.0 features)" },
         .{ .name = "widget_gallery", .source = "examples/widget_gallery.zig", .description = "Interactive widget gallery with code examples (v1.18.0)" },
-        .{ .name = "plugin_demo", .source = "examples/plugin_demo.zig", .description = "Plugin architecture demo — custom widgets & composition (v1.23.0)" },
         .{ .name = "profile_demo", .source = "examples/profile_demo.zig", .description = "Profiling demo — render profiler, memory tracker, event loop profiler, widget metrics (v1.31.0)" },
-        .{ .name = "accessibility_demo", .source = "examples/accessibility_demo.zig", .description = "Accessibility demo — tab navigation, focus management, disabled widgets, keyboard navigation (v1.35.0)" },
         .{ .name = "migration_demo", .source = "examples/migration_demo.zig", .description = "Migration demo — v1.x to v2.0.0 API side-by-side comparison (v1.37.0)" },
         .{ .name = "gallery", .source = "examples/gallery.zig", .description = "Static widget gallery" },
-        .{
-            .name = "clipboard_demo",
-            .source = "examples/clipboard_demo.zig",
-            .description = "Clipboard demo — OSC 52 copy, paste splitting, history",
-        },
     };
 
     inline for (examples) |example| {

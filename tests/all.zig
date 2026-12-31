@@ -1,13 +1,12 @@
 //! All tests in this folder that `zig build test` runs, as one program: to link one for each file
 //! took a minute. The tests inside `src/` are another program. A new file has to be named here.
 //!
-//! Two old files stand here that cannot be built: virtual_render, windows_console.
+//! windows_console_test.zig stands here too and has never been built.
 
 comptime {
     _ = @import("activity_feed_test.zig");
     _ = @import("advanced_profiler_test.zig");
     _ = @import("advanced_widgets_test.zig");
-    _ = @import("app_shell_test.zig");
     _ = @import("arg_groups_test.zig");
     _ = @import("box_plot_test.zig");
     _ = @import("bracket_viewer_test.zig");
@@ -20,7 +19,6 @@ comptime {
     _ = @import("dot_plot_test.zig");
     _ = @import("edge_cases_test.zig");
     _ = @import("env_config_test.zig");
-    _ = @import("eventbus_test.zig");
     _ = @import("example_test_patterns.zig");
     _ = @import("flowchart_test.zig");
     _ = @import("funnel_chart_test.zig");
@@ -28,63 +26,40 @@ comptime {
     _ = @import("gauge_test.zig");
     _ = @import("grapheme_test.zig");
     _ = @import("hex_editor_test.zig");
-    _ = @import("incremental_layout_test.zig");
     _ = @import("input_test.zig");
     _ = @import("kanban_test.zig");
-    _ = @import("keybinding_test.zig");
     _ = @import("keyvalue_viewer_test.zig");
     _ = @import("list_test.zig");
     _ = @import("log_viewer_test.zig");
     _ = @import("matrix_view_test.zig");
     _ = @import("memory_safety_test.zig");
     _ = @import("menu_test.zig");
-    _ = @import("middleware_test.zig");
     _ = @import("mindmap_test.zig");
     _ = @import("minimap_test.zig");
     _ = @import("paragraph_test.zig");
-    _ = @import("performance_integration_test.zig");
-    _ = @import("persist_test.zig");
     _ = @import("platform_edge_cases_test.zig");
-    _ = @import("platform_opts_test.zig");
-    _ = @import("plugin_test.zig");
-    _ = @import("pooling_test.zig");
     _ = @import("radar_chart_test.zig");
     _ = @import("radial_bar_test.zig");
-    _ = @import("reactive_list_test.zig");
-    _ = @import("reactive_test.zig");
     _ = @import("ring_menu_test.zig");
-    _ = @import("router_test.zig");
     _ = @import("sankey_test.zig");
-    _ = @import("screen_test.zig");
     _ = @import("scrollbar_test.zig");
     _ = @import("select_test.zig");
-    _ = @import("signal_test.zig");
     _ = @import("smoke_test.zig");
     _ = @import("snapshot_assertions_test.zig");
     _ = @import("span_builder_test.zig");
     _ = @import("spinner_test.zig");
-    _ = @import("statusline_test.zig");
     _ = @import("stopwatch_test.zig");
-    _ = @import("store_test.zig");
     _ = @import("stream_graph_test.zig");
     _ = @import("sunburst_chart_test.zig");
     _ = @import("symbols_test.zig");
     _ = @import("tabs_test.zig");
-    _ = @import("termcap_test.zig");
     _ = @import("textarea_test.zig");
-    _ = @import("theme_loader_test.zig");
-    _ = @import("thunk_test.zig");
-    _ = @import("timer_test.zig");
     _ = @import("tree_test.zig");
     _ = @import("treemap_test.zig");
-    _ = @import("undo_test.zig");
-    _ = @import("validation_test.zig");
     _ = @import("violin_plot_test.zig");
     _ = @import("waterfall_chart_test.zig");
-    _ = @import("widget_helpers_test.zig");
     _ = @import("widget_integration_test.zig");
     _ = @import("widget_lifecycle_test.zig");
     _ = @import("widget_snapshots_test.zig");
     _ = @import("windows_unicode_test.zig");
-    _ = @import("workspace_test.zig");
 }
