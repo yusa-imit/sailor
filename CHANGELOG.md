@@ -28,6 +28,11 @@ sailor gets smaller: what no program uses goes, see
   `ReorderableList`, `RichTextInput`, `StreamingTable`, the widget `TaskRunner`, `TerminalWidget`,
   `TreeTable`, `VirtualList`, `VirtualTable` and `WebSocket`; and `datasource`, `RichTextParser` and
   `syntax`. The benchmark `bench-large-data` measured only these.
+- 23 widgets that only silica showed, which has no screen any more: `ActivityFeed`, `BoxPlot`,
+  `BracketViewer`, `BubbleChart`, `ChordDiagram`, `DotPlot`, `FlowChart`, `FunnelChart`, `gantt`,
+  `HexEditor`, `KanbanBoard`, `MatrixView`, `MindMap`, `RadarChart`, `RadialBar`, `RingMenu`,
+  `SankeyDiagram`, `StopWatch`, `StreamGraph`, `SunburstChart`, `Treemap`, `ViolinPlot` and
+  `WaterfallChart`.
 - Modules for language models, `llm_client`, `layout_intelligence`, `natural_language_commands` and
   `smart_autocomplete`. The client never sent a request.
 - Tools for developers of programs: `bench`, `debug_log`, `developer_console`, `docgen`,
