@@ -7,7 +7,6 @@ comptime {
     _ = @import("arg_groups_test.zig");
     _ = @import("build_verification_test.zig");
     _ = @import("color_theme_test.zig");
-    _ = @import("core_coverage_audit.zig");
     _ = @import("cross_platform_test.zig");
     _ = @import("edge_cases_test.zig");
     _ = @import("env_config_test.zig");

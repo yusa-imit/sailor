@@ -238,7 +238,9 @@ const parts = try tui.layout.split(gpa, .vertical, area, &.{
 defer gpa.free(parts);
 ```
 
-The others are `.max`, `.percentage`, `.ratio` and `.aspect_ratio`. Split a part again for columns in rows.
+The others are `.max`, `.percentage` and `.ratio`. If there is no room for all, each `.min` gets its cells first,
+then each `.length`, and then the others. Cells that nobody has asked for go to the last part that is not
+`.length` or `.max`. Split a part again for columns in rows.
 `tui.flexbox` divides an area as CSS does, with gaps and several lines.
 
 ## Text
