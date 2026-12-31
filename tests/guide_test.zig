@@ -218,32 +218,42 @@ test "the parts that need a person compile" {
 }
 
 test "the guide shows this code" {
-    const sources = @embedFile("guide_test.zig") ++ "\n" ++ @embedFile("counter");
-    var known = std.mem.splitScalar(u8, sources, '\n');
-    var lines: std.ArrayList(Text) = .empty;
-    defer lines.deinit(gpa);
-    while (known.next()) |line| try lines.append(gpa, std.mem.trim(u8, line, " "));
-
-    var blocks = std.mem.splitSequence(u8, @embedFile("guide"), "```zig\n");
-    _ = blocks.next();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const code = try std.mem.concat(arena.allocator(), Text, &.{
+        try trimmedLines(arena.allocator(), @embedFile("guide_test.zig")),
+        try trimmedLines(arena.allocator(), @embedFile("counter")),
+    });
+    var rest = try trimmedLines(arena.allocator(), @embedFile("guide"));
     var count: usize = 0;
-    while (blocks.next()) |rest| : (count += 1) {
-        const block = std.mem.trimEnd(u8, rest[0..std.mem.find(u8, rest, "```").?], "\n");
-        errdefer std.debug.print("Not in the code:\n{s}\n", .{block});
-        const is_there = for (0..lines.items.len) |start| {
-            if (startsWith(lines.items[start..], block)) break true;
+    while (find(rest, "```zig")) |start| : (count += 1) {
+        rest = rest[start + 1 ..];
+        const block = rest[0..find(rest, "```").?];
+        rest = rest[block.len + 1 ..];
+        errdefer std.debug.print("Not in the code: {s}\n", .{block[0]});
+        const is_there = for (0..code.len) |at| {
+            if (startsWith(code[at..], block)) break true;
         } else false;
         try std.testing.expect(is_there);
     }
     try std.testing.expect(count >= 10);
 }
 
-fn startsWith(lines: []const Text, block: Text) bool {
-    var index: usize = 0;
-    var each = std.mem.splitScalar(u8, block, '\n');
-    while (each.next()) |line| : (index += 1) {
-        if (index == lines.len) return false;
-        if (!std.mem.eql(u8, lines[index], std.mem.trim(u8, line, " "))) return false;
-    }
+/// Without the spaces around them, and what Windows has at the end of a line.
+fn trimmedLines(arena: std.mem.Allocator, text: Text) ![]const Text {
+    var lines: std.ArrayList(Text) = .empty;
+    var each = std.mem.splitScalar(u8, text, '\n');
+    while (each.next()) |line| try lines.append(arena, std.mem.trim(u8, line, " \r"));
+    return lines.items;
+}
+
+fn find(lines: []const Text, wanted: Text) ?usize {
+    for (lines, 0..) |line, index| if (std.mem.eql(u8, line, wanted)) return index;
+    return null;
+}
+
+fn startsWith(lines: []const Text, block: []const Text) bool {
+    if (block.len > lines.len) return false;
+    for (lines[0..block.len], block) |a, b| if (!std.mem.eql(u8, a, b)) return false;
     return true;
 }
