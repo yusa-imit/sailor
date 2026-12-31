@@ -71,14 +71,14 @@ pub const Decoder = struct {
 };
 
 /// What the first `length` bytes are. Null for bytes that mean nothing here.
-const Decoded = struct { event: ?Event, length: usize };
+pub const Decoded = struct { event: ?Event, length: usize };
 
 fn keyEvent(code: KeyCode, modifiers: Modifiers) Event {
     return .{ .key = .{ .code = code, .modifiers = modifiers } };
 }
 
 /// Decodes the first event of `bytes`, or returns null when more bytes must come.
-fn decode(bytes: []const u8) ?Decoded {
+pub fn decode(bytes: []const u8) ?Decoded {
     if (bytes.len == 0) return null;
     if (bytes[0] != escape) return decodeKey(bytes);
     if (bytes.len == 1) return null;

@@ -173,6 +173,9 @@ fn getSizeWindows() Error!Size {
 pub const RawMode = struct {
     original: if (builtin.os.tag == .windows) std.os.windows.DWORD else posix.termios,
     fd: posix.fd_t,
+    /// Whether `deinit` keeps what was typed and not read. A program for the whole screen leaves
+    /// this off, so that the shell does not get its keys.
+    keep_input: bool = false,
 
     /// Enter raw mode on the given file descriptor.
     /// Raw mode disables: canonical input, echo, signals, line editing.
@@ -221,11 +224,12 @@ pub const RawMode = struct {
         // Set character size to 8 bits
         raw.cflag.CSIZE = .CS8;
 
-        // Minimum characters for non-canonical read
-        raw.cc[@backingInt(posix.V.MIN)] = 0;
+        // A read waits for one byte. With none, a read without a byte looks like the end.
+        raw.cc[@backingInt(posix.V.MIN)] = 1;
         raw.cc[@backingInt(posix.V.TIME)] = 0;
 
-        posix.tcsetattr(fd, .FLUSH, raw) catch {
+        // What was typed before stays.
+        posix.tcsetattr(fd, .DRAIN, raw) catch {
             return Error.NotATty;
         };
 
@@ -276,7 +280,8 @@ pub const RawMode = struct {
     }
 
     fn deinitUnix(self: *RawMode) void {
-        _ = posix.tcsetattr(self.fd, .FLUSH, self.original) catch {};
+        const when: posix.TCSA = if (self.keep_input) .DRAIN else .FLUSH;
+        _ = posix.tcsetattr(self.fd, when, self.original) catch {};
     }
 
     fn deinitWindows(self: *RawMode) void {

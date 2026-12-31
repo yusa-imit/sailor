@@ -97,6 +97,10 @@ sailor gets smaller: what no program uses goes, see
   looked at the terminal.
 - `mouse.parseSGR` knows a drag or a turn of the wheel with a key held, and a move without a button.
   `disableTracking` takes back all that `enableTracking` has asked for.
+- `Repl.readLine` waits for keys. In a terminal it ended at once, as if the input was at its end. It
+  takes letters of any script, several keys that come together, and a paste in pieces, and moves the
+  cursor by characters and cells. The terminal is in raw mode only while a line is read.
+- `term.RawMode` keeps what was typed before it begins, and a `read` waits for a byte in it.
 - What is drawn over half of a wide character, as the border of a popup, is seen.
 
 ## [4.0.0] - 2026-12-24
