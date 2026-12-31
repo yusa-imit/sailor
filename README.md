@@ -86,8 +86,7 @@ import higher ones, so `sailor.color` can be used without pulling in `sailor.tui
 
 ## Documentation
 
-- [Getting started](docs/getting-started.md) and [guide](docs/GUIDE.md)
-- [API reference](docs/API.md), including the before/after table for the v3.0.0 `io` changes
+- [Guide](docs/guide.md): every module and widget that stays, with code that the tests compile
 - [Product requirements and design](docs/PRD.md)
 - [Changelog](CHANGELOG.md)
 - Runnable programs in [`examples/`](examples/)

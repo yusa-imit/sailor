@@ -1,133 +1,81 @@
-//! Counter Example - State Management Demo
+//! A counter: the smallest program that fills the screen and takes keys. docs/guide.md goes
+//! through it.
 //!
-//! Demonstrates:
-//! - Application state management
-//! - Dynamic content rendering
-//! - List widget for history
-//! - Conditional styling
-//!
-//! Run with: zig build example-counter
+//! Run with: zig build example-counter && zig-out/bin/counter
 
 const std = @import("std");
 const sailor = @import("sailor");
-const support = @import("support.zig");
-
-const Buffer = sailor.tui.Buffer;
-const Block = sailor.tui.widgets.Block;
-const Paragraph = sailor.tui.widgets.Paragraph;
-const List = sailor.tui.widgets.List;
-const Rect = sailor.tui.Rect;
-const Style = sailor.tui.Style;
-const Color = sailor.tui.Color;
-const layout = sailor.tui.layout;
+const tui = sailor.tui;
 
 const App = struct {
-    counter: i32 = 42,
-    step: i32 = 5,
-    history: [5]i32 = [_]i32{ 10, 20, 30, 35, 42 },
+    count: i32 = 0,
+    is_done: bool = false,
+
+    /// Changes the state, and draws nothing.
+    fn handle(self: *App, event: tui.Event) void {
+        if (event != .key) return;
+        const key = event.key;
+        switch (key.code) {
+            .up => self.count += 1,
+            .down => self.count -= 1,
+            .esc => self.is_done = true,
+            // In raw mode Ctrl+C is a key like the others.
+            .char => |char| if (char == 'q' or (char == 'c' and key.modifiers.ctrl)) {
+                self.is_done = true;
+            },
+            else => {},
+        }
+    }
+
+    /// Draws the whole frame, and changes nothing.
+    fn draw(self: *const App, frame: *tui.Frame) anyerror!void {
+        const block: tui.widgets.Block = .{ .title = " Counter " };
+        block.render(frame.buffer, frame.area);
+
+        var text: [16]u8 = undefined;
+        const number = try std.fmt.bufPrint(&text, "{d}", .{self.count});
+        const color: tui.Color = if (self.count < 0) .red else .green;
+        const lines = [_]tui.Line{
+            .{ .spans = &.{tui.Span.styled(number, .{ .fg = color, .bold = true })} },
+            .{ .spans = &.{tui.Span.raw("Up and Down count, q leaves")} },
+        };
+        const paragraph: tui.widgets.Paragraph = .{ .lines = &lines, .alignment = .center };
+        paragraph.render(frame.buffer, block.inner(frame.area));
+    }
 };
 
 pub fn main(init: std.process.Init) !void {
-    const allocator = init.gpa;
-    const io = init.io;
+    var buffer: [4096]u8 = undefined;
+    var stdout = std.Io.File.stdout().writer(init.io, &buffer);
+    const out = &stdout.interface;
 
-    const app = App{};
-
-    // Get terminal size
-    const term_size = try sailor.term.getSize();
-    const width = @min(term_size.cols, 80);
-    const height = @min(term_size.rows, 24);
-
-    // Create buffer
-    var buffer = try Buffer.init(allocator, width, height);
-    defer buffer.deinit();
-
-    const area = Rect{ .x = 0, .y = 0, .width = width, .height = height };
-
-    // Layout
-    const chunks = try layout.split(allocator, .vertical, area, &.{
-        .{ .length = 3 },
-        .{ .length = 5 },
-        .{ .min = 5 },
-        .{ .length = 8 },
-    });
-    defer allocator.free(chunks);
-
-    // Title
-    const title_style = Style{
-        .fg = Color{ .indexed = 14 },
-        .bold = true,
-    };
-    var title_block = Block{
-        .title = "Counter Application",
-        .borders = .all,
-        .border_style = title_style,
-    };
-    title_block.render(&buffer, chunks[0]);
-
-    // Counter display
-    const counter_style = Style{
-        .fg = if (app.counter >= 0) Color{ .indexed = 10 } else Color{ .indexed = 9 },
-        .bold = true,
-    };
-    var counter_block = Block{
-        .title = "Current Value",
-        .borders = .all,
-        .border_style = counter_style,
-    };
-    counter_block.render(&buffer, chunks[1]);
-
-    const counter_area = counter_block.inner(chunks[1]);
-    var counter_buf: [64]u8 = undefined;
-    const counter_text = try std.fmt.bufPrint(&counter_buf, "Value: {d} (step: {d})\nStatus: {s}", .{
-        app.counter,
-        app.step,
-        if (app.counter >= 0) "Positive" else "Negative",
-    });
-    support.renderText(&buffer, counter_area, counter_text, .center, counter_style);
-
-    // History
-    var history_block = Block{
-        .title = "History (last 5 values)",
-        .borders = .all,
-    };
-    history_block.render(&buffer, chunks[2]);
-
-    const history_area = history_block.inner(chunks[2]);
-    var items_buf: [5][32]u8 = undefined;
-    var items: [5][]const u8 = undefined;
-    for (app.history, 0..) |val, i| {
-        items[i] = try std.fmt.bufPrint(&items_buf[i], "  {d}", .{val});
+    var raw = try sailor.term.RawMode.enter(init.io, std.Io.File.stdin().handle);
+    defer raw.deinit();
+    // A second screen, without a cursor. The first one comes back at the end as it was.
+    try out.writeAll("\x1b[?1049h\x1b[?25l");
+    defer {
+        out.writeAll("\x1b[?25h\x1b[?1049l") catch {};
+        out.flush() catch {};
     }
-    var history_list = List{
-        .items = &items,
-    };
-    history_list.render(&buffer, history_area);
 
-    // Instructions
-    var inst_block = Block{
-        .title = "About This Example",
-        .borders = .all,
-    };
-    inst_block.render(&buffer, chunks[3]);
+    var terminal = try tui.Terminal.init(init.gpa);
+    defer terminal.deinit();
+    var loop: tui.AsyncEventLoop = .init(init.gpa, init.io);
+    defer loop.deinit();
 
-    const inst_area = inst_block.inner(chunks[3]);
-    const inst_text =
-        \\This example shows state management patterns:
-        \\
-        \\  • App struct holding application state
-        \\  • Conditional styling (green/red based on value)
-        \\  • History tracking with List widget
-        \\  • Dynamic text formatting with bufPrint
-    ;
-    support.renderText(&buffer, inst_area, inst_text, .left, .{});
+    var app: App = .{};
+    while (!app.is_done) {
+        try terminal.fit(out);
+        try terminal.draw(out, &app, App.draw);
+        if (try loop.pollEvent(.timeout, 250)) |event| app.handle(event);
+    }
+}
 
-    // Render
-    var out_buf: [4096]u8 = undefined;
-    var fw = std.Io.File.stdout().writer(io, &out_buf);
-    const stdout = &fw.interface;
-    try support.renderBuffer(allocator, buffer, stdout);
-    try stdout.flush();
-
-    std.debug.print("\n✓ Counter state rendered successfully!\n", .{});
+test "counting" {
+    var app: App = .{};
+    for ([_]tui.KeyCode{ .up, .up, .down, .{ .char = 'q' } }) |code| {
+        app.handle(.{ .key = .{ .code = code } });
+    }
+    try std.testing.expectEqual(1, app.count);
+    try std.testing.expect(app.is_done);
 }
