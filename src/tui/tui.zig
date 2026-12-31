@@ -62,7 +62,6 @@ pub const kitty = @import("kitty.zig");
 pub const ansi_art = @import("ansi_art.zig");
 pub const iterm2 = @import("iterm2.zig"); // v2.5.0 — iTerm2 inline images
 pub const transitions = @import("transitions.zig");
-pub const particles = @import("widgets/particles.zig");
 pub const blur = @import("blur.zig");
 
 // v2.5.0+ — Terminal Quirks Database
@@ -96,17 +95,11 @@ pub const keybinding = @import("keybinding.zig");
 // v2.22.0 — Multi-Pane Layout Management
 pub const workspace = @import("workspace.zig");
 
-// v2.23.0 — Form Widget with Multi-field Input & Validation
-pub const form = @import("form.zig");
-
 // v2.24.0 — Multi-Select List Widget
 pub const multi_select_list = @import("widgets/multi_select_list.zig");
 
 // v2.14.0 — Filterable List Widget (exported at module level for test access)
 pub const filterable_list = @import("widgets/filterable_list.zig");
-
-// v2.34.0 — StatusGrid Widget (exported at module level for test access)
-pub const status_grid = @import("widgets/status_grid.zig");
 
 // v1.13.0+ — Advanced Text Editing & Rich Input
 pub const syntax = @import("syntax.zig");
@@ -163,14 +156,7 @@ pub const widgets = struct {
     pub const DebugMode = @import("widgets/debug.zig").DebugMode;
 
     // v1.4.0+ widgets (Advanced Input & Forms)
-    pub const Form = @import("widgets/form.zig").Form;
-    pub const Field = @import("widgets/form.zig").Field;
-    pub const ValidationResult = @import("widgets/form.zig").ValidationResult;
-    pub const Validator = @import("widgets/form.zig").Validator;
     pub const Select = @import("widgets/select.zig").Select;
-    pub const ColorPicker = @import("widgets/color_picker.zig").ColorPicker;
-    pub const ColorPickerMode = @import("widgets/color_picker.zig").ColorPickerMode;
-    pub const RgbComponent = @import("widgets/color_picker.zig").RgbComponent;
     pub const Checkbox = @import("widgets/checkbox.zig").Checkbox;
     pub const CheckboxGroup = @import("widgets/checkbox.zig").CheckboxGroup;
     pub const RadioGroup = @import("widgets/radio.zig").RadioGroup;
@@ -208,21 +194,13 @@ pub const widgets = struct {
     pub const AllocStats = @import("widgets/profiler.zig").AllocStats;
     pub const HotPath = @import("widgets/profiler.zig").HotPath;
     pub const ProfilerMode = @import("widgets/profiler.zig").ProfilerMode;
-    pub const CompletionPopup = @import("widgets/completion_popup.zig").CompletionPopup;
-    pub const CompletionItem = @import("widgets/completion_popup.zig").CompletionItem;
     pub const ThemeEditor = @import("widgets/theme_editor.zig").ThemeEditor;
-
-    // v1.11.0+ widgets (Terminal Graphics & Effects)
-    pub const ParticleSystem = @import("widgets/particles.zig").ParticleSystem;
-    pub const ParticleType = @import("widgets/particles.zig").ParticleType;
-    pub const Particle = @import("widgets/particles.zig").Particle;
 
     // v1.13.0+ widgets (Advanced Text Editing & Rich Input)
     pub const Editor = @import("widgets/editor.zig").Editor;
     pub const Selection = @import("widgets/editor.zig").Selection;
     pub const Position = @import("widgets/editor.zig").Position;
     pub const Edit = @import("widgets/editor.zig").Edit;
-    pub const Autocomplete = @import("widgets/autocomplete.zig").Autocomplete;
     pub const MultiCursorEditor = @import("widgets/multicursor.zig").MultiCursorEditor;
     pub const MultiCursor = @import("widgets/multicursor.zig").MultiCursor;
     pub const RichTextInput = @import("widgets/richtext.zig").RichTextInput;
@@ -232,8 +210,6 @@ pub const widgets = struct {
     // v1.17.0+ widgets (Advanced UI Components)
     pub const Menu = @import("widgets/menu.zig").Menu;
     pub const MenuItem = Menu.MenuItem;
-    pub const Calendar = @import("widgets/calendar.zig").Calendar;
-    pub const Date = Calendar.Date;
     pub const FileBrowser = @import("widgets/filebrowser.zig").FileBrowser;
     pub const Entry = @import("widgets/filebrowser.zig").Entry;
     pub const SelectionResult = @import("widgets/filebrowser.zig").SelectionResult;
@@ -255,7 +231,6 @@ pub const widgets = struct {
     pub const ConfigEditor = @import("widgets/configeditor.zig").ConfigEditor;
     pub const ConfigNode = @import("widgets/configeditor.zig").ConfigNode;
     pub const ValueType = @import("widgets/configeditor.zig").ValueType;
-    pub const SplitPane = @import("widgets/splitpane.zig").SplitPane;
     pub const Tooltip = @import("widgets/tooltip.zig").Tooltip;
     pub const TooltipPosition = @import("widgets/tooltip.zig").Position;
     pub const TooltipTrigger = @import("widgets/tooltip.zig").Trigger;
@@ -269,17 +244,8 @@ pub const widgets = struct {
     pub const ReactiveCounter = @import("widgets/reactive.zig").ReactiveCounter;
 
     // v2.14.0 — Fuzzy Search & Command Palette
-    pub const CommandPalette = @import("widgets/command_palette.zig").CommandPalette;
-    pub const Command = @import("widgets/command_palette.zig").Command;
-    pub const CommandResult = @import("widgets/command_palette.zig").CommandResult;
     pub const FilterableList = @import("widgets/filterable_list.zig").FilterableList;
     pub const FilteredItem = @import("widgets/filterable_list.zig").FilteredItem;
-
-    // v2.15.0 — Dependency Graph & Pipeline Visualization
-    pub const DagWidget = @import("widgets/dag.zig").DagWidget;
-    pub const Pipeline = @import("widgets/pipeline.zig").Pipeline;
-    pub const PipelineStage = @import("widgets/pipeline.zig").Pipeline.PipelineStage;
-    pub const StageStatus = @import("widgets/pipeline.zig").Pipeline.StageStatus;
 
     // v2.16.0 — Diff Viewer & JSON Browser
     pub const DiffViewer = @import("widgets/diff_viewer.zig").DiffViewer;
@@ -297,17 +263,9 @@ pub const widgets = struct {
     pub const RecordEditorValidationResult = @import("widgets/record_editor.zig").ValidationResult;
     pub const RecordEditorValidateFn = @import("widgets/record_editor.zig").ValidateFn;
 
-    // v2.18.0 — Layout Templates & Composite Widgets
-    pub const DashboardLayout = @import("widgets/layout_template.zig").DashboardLayout;
-    pub const MasterDetail = @import("widgets/layout_template.zig").MasterDetail;
-    pub const Stepper = @import("widgets/stepper.zig").Stepper;
-    pub const StepperStatus = @import("widgets/stepper.zig").StepStatus;
-    pub const StepperStep = @import("widgets/stepper.zig").Step;
-
     // v2.19.0 — Scrollbar & Breadcrumb (Simple API)
     pub const Scrollbar = @import("widgets/scrollbar.zig").Scrollbar;
     pub const ScrollbarOrientation = @import("widgets/scrollbar.zig").Orientation;
-    pub const Breadcrumb = @import("widgets/breadcrumb.zig").Breadcrumb;
 
     // v2.21.0 — Status Line & Keybindings
     pub const StatusLine = @import("statusline.zig").StatusLine;
@@ -323,59 +281,9 @@ pub const widgets = struct {
     // v2.26.0 — Pager Widget
     pub const Pager = @import("widgets/pager.zig").Pager;
 
-    // v2.28.0 — Context Menu
-    pub const ContextMenu = @import("widgets/context_menu.zig").ContextMenu;
-
-    // v2.29.0 — Toast Manager
-    pub const ToastManager = @import("widgets/toast_manager.zig").ToastManager;
-    pub const ToastItem = @import("widgets/toast_manager.zig").ToastItem;
-    pub const ToastLevel = @import("widgets/toast_manager.zig").ToastLevel;
-    pub const ToastPosition = @import("widgets/toast_manager.zig").ToastPosition;
-
-    // v2.30.0 — Accordion Widget
-    pub const Accordion = @import("widgets/accordion.zig").Accordion;
-    pub const AccordionSection = @import("widgets/accordion.zig").AccordionSection;
-
-    // v2.31.0 — Timeline Widget
-    pub const Timeline = @import("widgets/timeline.zig").Timeline;
-    pub const TimelineEvent = @import("widgets/timeline.zig").TimelineEvent;
-    pub const TimelineStatus = @import("widgets/timeline.zig").TimelineStatus;
-    pub const TimelineDirection = @import("widgets/timeline.zig").TimelineDirection;
-
-    // v2.32.0 — CommandBar Widget
-    pub const CommandBar = @import("widgets/command_bar.zig").CommandBar;
-    pub const CommandBarCommand = @import("widgets/command_bar.zig").Command;
-
     // v2.33.0 — Inspector Widget
     pub const Inspector = @import("widgets/inspector.zig").Inspector;
     pub const InspectorField = @import("widgets/inspector.zig").InspectorField;
-
-    // v2.34.0 — StatusGrid Widget
-    pub const StatusGrid = @import("widgets/status_grid.zig").StatusGrid;
-    pub const StatusCell = @import("widgets/status_grid.zig").StatusCell;
-    pub const StatusLevel = @import("widgets/status_grid.zig").StatusLevel;
-
-    // v2.36.0 — FilterBar Widget
-    pub const FilterBar = @import("widgets/filter_bar.zig").FilterBar;
-    pub const FilterTag = @import("widgets/filter_bar.zig").FilterTag;
-
-    // v2.37.0 — Pagination Widget
-    pub const Pagination = @import("widgets/pagination.zig").Pagination;
-
-    // v2.38.0 — KeyMap Widget
-    pub const KeyMap = @import("widgets/keymap.zig").KeyMap;
-    pub const KeyBinding = @import("widgets/keymap.zig").KeyBinding;
-    pub const KeySection = @import("widgets/keymap.zig").KeySection;
-
-    // v2.39.0 — NumberInput Widget
-    pub const NumberInput = @import("widgets/numberinput.zig").NumberInput;
-
-    // v2.40.0 — RangeSlider Widget
-    pub const RangeSlider = @import("widgets/rangeslider.zig").RangeSlider;
-    pub const FocusedHandle = @import("widgets/rangeslider.zig").FocusedHandle;
-
-    // v2.41.0 — ColorSwatch Widget
-    pub const ColorSwatch = @import("widgets/colorswatch.zig").ColorSwatch;
 
     // v2.42.0 — TreeTable Widget
     pub const TreeTableNode = @import("widgets/treetable.zig").TreeTableNode;
@@ -393,38 +301,11 @@ pub const widgets = struct {
     // v2.46.0 — Spinner Widget
     pub const Spinner = @import("widgets/spinner.zig").Spinner;
 
-    // v2.47.0 — DiffStat Widget
-    pub const DiffStat = @import("widgets/diffstat.zig").DiffStat;
-
-    // v2.48.0 — Marquee Widget
-    pub const Marquee = @import("widgets/marquee.zig").Marquee;
-
-    // v2.49.0 — Wizard Widget
-    pub const Wizard = @import("widgets/wizard.zig").Wizard;
-
-    // v2.50.0 — Carousel Widget
-    pub const Carousel = @import("widgets/carousel.zig").Carousel;
-
-    // v2.51.0 — CountdownTimer Widget
-    pub const CountdownTimer = @import("widgets/countdown_timer.zig").CountdownTimer;
-
-    // v2.52.0 — AnimatedBorder Widget
-    pub const AnimatedBorder = @import("widgets/animated_border.zig").AnimatedBorder;
-
-    // v2.54.0 — AnimatedText Widget
-    pub const AnimatedText = @import("widgets/animated_text.zig").AnimatedText;
-
-    // v2.55.0 — FlowText Widget
-    pub const FlowText = @import("widgets/flow_text.zig").FlowText;
-
     // v2.56.0 — MiniMap Widget
     pub const MiniMap = @import("widgets/minimap.zig").MiniMap;
 
     // v2.57.0 — RingMenu Widget
     pub const RingMenu = @import("widgets/ring_menu.zig").RingMenu;
-
-    // v2.58.0 — SplitText Widget
-    pub const SplitText = @import("widgets/split_text.zig").SplitText;
 
     // v2.59.0 — StopWatch Widget
     pub const StopWatch = @import("widgets/stopwatch.zig").StopWatch;
@@ -543,15 +424,7 @@ pub const widgets = struct {
     pub const BoxPlotSeries = box_plot.BoxPlotSeries;
     pub const FiveNumberSummary = box_plot.FiveNumberSummary;
 
-    // v2.92.0 — ToggleSwitch Widget
-    pub const ToggleSwitch = @import("widgets/toggle_switch.zig").ToggleSwitch;
-    pub const ToggleSwitchGroup = @import("widgets/toggle_switch.zig").ToggleSwitchGroup;
-
-    // v2.93.0 — CalendarHeatmap Widget
-    pub const calendar = @import("widgets/calendar.zig");
-
     // v2.96.0 — Rating Widget
-    pub const Rating = @import("widgets/rating.zig").Rating;
 };
 
 // Export commonly used types
@@ -566,13 +439,6 @@ pub const RichTextParser = richtext_parser.RichTextParser;
 pub const Buffer = buffer.Buffer;
 pub const Cell = buffer.Cell;
 pub const Rect = layout.Rect;
-
-// v2.40.0 — RangeSlider Widget (top-level export)
-pub const RangeSlider = @import("widgets/rangeslider.zig").RangeSlider;
-pub const FocusedHandle = @import("widgets/rangeslider.zig").FocusedHandle;
-
-// v2.41.0 — ColorSwatch Widget (top-level export)
-pub const ColorSwatch = @import("widgets/colorswatch.zig").ColorSwatch;
 
 // v2.42.0 — TreeTable Widget (top-level export)
 pub const TreeTableNode = @import("widgets/treetable.zig").TreeTableNode;
@@ -590,38 +456,11 @@ pub const KeyValueViewer = @import("widgets/keyvalue_viewer.zig").KeyValueViewer
 // v2.46.0 — Spinner Widget (top-level export)
 pub const Spinner = @import("widgets/spinner.zig").Spinner;
 
-// v2.47.0 — DiffStat Widget (top-level export)
-pub const DiffStat = @import("widgets/diffstat.zig").DiffStat;
-
-// v2.48.0 — Marquee Widget (top-level export)
-pub const Marquee = @import("widgets/marquee.zig").Marquee;
-
-// v2.49.0 — Wizard Widget (top-level export)
-pub const Wizard = @import("widgets/wizard.zig").Wizard;
-
-// v2.50.0 — Carousel Widget (top-level export)
-pub const Carousel = @import("widgets/carousel.zig").Carousel;
-
-// v2.51.0 — CountdownTimer Widget (top-level export)
-pub const CountdownTimer = @import("widgets/countdown_timer.zig").CountdownTimer;
-
-// v2.52.0 — AnimatedBorder Widget (top-level export)
-pub const AnimatedBorder = @import("widgets/animated_border.zig").AnimatedBorder;
-
-// v2.54.0 — AnimatedText Widget (top-level export)
-pub const AnimatedText = @import("widgets/animated_text.zig").AnimatedText;
-
-// v2.55.0 — FlowText Widget (top-level export)
-pub const FlowText = @import("widgets/flow_text.zig").FlowText;
-
 // v2.56.0 — MiniMap Widget (top-level export)
 pub const MiniMap = @import("widgets/minimap.zig").MiniMap;
 
 // v2.57.0 — RingMenu Widget (top-level export)
 pub const RingMenu = @import("widgets/ring_menu.zig").RingMenu;
-
-// v2.58.0 — SplitText Widget (top-level export)
-pub const SplitText = @import("widgets/split_text.zig").SplitText;
 
 // v2.59.0 — StopWatch Widget (top-level export)
 pub const StopWatch = @import("widgets/stopwatch.zig").StopWatch;
@@ -1316,7 +1155,6 @@ test "RenderHooks mixed null and non-null callbacks" {
 test {
     std.testing.refAllDecls(@This());
     // Pull in widget tests
-    _ = @import("widgets/accordion.zig");
     _ = @import("widgets/text_clip.zig");
     _ = @import("widgets/block.zig");
     _ = @import("widgets/paragraph.zig");
@@ -1334,16 +1172,9 @@ test {
     _ = @import("widgets/websocket.zig");
     _ = @import("widgets/metricspanel.zig");
     _ = @import("widgets/dialog.zig");
-    _ = @import("widgets/timeline.zig");
     _ = @import("widgets/scrollbar.zig");
-    _ = @import("widgets/keymap.zig");
-    _ = @import("widgets/filter_bar.zig");
     _ = @import("widgets/filebrowser.zig");
     _ = @import("widgets/debug.zig");
-    _ = @import("widgets/command_palette.zig");
-    _ = @import("widgets/command_bar.zig");
-    _ = @import("widgets/color_picker.zig");
-    _ = @import("widgets/breadcrumb.zig");
     _ = @import("widgets/statusbar.zig");
     _ = @import("widgets/popup.zig");
     _ = @import("widgets/scrollview.zig");
@@ -1354,11 +1185,8 @@ test {
     _ = @import("widgets/radio.zig");
     _ = @import("widgets/histogram.zig");
     _ = @import("widgets/input.zig");
-    _ = @import("widgets/autocomplete.zig");
     _ = @import("widgets/barchart.zig");
-    _ = @import("widgets/completion_popup.zig");
     _ = @import("widgets/configeditor.zig");
-    _ = @import("widgets/context_menu.zig");
     _ = @import("widgets/editable_table.zig");
     _ = @import("widgets/select.zig");
     _ = @import("widgets/tree.zig");
@@ -1368,13 +1196,11 @@ test {
     _ = @import("widgets/markdown.zig");
     _ = @import("widgets/httpclient.zig");
     _ = @import("widgets/menu.zig");
-    _ = @import("widgets/form.zig");
     _ = @import("widgets/metrics_dashboard.zig");
     _ = @import("widgets/profiler.zig");
     _ = @import("widgets/record_editor.zig");
     _ = @import("widgets/taskrunner.zig");
     _ = @import("widgets/terminal.zig");
     _ = @import("widgets/textarea.zig");
-    _ = @import("widgets/splitpane.zig");
     _ = @import("widgets/chunkedbuffer.zig");
 }

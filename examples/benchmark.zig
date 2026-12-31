@@ -22,7 +22,6 @@ const StatusBar = sailor.tui.widgets.StatusBar;
 // const TextArea = sailor.tui.widgets.TextArea; // Skipped: error set discard issue
 // const BarChart = sailor.tui.widgets.BarChart; // Skipped: setCell error
 // const LineChart = sailor.tui.widgets.LineChart; // Skipped: setCell error
-// const Calendar = sailor.tui.widgets.Calendar; // Skipped: API mismatch
 // const Menu = sailor.tui.widgets.Menu; // Skipped for now
 // const Dialog = sailor.tui.widgets.Dialog; // Skipped for now
 const Rect = sailor.tui.Rect;
@@ -257,7 +256,7 @@ fn benchStatusBarRender(allocator: std.mem.Allocator) !void {
 
 // fn benchTextAreaRender - Skipped: error set discard issue
 
-// Skipped: BarChart, LineChart, Calendar, Menu, Dialog (setCell error or API mismatches)
+// Skipped: BarChart, LineChart, Menu, Dialog (setCell error or API mismatches)
 
 pub fn main(init: std.process.Init) !void {
     const allocator = init.gpa;
@@ -297,5 +296,5 @@ pub fn main(init: std.process.Init) !void {
     std.debug.print("\n✅ Core widget benchmarks complete!\n", .{});
     std.debug.print("📊 Total widgets benchmarked: 12 core widgets\n", .{});
     std.debug.print("⚠️  Note: Advanced widgets skipped due to source file compilation issues\n", .{});
-    std.debug.print("         (Tree/TextArea/BarChart/LineChart/Calendar - to be fixed in separate session)\n", .{});
+    std.debug.print("         (Tree/TextArea/BarChart/LineChart - to be fixed in separate session)\n", .{});
 }

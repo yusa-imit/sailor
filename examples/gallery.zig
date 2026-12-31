@@ -58,8 +58,7 @@ pub fn main(init: std.process.Init) !void {
         \\  • Grid       — CSS Grid-inspired 2D layout
         \\  • Overlay    — Z-index system for layered widgets
         \\
-        \\INPUT & FORMS (v1.4.0)
-        \\  • Form       — Field collection with validation
+        \\INPUT (v1.4.0)
         \\  • Select     — Dropdown selection widget
         \\  • Checkbox   — Boolean toggle widgets
         \\  • RadioGroup — Mutually exclusive selection
@@ -80,7 +79,6 @@ pub fn main(init: std.process.Init) !void {
         \\  • WidgetDebugger — Widget tree inspector
         \\  • PerformanceProfiler — Frame timing & memory stats
         \\  • ThemeEditor — Live theme customization
-        \\  • CompletionPopup — REPL tab completion
         \\
         \\TOTAL: 40+ widgets across 7 categories
         \\Tests: 827+ passing | Cross-platform: Linux, macOS, Windows

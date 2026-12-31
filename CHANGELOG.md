@@ -15,6 +15,13 @@ sailor gets smaller: what no program uses goes, see
   `DonutChart`, `ErrorBarChart`, `GanttChart` of `gantt_chart`, `Heatmap`, `IcicleChart`,
   `MosaicPlot`, `ParallelCoordinates`, `ParetoChart`, `PieChart`, `ProgressRing`, `RidgelinePlot`,
   `SlopeChart` and `WordCloud`.
+- 38 widgets for decoration, input and commands: `Accordion`, `AnimatedBorder`, `AnimatedText`,
+  `Autocomplete`, `Breadcrumb`, `Calendar`, `Carousel`, `ColorPicker`, `ColorSwatch`, `CommandBar`,
+  `CommandPalette`, `CompletionPopup`, `ContextMenu`, `CountdownTimer`, `DagWidget`, `DiffStat`,
+  `FilterBar`, `FlowText`, both `Form`s, `KeyMap`, `DashboardLayout`, `MasterDetail`, `Marquee`,
+  `NumberInput`, `Pagination`, the widget `ParticleSystem`, `Pipeline`, `RangeSlider`, `Rating`,
+  `SplitText`, `SplitPane`, `StatusGrid`, `Stepper`, `Timeline`, `ToastManager`, `ToggleSwitch` and
+  `Wizard`; and `fuzzy`.
 
 ## [4.0.0] - 2026-12-24
 

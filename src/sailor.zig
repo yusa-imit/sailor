@@ -256,13 +256,6 @@ pub const BoxPlotSeries = tui.widgets.BoxPlotSeries;
 pub const FiveNumberSummary = tui.widgets.FiveNumberSummary;
 pub const box_plot = tui.widgets.box_plot;
 
-// v2.92.0 — ToggleSwitch Widget
-pub const ToggleSwitch = tui.widgets.ToggleSwitch;
-pub const ToggleSwitchGroup = tui.widgets.ToggleSwitchGroup;
-
-// v2.96.0 — Rating Widget
-pub const Rating = tui.widgets.Rating;
-
 pub const Viewport = tui.viewport.Viewport;
 pub const VirtualRenderer = tui.virtual.VirtualRenderer;
 pub const IncrementalLayout = tui.incremental_layout.IncrementalLayout;
@@ -288,9 +281,6 @@ pub const state_persist = @import("state_persist.zig");
 
 // v2.13.0 — Reactive Widgets
 pub const reactive = @import("tui/widgets/reactive.zig");
-
-// v2.14.0 — Fuzzy Search & Command Palette
-pub const fuzzy = @import("fuzzy.zig");
 
 // v2.20.0 — App Screen Manager
 pub const ScreenHandle = @import("tui/screen.zig").ScreenHandle;

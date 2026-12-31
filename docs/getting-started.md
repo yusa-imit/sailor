@@ -377,7 +377,7 @@ fn drawUI(frame: *sailor.tui.Frame) !void {
 
 ### Widget System
 
-sailor includes 30+ built-in widgets:
+sailor has the common widgets:
 
 **Core Widgets**:
 - `Block` — Container with borders and title
@@ -400,14 +400,7 @@ sailor includes 30+ built-in widgets:
 
 **Interactive Widgets**:
 - `Menu` — Keyboard-navigable menu
-- `Calendar` — Date picker
-- `FileBrowser` — File system navigator
 - `Select`, `Checkbox`, `Radio` — Form inputs
-- `Autocomplete` — Type-ahead completion
-
-**Editor Widgets**:
-- `Editor` — Syntax-highlighted code editor
-- `RichText` — Rich text input with formatting
 
 See `examples/` directory for complete working examples.
 
