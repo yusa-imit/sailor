@@ -79,7 +79,7 @@ test "wide text: notification" {
     const icon = notification.level.icon();
     var bytes: [4]u8 = undefined;
     const length = try std.unicode.utf8Encode(icon, &bytes);
-    const row = try std.mem.concat(gpa, u8, &.{ "│", bytes[0..length], " 저장했다..│" });
+    const row = try std.mem.concat(gpa, u8, &.{ "│", bytes[0..length], " 저장했다  │" });
     defer gpa.free(row);
     try expectDrawn(notification, 14, &.{ "┌─알림───────┐", row, "└────────────┘" });
 }
@@ -157,18 +157,18 @@ test "wide text: tooltip" {
     tooltip.target_area = .{ .x = 0, .y = 0, .width = 1, .height = 1 };
     var buffer = try Buffer.init(gpa, 8, 2);
     defer buffer.deinit();
-    tooltip.render(buffer, .{ .x = 0, .y = 0, .width = 8, .height = 2 });
+    tooltip.render(&buffer, .{ .x = 0, .y = 0, .width = 8, .height = 2 });
     try expectRows(buffer, &.{ "        ", "설명    " });
 }
 
 test "wide text: popup" {
     var popup = widgets.Popup.init("가나다\n라");
     popup.setSize(100, 100);
-    try expectDrawn(popup, 9, &.{ "┌───────┐", "│가나다.│", "│라.....│", "└───────┘" });
+    try expectDrawn(popup, 9, &.{ "┌───────┐", "│가나다 │", "│라     │", "└───────┘" });
     var small = widgets.Popup.init("가나다 라");
     small.borders = .none;
     small.setSize(100, 100);
-    try expectDrawn(small, 5, &.{ "가나.", "다 라" });
+    try expectDrawn(small, 5, &.{ "가나 ", "다 라" });
 }
 
 test "wide text: the names in a line chart" {

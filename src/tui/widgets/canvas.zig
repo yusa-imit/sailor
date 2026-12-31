@@ -28,7 +28,7 @@ const line_iter_mod = @import("../line_iter.zig");
 /// };
 /// for (data) |pt| canvas.setDot(pt.x, pt.y);
 ///
-/// try canvas.render(&buf, area);
+/// canvas.render(&buf, area);
 /// ```
 ///
 /// Example: Drawing shapes with Block integration
@@ -50,7 +50,7 @@ const line_iter_mod = @import("../line_iter.zig");
 /// canvas.fillRect(24, 14, 3, 3);           // Right eye
 /// canvas.drawLine(14, 26, 26, 26);         // Smile
 ///
-/// try canvas.render(&buf, inner);
+/// canvas.render(&buf, inner);
 /// ```
 pub const Canvas = struct {
     /// Braille dot buffer (width * height in dots, not cells)
@@ -198,7 +198,7 @@ pub const Canvas = struct {
     }
 
     /// Render the canvas to the buffer
-    pub fn render(self: Canvas, buf: *Buffer, area: Rect) !void {
+    pub fn render(self: Canvas, buf: *Buffer, area: Rect) void {
         if (area.width == 0 or area.height == 0) return;
 
         // Each cell contains 2x4 Braille dots
@@ -558,7 +558,7 @@ test "canvas: render maps dots 1 and 4 of a cell to Braille 0x2809" {
 
     var buf = try Buffer.init(allocator, 5, 3);
     defer buf.deinit();
-    try canvas.render(&buf, area);
+    canvas.render(&buf, area);
 
     try std.testing.expectEqual(@as(u21, 0x2809), buf.getConst(0, 0).?.char);
     // Every other cell is the empty Braille glyph.
@@ -593,7 +593,7 @@ test "canvas: render maps each of the eight dots to its Braille bit" {
 
         var buf = try Buffer.init(allocator, 1, 1);
         defer buf.deinit();
-        try canvas.render(&buf, area);
+        canvas.render(&buf, area);
 
         try std.testing.expectEqual(@as(u21, 0x2800) + c.bit, buf.getConst(0, 0).?.char);
     }
@@ -609,7 +609,7 @@ test "canvas: render of a fully filled canvas is the full Braille glyph" {
 
     var buf = try Buffer.init(allocator, 2, 2);
     defer buf.deinit();
-    try canvas.render(&buf, area);
+    canvas.render(&buf, area);
 
     try std.testing.expectEqual(@as(usize, 4), buf.cells.len);
     for (buf.cells) |cell| try std.testing.expectEqual(@as(u21, 0x28FF), cell.char);
@@ -625,7 +625,7 @@ test "canvas: render of a diagonal line matches the reference per-cell pattern" 
 
     var buf = try Buffer.init(allocator, 3, 2);
     defer buf.deinit();
-    try canvas.render(&buf, area);
+    canvas.render(&buf, area);
 
     var nonempty: usize = 0;
     for (0..2) |row| {
@@ -653,7 +653,7 @@ test "canvas: render honors area offset, style, and clips to the buffer" {
 
     var buf = try Buffer.init(allocator, 6, 3);
     defer buf.deinit();
-    try canvas.render(&buf, area);
+    canvas.render(&buf, area);
 
     const hit = buf.getConst(2, 1).?;
     try std.testing.expectEqual(@as(u21, 0x2801), hit.char);
@@ -672,7 +672,7 @@ test "canvas: render honors area offset, style, and clips to the buffer" {
     // A buffer smaller than the area clips silently.
     var small = try Buffer.init(allocator, 1, 1);
     defer small.deinit();
-    try canvas.render(&small, area);
+    canvas.render(&small, area);
     try std.testing.expectEqual(@as(u21, ' '), small.getConst(0, 0).?.char);
 }
 
@@ -684,8 +684,8 @@ test "canvas: render into a zero-sized area leaves the buffer untouched" {
 
     var buf = try Buffer.init(allocator, 2, 2);
     defer buf.deinit();
-    try canvas.render(&buf, Rect{ .x = 0, .y = 0, .width = 0, .height = 2 });
-    try canvas.render(&buf, Rect{ .x = 0, .y = 0, .width = 2, .height = 0 });
+    canvas.render(&buf, Rect{ .x = 0, .y = 0, .width = 0, .height = 2 });
+    canvas.render(&buf, Rect{ .x = 0, .y = 0, .width = 2, .height = 0 });
 
     for (buf.cells) |cell| try std.testing.expectEqual(@as(u21, ' '), cell.char);
 }
@@ -701,7 +701,7 @@ test "canvas: render after clear returns every cell to empty Braille" {
 
     var buf = try Buffer.init(allocator, 2, 2);
     defer buf.deinit();
-    try canvas.render(&buf, area);
+    canvas.render(&buf, area);
 
     for (buf.cells) |cell| try std.testing.expectEqual(@as(u21, 0x2800), cell.char);
 }

@@ -140,7 +140,7 @@ test "Popup and Dialog wrap their text, and grow with it" {
     defer buffer.deinit();
     const area: Rect = .{ .x = 0, .y = 0, .width = 16, .height = 9 };
     const popup = sailor.tui.widgets.Popup.init("한글은 두칸이다\nand more");
-    try popup.render(&buffer, area);
+    popup.render(&buffer, area);
     try expectShown(buffer, &.{ "한글은", "두칸이다", "and more", "┘" });
     buffer.clear();
     var dialog = sailor.tui.widgets.Dialog.init("제목", "한글은 두 칸이다", &.{"예"});

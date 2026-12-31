@@ -28,7 +28,7 @@ const measureText = @import("../text_measure.zig").measureText;
 /// popup.setPosition(100, 0); // Top-right corner
 /// popup.setSize(30, 8);
 ///
-/// try popup.render(&buf, area);
+/// popup.render(&buf, area);
 /// ```
 ///
 /// Example: Centered tooltip
@@ -39,7 +39,7 @@ const measureText = @import("../text_measure.zig").measureText;
 /// tooltip.borders = Borders.none;
 /// tooltip.style = Style{ .fg = .{ .indexed = 11 } }; // Yellow
 ///
-/// try tooltip.render(&buf, area);
+/// tooltip.render(&buf, area);
 /// ```
 ///
 /// Example: Detail view as percentage of screen
@@ -50,7 +50,7 @@ const measureText = @import("../text_measure.zig").measureText;
 /// popup.setSize(80, 60); // 80% width, 60% height
 /// popup.setPosition(50, 50);
 ///
-/// try popup.render(&buf, area);
+/// popup.render(&buf, area);
 /// ```
 pub const Popup = struct {
     /// Content to display in the popup
@@ -148,16 +148,18 @@ pub const Popup = struct {
     }
 
     /// Render the popup
-    pub fn render(self: Popup, buf: *Buffer, parent_area: Rect) !void {
+    pub fn render(self: Popup, buf: *Buffer, parent_area: Rect) void {
         if (parent_area.width == 0 or parent_area.height == 0) return;
 
         const area = self.calculateArea(parent_area);
         if (area.width == 0 or area.height == 0) return;
+        buf.fill(area, ' ', .{ .bg = self.style.bg });
 
         // Draw border
         var block = Block{
             .borders = self.borders,
             .border_style = self.style,
+            .title_style = self.style,
             .title = self.title orelse "",
         };
         block.render(buf, area);
@@ -345,7 +347,7 @@ test "Popup.render draws a bordered box and content at the computed area" {
     var buf = try Buffer.init(testing.allocator, 60, 20);
     defer buf.deinit();
     const parent = rect(0, 0, 60, 20);
-    try popup.render(&buf, parent);
+    popup.render(&buf, parent);
     buf.check_invariants();
 
     // Area is (15, 5, 30, 10): corners at (15,5) .. (44,14).
@@ -377,7 +379,7 @@ test "Popup.render draws the title in the top border" {
 
     var buf = try Buffer.init(testing.allocator, 60, 20);
     defer buf.deinit();
-    try popup.render(&buf, rect(0, 0, 60, 20));
+    popup.render(&buf, rect(0, 0, 60, 20));
 
     // Popup area is (15, 5, 30, 10); title sits one cell right of the top-left corner.
     try testing.expectEqual(@as(u21, '┌'), buf.getChar(15, 5));
@@ -393,7 +395,7 @@ test "Popup.render splits content on newlines" {
 
     var buf = try Buffer.init(testing.allocator, 60, 20);
     defer buf.deinit();
-    try popup.render(&buf, rect(0, 0, 60, 20));
+    popup.render(&buf, rect(0, 0, 60, 20));
 
     try expectRow(buf, 16, 6, "Line 1");
     try expectRow(buf, 16, 7, "Line 2");
@@ -409,7 +411,7 @@ test "Popup.render wraps long lines at the inner width and drops overflow" {
 
     var buf = try Buffer.init(testing.allocator, 20, 10);
     defer buf.deinit();
-    try popup.render(&buf, rect(0, 0, 20, 10));
+    popup.render(&buf, rect(0, 0, 20, 10));
 
     try expectRow(buf, 6, 4, "ABCDEFGH");
     try expectRow(buf, 6, 5, "IJKLMNOP");
@@ -429,7 +431,7 @@ test "Popup.render drops lines beyond the inner height" {
 
     var buf = try Buffer.init(testing.allocator, 20, 10);
     defer buf.deinit();
-    try popup.render(&buf, rect(0, 0, 20, 10)); // inner is (6, 4, 8, 3)
+    popup.render(&buf, rect(0, 0, 20, 10)); // inner is (6, 4, 8, 3)
 
     try expectRow(buf, 6, 4, "a");
     try expectRow(buf, 6, 5, "b");
@@ -446,7 +448,7 @@ test "Popup.render without borders puts content at the popup origin" {
 
     var buf = try Buffer.init(testing.allocator, 20, 10);
     defer buf.deinit();
-    try popup.render(&buf, rect(0, 0, 20, 10)); // popup area (5, 3, 10, 5)
+    popup.render(&buf, rect(0, 0, 20, 10)); // popup area (5, 3, 10, 5)
 
     try expectRow(buf, 5, 3, "Press     "); // wrapped at width 10
     try expectRow(buf, 5, 4, "Enter");
@@ -462,7 +464,7 @@ test "Popup.render applies the style to border and content cells" {
 
     var buf = try Buffer.init(testing.allocator, 20, 10);
     defer buf.deinit();
-    try popup.render(&buf, rect(0, 0, 20, 10));
+    popup.render(&buf, rect(0, 0, 20, 10));
 
     try testing.expect(std.meta.eql(style, buf.getStyle(5, 3))); // corner
     try testing.expect(std.meta.eql(style, buf.getStyle(6, 4))); // 'H'
@@ -475,11 +477,11 @@ test "Popup.render with an empty parent leaves the buffer untouched" {
 
     var buf = try Buffer.init(testing.allocator, 10, 10);
     defer buf.deinit();
-    try popup.render(&buf, rect(0, 0, 0, 0));
+    popup.render(&buf, rect(0, 0, 0, 0));
     try expectBlank(buf);
 
-    try popup.render(&buf, rect(0, 0, 0, 10));
-    try popup.render(&buf, rect(0, 0, 10, 0));
+    popup.render(&buf, rect(0, 0, 0, 10));
+    popup.render(&buf, rect(0, 0, 10, 0));
     try expectBlank(buf);
 }
 
@@ -489,7 +491,7 @@ test "Popup.render rounding to a zero-sized popup draws nothing" {
 
     var buf = try Buffer.init(testing.allocator, 10, 10);
     defer buf.deinit();
-    try popup.render(&buf, rect(0, 0, 10, 10));
+    popup.render(&buf, rect(0, 0, 10, 10));
 
     try expectBlank(buf);
 }
@@ -500,7 +502,7 @@ test "Popup.render too small for content draws borders only" {
 
     var buf = try Buffer.init(testing.allocator, 10, 10);
     defer buf.deinit();
-    try popup.render(&buf, rect(0, 0, 10, 10));
+    popup.render(&buf, rect(0, 0, 10, 10));
 
     try testing.expectEqual(@as(u21, '┌'), buf.getChar(4, 4));
     try testing.expectEqual(@as(u21, '┐'), buf.getChar(5, 4));
@@ -516,7 +518,7 @@ test "Popup.render larger than parent is clamped to the parent bounds" {
     var buf = try Buffer.init(testing.allocator, 40, 20);
     defer buf.deinit();
     const parent = rect(0, 0, 40, 20);
-    try popup.render(&buf, parent);
+    popup.render(&buf, parent);
 
     try testing.expectEqual(parent, popup.calculateArea(parent));
     try testing.expectEqual(@as(u21, '┌'), buf.getChar(0, 0));
@@ -535,7 +537,7 @@ test "Popup.render into an offset parent leaves cells outside the parent blank" 
     var buf = try Buffer.init(testing.allocator, 40, 20);
     defer buf.deinit();
     // Parent (10, 5, 20, 10): popup 10x5 at x = 10+10-5 = 15, y = 5+5-2 = 8.
-    try popup.render(&buf, rect(10, 5, 20, 10));
+    popup.render(&buf, rect(10, 5, 20, 10));
 
     try testing.expectEqual(@as(u21, '┌'), buf.getChar(15, 8));
     try expectRow(buf, 16, 9, "ok");
@@ -549,7 +551,7 @@ test "Popup.render clips silently when the buffer is smaller than the parent" {
 
     var buf = try Buffer.init(testing.allocator, 6, 4);
     defer buf.deinit();
-    try popup.render(&buf, rect(0, 0, 20, 10));
+    popup.render(&buf, rect(0, 0, 20, 10));
     buf.check_invariants();
 
     try testing.expectEqual(@as(u21, '┌'), buf.getChar(0, 0));

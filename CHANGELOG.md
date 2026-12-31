@@ -65,6 +65,9 @@ sailor gets smaller: what no program uses goes, see
 - `tui.input.Decoder` takes the place of `async_loop.decodeEventBytes`.
 - `Paragraph` wraps. `wrap` was `.word` before, but had no effect. `.wrap = .none` cuts lines off as
   before. `scroll` counts the rows that are seen, and `rowCount` says how many there are.
+- **Breaking**: all widgets are drawn in the same way. `render` of `Popup`, `Notification` and
+  `Canvas` returned an error that never came, and `Tooltip` took the buffer by value.
+- The title of a `Popup`, `Dialog` and `Notification` has the style of its border.
 - `Popup` breaks its text between words, and `Dialog` gets as wide and as high as its message needs.
 - A byte that is no UTF-8 shows as `U+FFFD`. It showed as a character of Latin-1, or as a space.
 
@@ -107,6 +110,8 @@ sailor gets smaller: what no program uses goes, see
   takes letters of any script, several keys that come together, and a paste in pieces, and moves the
   cursor by characters and cells. The terminal is in raw mode only while a line is read.
 - `term.RawMode` keeps what was typed before it begins, and a `read` waits for a byte in it.
+- `Popup`, `Dialog`, `Notification` and `Tooltip` clear their place, and give it their background
+  color. What stood behind them showed between their words and in their empty rows.
 - What is drawn over half of a wide character, as the border of a popup, is seen.
 
 ## [4.0.0] - 2026-12-24

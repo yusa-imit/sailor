@@ -227,11 +227,9 @@ pub const Tooltip = struct {
     }
 
     /// Render tooltip to buffer
-    pub fn render(self: Tooltip, buf: Buffer, area: Rect) void {
+    pub fn render(self: Tooltip, buf: *Buffer, area: Rect) void {
         if (!self.visible) return;
         if (area.width == 0 or area.height == 0) return;
-
-        var buf_mut = buf;
 
         // Fade-in: blend styles toward their target color based on current alpha. At
         // alpha >= 1.0 (fade disabled or complete) these are identical to self.style/
@@ -243,23 +241,24 @@ pub const Tooltip = struct {
         // Calculate tooltip size and position
         const tooltip_area = self.calculateArea(area);
         if (tooltip_area.width == 0 or tooltip_area.height == 0) return;
+        buf.fill(tooltip_area, ' ', .{ .bg = content_style.bg });
 
         // Render block wrapper if present
         var inner_area = tooltip_area;
         if (self.block) |blk| {
             const faded_block = blk.withBorderStyle(border_style);
-            faded_block.render(&buf_mut, tooltip_area);
+            faded_block.render(buf, tooltip_area);
             inner_area = faded_block.inner(tooltip_area);
             if (inner_area.width == 0 or inner_area.height == 0) return;
         }
 
         // Render content
         const x = inner_area.x;
-        _ = buf_mut.drawText(x, inner_area.y, self.content, content_style, inner_area.width);
+        _ = buf.drawText(x, inner_area.y, self.content, content_style, inner_area.width);
 
         // Render arrow if enabled
         if (self.show_arrow) {
-            self.renderArrow(&buf_mut, tooltip_area, border_style);
+            self.renderArrow(buf, tooltip_area, border_style);
         }
     }
 
@@ -580,7 +579,7 @@ test "Tooltip.render hidden tooltip doesn't render" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Should not render anything (no crash, no visible output)
     // Check that buffer remains empty
@@ -597,7 +596,7 @@ test "Tooltip.render visible tooltip renders content" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Should render content above target (auto position with space above)
     // Check first character of content
@@ -615,7 +614,7 @@ test "Tooltip.render position above renders above target" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Tooltip should render above target (y < 10)
     // Check content appears above
@@ -632,7 +631,7 @@ test "Tooltip.render position below renders below target" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Tooltip should render below target (y = 10 + 2 = 12)
     try std.testing.expectEqual(@as(u21, 'B'), buf.getChar(10, 12));
@@ -648,7 +647,7 @@ test "Tooltip.render position left renders left of target" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Tooltip should render left of target (x < 20)
     try std.testing.expectEqual(@as(u21, 'L'), buf.getChar(16, 10));
@@ -664,7 +663,7 @@ test "Tooltip.render position right renders right of target" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Tooltip should render right of target (x = 10 + 5 = 15)
     try std.testing.expectEqual(@as(u21, 'R'), buf.getChar(15, 10));
@@ -680,7 +679,7 @@ test "Tooltip.render position auto chooses above with space" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // With space above (y=10), should choose above
     try std.testing.expectEqual(@as(u21, 'A'), buf.getChar(10, 9));
@@ -696,7 +695,7 @@ test "Tooltip.render position auto chooses below when no space above" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // No space above (y=0), should choose below
     try std.testing.expectEqual(@as(u21, 'A'), buf.getChar(10, 2));
@@ -712,7 +711,7 @@ test "Tooltip.render auto respects top boundary" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Target at top (y=0), should render below instead
     try std.testing.expectEqual(@as(u21, 'T'), buf.getChar(10, 2));
@@ -728,7 +727,7 @@ test "Tooltip.render auto respects bottom boundary" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Target near bottom (y=22), should render above
     try std.testing.expectEqual(@as(u21, 'B'), buf.getChar(10, 21));
@@ -744,7 +743,7 @@ test "Tooltip.render auto respects left boundary" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Target at left edge (x=0), should render above (sufficient space)
     try std.testing.expectEqual(@as(u21, 'L'), buf.getChar(0, 9));
@@ -760,7 +759,7 @@ test "Tooltip.render auto respects right boundary" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Target near right edge (x=75), should render above (sufficient space)
     try std.testing.expectEqual(@as(u21, 'R'), buf.getChar(75, 9));
@@ -776,7 +775,7 @@ test "Tooltip.render arrow renders for above position" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Arrow should be ▼ for above position, at y=10 (below tooltip)
     try std.testing.expectEqual(@as(u21, '▼'), buf.getChar(12, 10));
@@ -792,7 +791,7 @@ test "Tooltip.render arrow renders for below position" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Arrow should be ▲ for below position, at y=11 (above tooltip at y=12)
     try std.testing.expectEqual(@as(u21, '▲'), buf.getChar(12, 11));
@@ -808,7 +807,7 @@ test "Tooltip.render arrow renders for left position" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Arrow should be ▶ for left position, at x=20 (right of tooltip)
     try std.testing.expectEqual(@as(u21, '▶'), buf.getChar(20, 10));
@@ -824,7 +823,7 @@ test "Tooltip.render arrow renders for right position" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Arrow should be ◀ for right position, at x=14 (left of tooltip at x=15)
     try std.testing.expectEqual(@as(u21, '◀'), buf.getChar(14, 10));
@@ -840,7 +839,7 @@ test "Tooltip.render arrow disabled doesn't render" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Arrow should not be rendered - check that position has space, not arrow
     try std.testing.expectEqual(@as(u21, ' '), buf.getChar(12, 10));
@@ -858,7 +857,7 @@ test "Tooltip.render style applies to content" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Check style is applied
     const style = buf.getStyle(10, 12);
@@ -878,7 +877,7 @@ test "Tooltip.render border renders when block is set" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // With block borders, the border occupies outer cells, content is indented
     // Don't check exact border characters, just verify rendering doesn't crash
@@ -896,7 +895,7 @@ test "Tooltip.render empty content edge case" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Should handle empty content gracefully - no crash is success
     // Verify buffer is still valid
@@ -914,7 +913,7 @@ test "Tooltip.render zero dimension area edge case" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 0, .height = 0 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Should not crash with zero area - render returns early
     // Verify buffer unchanged at target position
@@ -932,7 +931,7 @@ test "Tooltip.render very long content" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Should truncate to max width (100 chars as per calculateArea)
     // Verify first char renders
@@ -951,7 +950,7 @@ test "Tooltip.render single character content" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Should render single character
     try std.testing.expectEqual(@as(u21, 'X'), buf.getChar(10, 12));
@@ -967,7 +966,7 @@ test "Tooltip.render unicode content emoji" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Should render emoji correctly - verify content appears
     // Check for space after emoji
@@ -984,7 +983,7 @@ test "Tooltip.render unicode content CJK" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Should render CJK characters correctly - verify first character
     try std.testing.expectEqual(@as(u21, '你'), buf.getChar(10, 12));
@@ -1000,7 +999,7 @@ test "Tooltip.render target area larger than terminal" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Should handle out-of-bounds target gracefully - nothing renders
     // Buffer should remain empty at origin
@@ -1018,7 +1017,7 @@ test "Tooltip.render tooltip larger than terminal" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 20, .height = 5 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Should clip to terminal bounds - verify no overflow
     try std.testing.expect(buf.width == 20);
@@ -1035,7 +1034,7 @@ test "Tooltip.render corner case top left" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Should position tooltip below (no space above)
     try std.testing.expectEqual(@as(u21, 'C'), buf.getChar(0, 1));
@@ -1051,7 +1050,7 @@ test "Tooltip.render corner case top right" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Should position below (no space above)
     try std.testing.expectEqual(@as(u21, 'C'), buf.getChar(77, 1));
@@ -1067,7 +1066,7 @@ test "Tooltip.render corner case bottom left" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Should choose above position (sufficient space)
     try std.testing.expectEqual(@as(u21, 'C'), buf.getChar(0, 22));
@@ -1083,7 +1082,7 @@ test "Tooltip.render corner case bottom right" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Should position above (sufficient space)
     try std.testing.expectEqual(@as(u21, 'C'), buf.getChar(77, 22));
@@ -1099,7 +1098,7 @@ test "Tooltip.render no memory leaks" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Should not leak memory (testing allocator will catch leaks)
 }
@@ -1916,7 +1915,7 @@ test "Tooltip.render with fade_in_ticks 0 (disabled) preserves original style ex
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Content is rendered at position (10, 12)
     const style = buf.getStyle(10, 12);
@@ -1938,7 +1937,7 @@ test "Tooltip.render mid-fade blends rgb foreground color correctly" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // At alpha = 0.5: round(200*0.5)=100, round(100*0.5)=50, round(50*0.5)=25
     const style = buf.getStyle(10, 12);
@@ -1959,7 +1958,7 @@ test "Tooltip.render mid-fade with named color renders full color (unblendable)"
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // Named colors don't blend — should remain .bright_yellow
     const style = buf.getStyle(10, 12);
@@ -1980,7 +1979,7 @@ test "Tooltip.render at alpha 0.0 (immediately after show) blends to black" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // At alpha = 0.0: all channels blend to 0 (black)
     const style = buf.getStyle(10, 12);
@@ -2003,7 +2002,7 @@ test "Tooltip.render once fully faded in returns exact original rgb color" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     const style = buf.getStyle(10, 12);
     try std.testing.expectEqual(original_color, style.fg.?);
@@ -2027,7 +2026,7 @@ test "Tooltip.render border style also fades during mid-fade" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // The border will be rendered by the Block at top-left of tooltip area (10, 12)
     // Original RGB(200, 100, 50) blended at alpha = 0.5:
@@ -2057,7 +2056,7 @@ test "Tooltip.render arrow style also fades" {
     defer buf.deinit();
 
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
 
     // The arrow should be rendered with blended border_style
     // For .position = .below:
@@ -2086,13 +2085,13 @@ test "Tooltip.render does not mutate fade_ticks_elapsed (const self method)" {
     const area = Rect{ .x = 0, .y = 0, .width = 80, .height = 24 };
 
     // Call render multiple times without ticking
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
     try std.testing.expectEqual(@as(u32, 1), tooltip.fade_ticks_elapsed);
 
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
     try std.testing.expectEqual(@as(u32, 1), tooltip.fade_ticks_elapsed);
 
-    tooltip.render(buf, area);
+    tooltip.render(&buf, area);
     try std.testing.expectEqual(@as(u32, 1), tooltip.fade_ticks_elapsed);
 
     // Alpha should remain unchanged

@@ -175,12 +175,10 @@ pub const Buffer = struct {
         maybe(area.x >= col_end); // Area may lie wholly right of the buffer.
         var row = area.y;
         while (row < row_end) : (row += 1) {
-            var col = area.x;
-            while (col < col_end) : (col += 1) {
-                // Direct array access - bounds already checked in loop condition
-                const idx = @as(usize, row) * @as(usize, self.width) + @as(usize, col);
-                self.cells[idx] = cell;
-            }
+            if (area.x >= col_end) break;
+            const cells = self.cells[@as(usize, row) * self.width ..][0..self.width];
+            if (area.x > 0 and isWide(cells[area.x - 1])) cells[area.x - 1].char = ' ';
+            @memset(cells[area.x..col_end], cell);
         }
     }
 
