@@ -7,8 +7,6 @@ const sailor = @import("sailor");
 
 // Import modules from sailor
 const mouse = sailor.tui.mouse;
-const touch = sailor.tui.touch;
-const gamepad = sailor.tui.gamepad;
 const layout = sailor.tui.layout;
 const unicode = sailor.unicode;
 
@@ -79,108 +77,6 @@ test "mouse DoubleClickDetector - zero threshold distance" {
     _ = detector.checkDoubleClick(event1, 1000);
     const is_double = detector.checkDoubleClick(event2, 1100);
     try testing.expect(!is_double); // Should reject even 1 pixel movement
-}
-
-// ============================================================================
-// Touch Edge Cases
-// ============================================================================
-
-test "touch point creation - boundaries" {
-    const p1 = touch.TouchPoint.init(0, 0, 0);
-    try testing.expectEqual(@as(u32, 0), p1.id);
-    try testing.expectEqual(@as(u16, 0), p1.x);
-    try testing.expectEqual(@as(u16, 0), p1.y);
-
-    const p2 = touch.TouchPoint.init(std.math.maxInt(u32), std.math.maxInt(u16), std.math.maxInt(u16));
-    try testing.expectEqual(@as(u32, std.math.maxInt(u32)), p2.id);
-}
-
-test "touch tracker - maximum touches" {
-    var tracker = touch.TouchTracker.init();
-
-    // Add maximum number of touch points
-    var i: u32 = 0;
-    while (i < 10) : (i += 1) {
-        const point = touch.TouchPoint.init(i, @intCast(i * 10), @intCast(i * 10));
-        tracker.touchDown(point, 1000);
-    }
-
-    // Should handle maximum touches without overflow
-    try testing.expectEqual(@as(usize, 10), tracker.active_count);
-}
-
-test "touch tracker - tap detection timing" {
-    var tracker = touch.TouchTracker.init();
-
-    const point = touch.TouchPoint.init(1, 100, 100);
-    tracker.touchDown(point, 1000);
-
-    // Quick release should detect tap or return null
-    const gesture = tracker.touchUp(point, 1050); // 50ms later
-    // Gesture is optional, so check if it exists
-    if (gesture) |g| {
-        try testing.expect(g == .tap);
-    }
-}
-
-test "touch tracker - long press threshold" {
-    var tracker = touch.TouchTracker.init();
-
-    const point = touch.TouchPoint.init(1, 100, 100);
-    tracker.touchDown(point, 1000);
-
-    // Release after long time
-    const gesture = tracker.touchUp(point, 2000); // 1000ms later
-    // Gesture detection is implementation-defined
-    _ = gesture; // May or may not return a gesture
-}
-
-// ============================================================================
-// Gamepad Edge Cases
-// ============================================================================
-
-test "gamepad analog stick - maximum values" {
-    const event = gamepad.GamepadEvent{
-        .event_type = .analog_move,
-        .gamepad_id = 0,
-        .left_stick = .{ .x = 1.0, .y = 1.0 }, // Maximum values
-        .right_stick = .{ .x = -1.0, .y = -1.0 }, // Maximum negative
-    };
-
-    try testing.expectEqual(@as(f32, 1.0), event.left_stick.x);
-    try testing.expectEqual(@as(f32, -1.0), event.right_stick.x);
-}
-
-test "gamepad analog stick - zero (dead zone)" {
-    const event = gamepad.GamepadEvent{
-        .event_type = .analog_move,
-        .gamepad_id = 0,
-        .left_stick = .{ .x = 0.0, .y = 0.0 },
-    };
-
-    try testing.expectEqual(@as(f32, 0.0), event.left_stick.x);
-    try testing.expectEqual(@as(f32, 0.0), event.left_stick.y);
-}
-
-test "gamepad maximum gamepad_id" {
-    const event = gamepad.GamepadEvent.buttonPress(testing.io, 255, .a); // Maximum u8
-    try testing.expectEqual(@as(u8, 255), event.gamepad_id);
-}
-
-test "gamepad button press - all buttons" {
-    // Test that all button types can be created
-    // Using fully qualified path since GamepadButton is not directly exported
-    const Button = @TypeOf(gamepad.GamepadEvent.buttonPress(testing.io, 0, .a).button.?);
-    _ = Button; // Verify type exists
-
-    // Test creating events for different buttons
-    const event_a = gamepad.GamepadEvent.buttonPress(testing.io, 0, .a);
-    try testing.expectEqual(gamepad.EventType.button_press, event_a.event_type);
-    try testing.expect(event_a.button.? == .a);
-
-    const event_dpad = gamepad.GamepadEvent.buttonPress(testing.io, 0, .dpad_up);
-    try testing.expectEqual(gamepad.EventType.button_press, event_dpad.event_type);
-    try testing.expect(event_dpad.button.? == .dpad_up);
 }
 
 // ============================================================================
@@ -388,16 +284,4 @@ test "mouse coordinate boundary - at terminal edge" {
     };
     try testing.expectEqual(@as(u16, 0), event.x);
     try testing.expectEqual(@as(u16, 0), event.y);
-}
-
-test "touch timestamp - large values" {
-    const point = touch.TouchPoint.init(1, 100, 100);
-    var tracker = touch.TouchTracker.init();
-
-    // Test with large i64 timestamp
-    const large_time: i64 = std.math.maxInt(i64) / 2;
-    tracker.touchDown(point, large_time);
-
-    // Should not overflow or crash
-    try testing.expectEqual(@as(usize, 1), tracker.active_count);
 }

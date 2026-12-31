@@ -14,71 +14,21 @@ const term_mod = @import("../term.zig");
 pub const style = @import("style.zig");
 pub const buffer = @import("buffer.zig");
 pub const layout = @import("layout.zig");
-pub const grid = @import("grid.zig");
-pub const overlay = @import("overlay.zig");
-pub const composition = @import("composition.zig");
-pub const responsive = @import("responsive.zig");
 pub const symbols = @import("symbols.zig");
 pub const theme = @import("theme.zig");
-pub const theme_loader = @import("theme_loader.zig");
-pub const budget = @import("budget.zig");
-pub const lazy = @import("lazy.zig");
-pub const batch = @import("batch.zig");
-pub const validators = @import("validators.zig");
 pub const flexbox = @import("flexbox.zig");
 pub const viewport = @import("viewport.zig");
-pub const virtual = @import("virtual.zig");
-pub const widget_trait = @import("widget_trait.zig");
-pub const widget_helpers = @import("widget_helpers.zig");
-pub const layout_cache = @import("layout_cache.zig");
-pub const incremental_layout = @import("incremental_layout.zig");
-pub const buffer_compression = @import("buffer_compression.zig");
 
 // v1.10.0+ — Mouse & Gamepad Input
 pub const mouse = @import("mouse.zig");
-pub const mouse_trait = @import("mouse_trait.zig");
-pub const gamepad = @import("gamepad.zig");
-pub const touch = @import("touch.zig");
-pub const input_map = @import("input_map.zig");
 
 // v1.5.0+ — State Management & Testing
-pub const eventbus = @import("../eventbus.zig");
-pub const command = @import("../command.zig");
 pub const test_utils = @import("test_utils.zig");
 
 // v1.8.0+ — Network & Async Integration
 pub const async_loop = @import("async_loop.zig");
 
-// v2.5.0+ — Terminal Quirks Database
-pub const quirks = @import("quirks.zig");
-
-// v1.24.0+ — Transition Helpers
-pub const timer = @import("timer.zig");
-
-// v2.8.0+ — Event Debouncing & Throttling
-pub const debounce = @import("debounce.zig");
-
-// v2.8.0+ — Platform-specific Optimizations
-pub const platform_opts = @import("platform_opts.zig");
-
-// v1.12.0+ — Enterprise & Accessibility
-pub const screen_reader = @import("screen_reader.zig");
-pub const keyboard_nav = @import("keyboard_nav.zig");
-
-// v2.20.0 — App Screen Manager
-pub const screen = @import("screen.zig");
-pub const router = @import("router.zig");
-
-// v2.21.0 — App Shell, Status Line & Keybindings
-pub const app = @import("app.zig");
-pub const statusline = @import("statusline.zig");
-pub const keybinding = @import("keybinding.zig");
-
-// v2.22.0 — Multi-Pane Layout Management
-pub const workspace = @import("workspace.zig");
-
 // v1.22.0+ — Line Breaking & Hyphenation
-pub const line_break = @import("line_break.zig");
 pub const line_iter = @import("line_iter.zig");
 pub const text_measure = @import("text_measure.zig");
 
@@ -148,20 +98,9 @@ pub const widgets = struct {
     pub const TooltipPosition = @import("widgets/tooltip.zig").Position;
     pub const TooltipTrigger = @import("widgets/tooltip.zig").Trigger;
 
-    // v2.12.0 — Reactive widgets (auto-bind to Signal values)
-    pub const ReactiveGauge = @import("widgets/reactive.zig").ReactiveGauge;
-    pub const ReactiveText = @import("widgets/reactive.zig").ReactiveText;
-    pub const ReactiveCounter = @import("widgets/reactive.zig").ReactiveCounter;
-
     // v2.19.0 — Scrollbar & Breadcrumb (Simple API)
     pub const Scrollbar = @import("widgets/scrollbar.zig").Scrollbar;
     pub const ScrollbarOrientation = @import("widgets/scrollbar.zig").Orientation;
-
-    // v2.21.0 — Status Line & Keybindings
-    pub const StatusLine = @import("statusline.zig").StatusLine;
-    pub const KeybindingMap = @import("keybinding.zig").KeybindingMap;
-    pub const KeybindingEntry = @import("keybinding.zig").KeybindingMap.KeybindingEntry;
-    pub const KeybindingBar = @import("keybinding.zig").KeybindingBar;
 
     // v2.45.0 — KeyValueViewer Widget
     pub const KeyValueViewer = @import("widgets/keyvalue_viewer.zig").KeyValueViewer;
@@ -328,17 +267,9 @@ pub const BoxSet = symbols.BoxSet;
 pub const Theme = theme.Theme;
 
 // Export performance types (v1.3.0)
-pub const RenderBudget = budget.RenderBudget;
-pub const LazyBuffer = lazy.LazyBuffer;
-pub const EventBatcher = batch.EventBatcher;
-pub const ThemeLoader = theme_loader.ThemeLoader;
 
 // Export performance types (v1.14.0)
 pub const Viewport = viewport.Viewport;
-pub const VirtualRenderer = virtual.VirtualRenderer;
-pub const LayoutCache = layout_cache.LayoutCache;
-pub const IncrementalLayout = incremental_layout.IncrementalLayout;
-pub const CompressedBuffer = buffer_compression.CompressedBuffer;
 
 // Export async types (v1.8.0)
 pub const AsyncEventLoop = async_loop.AsyncEventLoop;
@@ -354,23 +285,8 @@ pub const MouseTrackingMode = mouse.TrackingMode;
 pub const DoubleClickDetector = mouse.DoubleClickDetector;
 
 // Export mouse interaction traits (v1.10.0)
-pub const Clickable = mouse_trait.Clickable;
-pub const Draggable = mouse_trait.Draggable;
-pub const Scrollable = mouse_trait.Scrollable;
-pub const Hoverable = mouse_trait.Hoverable;
-pub const CompositeInteraction = mouse_trait.CompositeInteraction;
-pub const InteractionResult = mouse_trait.InteractionResult;
 
 // Export app shell & keybinding types (v2.21.0)
-pub const AppShell = app.AppShell;
-pub const AppConfig = app.AppConfig;
-pub const StatusLine = statusline.StatusLine;
-pub const KeybindingMap = keybinding.KeybindingMap;
-pub const KeybindingEntry = keybinding.KeybindingMap.KeybindingEntry;
-pub const KeybindingBar = keybinding.KeybindingBar;
-pub const ScreenRouter = router.ScreenRouter;
-pub const ScreenHandle = screen.ScreenHandle;
-pub const ScreenResult = screen.ScreenResult;
 
 // Export blur/transparency types (v1.11.0)
 
@@ -537,8 +453,6 @@ pub const Event = union(enum) {
     key: KeyEvent,
     resize: struct { width: u16, height: u16 },
     mouse: mouse.MouseEvent,
-    gamepad: gamepad.GamepadEvent,
-    touch: touch.TouchGesture,
 };
 
 // ============================================================================

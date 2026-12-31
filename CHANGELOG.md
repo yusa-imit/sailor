@@ -38,6 +38,16 @@ sailor gets smaller: what no program uses goes, see
 - Pictures and effects, all of `tui`: `sixel`, `kitty`, `iterm2`, `ansi_art`, `image_renderer`,
   `adaptive_renderer`, `animation`, `transition`, `transitions`, `particles`, `effects`, `blur`,
   `gradient` and `shadow`.
+- State, app frame and special input: `accessibility`, `aria`, `clipboard`, `command`,
+  `deprecation` with its build option, `eventbus`, `focus`, `focus_trap`, `keybindings`,
+  `middleware`, `paste`, `pool`, `signal`, `state_persist`, `store`, `taskrunner`, `termcap`,
+  `terminal_caps`, `terminal_detect`, `testing`, `thunk`, `undo_middleware`, `validation`, and of
+  `tui` `app`, `batch`, `budget`, `buffer_compression`, `composition`, `debounce`, `gamepad`, `grid`,
+  `incremental_layout`, `input_map`, `keybinding`, `keyboard_nav`, `layout_cache`, `lazy`,
+  `line_break`, `mouse_trait`, `overlay`, `platform_opts`, `quirks`, `responsive`, `router`,
+  `screen`, `screen_reader`, `statusline`, `theme_loader`, `timer`, `touch`, `validators`, `virtual`,
+  `widget_helpers`, `widget_state`, `widget_trait`, `workspace` and the `Reactive` widgets. `Event`
+  has no `gamepad` and `touch` any more.
 
 ## [4.0.0] - 2026-12-24
 
