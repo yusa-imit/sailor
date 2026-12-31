@@ -28,6 +28,9 @@ const paste_end = "\x1b[201~";
 /// Upper bound on one pipe-mode input line.
 const line_bytes_max: usize = 16 * 1024 * 1024;
 
+/// Stands in the history file for a line end within a text.
+const history_line_end = 0x01;
+
 /// Upper bound on the history file we are willing to load.
 const history_file_bytes_max: usize = 10 * 1024 * 1024;
 
@@ -86,6 +89,35 @@ pub const Config = struct {
     enable_bracketed_paste: bool = true,
 };
 
+/// A cell of the terminal, counted from where the prompt begins.
+const Place = struct {
+    row: usize = 0,
+    column: usize = 0,
+
+    /// Goes on behind `text`, as a terminal does that it is written to.
+    fn advance(place: *Place, text: []const u8, columns: usize, continuation: []const u8) void {
+        var rest = text;
+        while (rest.len > 0) {
+            if (std.mem.startsWith(u8, rest, "\x1b[")) {
+                // Colors: numbers, and one letter behind them.
+                const end = std.mem.findNone(u8, rest[2..], "0123456789;:") orelse return;
+                rest = rest[2 + end + 1 ..];
+                continue;
+            }
+            const next = unicode.decode(rest);
+            rest = rest[next.length..];
+            if (next.char == '\n') {
+                place.* = .{ .row = place.row + 1 };
+                place.advance(continuation, columns, "");
+                continue;
+            }
+            const cells = UnicodeWidth.charWidth(next.char);
+            if (cells > columns -| place.column) place.* = .{ .row = place.row + 1 };
+            place.column += cells;
+        }
+    }
+};
+
 /// REPL state
 pub const Repl = struct {
     allocator: Allocator,
@@ -98,6 +130,11 @@ pub const Repl = struct {
 
     /// What has come from the terminal and is not used yet.
     pending: std.array_list.Managed(u8),
+
+    /// The width of the terminal.
+    columns: usize = std.math.maxInt(usize),
+    /// Where its cursor is.
+    place: Place = .{},
 
     // Line buffer
     buffer: std.array_list.Managed(u8),
@@ -233,6 +270,7 @@ pub const Repl = struct {
         self.history_index = null;
 
         try self.printPrompt(writer);
+        self.columns = if (term.getSize()) |size| size.cols else |_| std.math.maxInt(usize);
         var bytes: [256]u8 = undefined;
         // What was typed ahead comes first.
         while (!(self.handlePending(writer) catch |err| switch (err) {
@@ -246,6 +284,8 @@ pub const Repl = struct {
             };
             if (n == 0) return null; // EOF
             try self.pending.appendSlice(bytes[0..n]);
+            // It can have changed since the last key.
+            if (term.getSize()) |size| self.columns = size.cols else |_| {}
         }
 
         // Add to history
@@ -371,6 +411,7 @@ pub const Repl = struct {
             'a' => try self.moveTo(0, writer),
             'b' => try self.moveTo(before(text, self.cursor), writer),
             'c' => {
+                try self.moveTo(text.len, writer);
                 self.buffer.clearRetainingCapacity();
                 self.cursor = 0;
                 try writer.writeAll("^C\r\n");
@@ -397,15 +438,16 @@ pub const Repl = struct {
             validator(self.buffer.items)
         else
             .complete;
-        try writer.writeAll("\r\n");
         switch (validation) {
-            .complete => return true,
-            .incomplete => {
-                try self.buffer.insert(self.cursor, '\n');
-                self.cursor += 1;
-                try writer.writeAll(self.config.continuation_prompt);
+            .complete => {
+                try self.moveTo(self.buffer.items.len, writer);
+                try writer.writeAll("\r\n");
+                return true;
             },
+            .incomplete => try self.insert("\n", writer),
             .invalid => {
+                try self.moveTo(self.buffer.items.len, writer);
+                try writer.writeAll("\r\n");
                 self.buffer.clearRetainingCapacity();
                 self.cursor = 0;
                 try self.printPrompt(writer);
@@ -441,16 +483,28 @@ pub const Repl = struct {
         try self.redraw(writer);
     }
 
-    fn moveTo(self: *Self, place: usize, writer: *std.Io.Writer) !void {
+    fn moveTo(self: *Self, index: usize, writer: *std.Io.Writer) !void {
+        self.cursor = index;
+        const from = self.place;
+        const to = self.placeOf(index);
+        self.place = to;
+        if (to.row < from.row) try writer.print("\x1b[{d}A", .{from.row - to.row});
+        if (to.row > from.row) try writer.print("\x1b[{d}B", .{to.row - from.row});
+        if (to.column < from.column) try writer.print("\x1b[{d}D", .{from.column - to.column});
+        if (to.column > from.column) try writer.print("\x1b[{d}C", .{to.column - from.column});
+    }
+
+    /// Where the character at `index` is shown, or the one that comes next at the end of the text.
+    fn placeOf(self: *const Self, index: usize) Place {
+        var place: Place = .{};
+        place.advance(self.config.prompt, self.columns, "");
         const text = self.buffer.items;
-        if (place < self.cursor) {
-            const cells = UnicodeWidth.stringWidth(text[place..self.cursor]);
-            try writer.print("\x1b[{d}D", .{cells});
-        } else if (place > self.cursor) {
-            const cells = UnicodeWidth.stringWidth(text[self.cursor..place]);
-            try writer.print("\x1b[{d}C", .{cells});
-        }
-        self.cursor = place;
+        place.advance(text[0..index], self.columns, self.config.continuation_prompt);
+        const char = if (index < text.len) unicode.decode(text[index..]).char else ' ';
+        if (UnicodeWidth.charWidth(char) <= self.columns -| place.column) return place;
+        // A line end has no cell behind a full row.
+        if (char == '\n') return .{ .row = place.row, .column = self.columns - 1 };
+        return .{ .row = place.row + 1 };
     }
 
     fn showOlder(self: *Self, writer: *std.Io.Writer) !void {
@@ -499,6 +553,8 @@ pub const Repl = struct {
 
     /// Print prompt
     fn printPrompt(self: *Self, writer: *std.Io.Writer) !void {
+        self.place = .{};
+        self.place.advance(self.config.prompt, self.columns, "");
         if (self.use_color) {
             const style = color.Style{ .fg = .{ .basic = .cyan }, .attrs = .{ .bold = true } };
             try style.write(writer);
@@ -509,30 +565,43 @@ pub const Repl = struct {
         }
     }
 
-    /// Redraw the line
+    /// Draws the prompt and the text over what is there of them.
     fn redraw(self: *Self, writer: *std.Io.Writer) !void {
-        // Move to start of line
-        try writer.writeAll("\r");
-
-        // Clear line
-        try writer.writeAll("\x1b[K");
-
-        // Print prompt
+        if (self.place.row > 0) try writer.print("\x1b[{d}A", .{self.place.row});
+        try writer.writeAll("\r\x1b[J");
         try self.printPrompt(writer);
-
-        // Print buffer (with highlighting if available)
+        const text = self.buffer.items;
         if (self.config.highlighter) |highlight| {
-            const any_writer = writer;
-            try highlight(self.buffer.items, any_writer);
+            var highlighted: std.Io.Writer.Allocating = .init(self.allocator);
+            defer highlighted.deinit();
+            try highlight(text, &highlighted.writer);
+            try self.writeText(highlighted.written(), writer);
         } else {
-            try writer.writeAll(self.buffer.items);
+            try self.writeText(text, writer);
         }
 
-        // Move cursor to correct position
-        const after_cursor = UnicodeWidth.stringWidth(self.buffer.items[self.cursor..]);
-        if (after_cursor > 0) {
-            try writer.print("\x1b[{}D", .{after_cursor});
+        self.place.advance(text, self.columns, self.config.continuation_prompt);
+        if (self.place.column == self.columns) {
+            // The terminal goes to the next row only with the next character.
+            try writer.writeAll("\r\n");
+            self.place = .{ .row = self.place.row + 1 };
         }
+        try self.moveTo(self.cursor, writer);
+    }
+
+    /// A line behind the first one begins with its own prompt, and a tab takes one cell.
+    fn writeText(self: *const Self, text: []const u8, writer: *std.Io.Writer) !void {
+        var rest = text;
+        while (std.mem.findAny(u8, rest, "\t\n")) |index| {
+            try writer.writeAll(rest[0..index]);
+            if (rest[index] == '\t') {
+                try writer.writeByte(' ');
+            } else {
+                try writer.print("\r\n{s}", .{self.config.continuation_prompt});
+            }
+            rest = rest[index + 1 ..];
+        }
+        try writer.writeAll(rest);
     }
 
     /// Find the start of the word before the given cursor position
@@ -613,6 +682,7 @@ pub const Repl = struct {
             if (line.len > 0) {
                 const owned = try self.allocator.dupe(u8, line);
                 errdefer self.allocator.free(owned);
+                std.mem.replaceScalar(u8, owned, history_line_end, '\n');
                 try self.history.append(owned);
             }
         }
@@ -624,8 +694,13 @@ pub const Repl = struct {
         const file = try std.Io.Dir.cwd().createFile(self.io, path, .{});
         defer file.close(self.io);
 
-        for (self.history.items) |line| {
-            try file.writeStreamingAll(self.io, line);
+        for (self.history.items) |text| {
+            var lines = std.mem.splitScalar(u8, text, '\n');
+            try file.writeStreamingAll(self.io, lines.first());
+            while (lines.next()) |line| {
+                try file.writeStreamingAll(self.io, &.{history_line_end});
+                try file.writeStreamingAll(self.io, line);
+            }
             try file.writeStreamingAll(self.io, "\n");
         }
     }
@@ -1184,7 +1259,7 @@ test "the cursor goes over whole characters, and as many cells as they take" {
     _ = try typeInto(&repl, "\x1b[D", writer);
     out.clearRetainingCapacity();
     _ = try typeInto(&repl, "x", writer);
-    try std.testing.expectEqualStrings("\r\x1b[Kax한\x1b[2D", out.written());
+    try std.testing.expectEqualStrings("\r\x1b[Jax한\x1b[2D", out.written());
 }
 
 test "keys behind the end of a line wait for the next one" {
@@ -1916,7 +1991,7 @@ test "history file round-trips through saveHistory and loadHistory" {
     var writer_repl = try testRepl(allocator, .{});
     defer writer_repl.deinit();
     try writer_repl.addHistory("alpha");
-    try writer_repl.addHistory("beta");
+    try writer_repl.addHistory("be\nta");
     try writer_repl.saveHistory(path);
 
     var reader_repl = try testRepl(allocator, .{});
@@ -1925,5 +2000,160 @@ test "history file round-trips through saveHistory and loadHistory" {
 
     try std.testing.expectEqual(2, reader_repl.history.items.len);
     try std.testing.expectEqualStrings("alpha", reader_repl.history.items[0]);
-    try std.testing.expectEqualStrings("beta", reader_repl.history.items[1]);
+    try std.testing.expectEqualStrings("be\nta", reader_repl.history.items[1]);
+}
+
+/// Test helper: what a terminal shows of what it gets.
+const Screen = struct {
+    columns: usize,
+    cells: [12][16]u21 = @splat(@splat(' ')),
+    row: usize = 0,
+    /// The same as `columns` behind the last cell, where the next character goes to a new row.
+    column: usize = 0,
+
+    fn show(screen: *Screen, bytes: []const u8) !void {
+        var rest = bytes;
+        while (rest.len > 0) {
+            if (std.mem.startsWith(u8, rest, "\x1b[")) {
+                const end = std.mem.findNone(u8, rest[2..], "0123456789").? + 2;
+                const count = std.fmt.parseInt(usize, rest[2..end], 10) catch 1;
+                screen.control(rest[end], count);
+                rest = rest[end + 1 ..];
+                continue;
+            }
+            const next = unicode.decode(rest);
+            rest = rest[next.length..];
+            const cells = UnicodeWidth.charWidth(next.char);
+            switch (next.char) {
+                '\r' => screen.column = 0,
+                '\n' => screen.row += 1,
+                else => {
+                    if (screen.column + cells > screen.columns) {
+                        screen.row += 1;
+                        screen.column = 0;
+                    }
+                    screen.cells[screen.row][screen.column] = next.char;
+                    screen.column += cells;
+                },
+            }
+        }
+    }
+
+    fn control(screen: *Screen, name: u8, count: usize) void {
+        const column = @min(screen.column, screen.columns - 1);
+        switch (name) {
+            'A' => screen.row -= count,
+            'B' => screen.row += count,
+            'C' => screen.column = @min(column + count, screen.columns - 1),
+            'D' => screen.column = column - count,
+            'J' => {
+                @memset(screen.cells[screen.row][screen.column..], ' ');
+                for (screen.cells[screen.row + 1 ..]) |*row| row.* = @splat(' ');
+            },
+            'K' => @memset(screen.cells[screen.row][screen.column..], ' '),
+            else => {},
+        }
+    }
+
+    /// `text` has a line for each row and `|` before the character that the cursor is on.
+    fn expect(screen: *const Screen, text: []const u8) !void {
+        var shown: std.Io.Writer.Allocating = .init(std.testing.allocator);
+        defer shown.deinit();
+        for (screen.cells, 0..) |row, y| {
+            var end = row.len;
+            while (end > 0 and row[end - 1] == ' ') end -= 1;
+            if (y == screen.row) end = @max(end, screen.column);
+            var x: usize = 0;
+            while (x < end) : (x += UnicodeWidth.charWidth(row[x])) {
+                if (y == screen.row and x == screen.column) try shown.writer.writeByte('|');
+                try shown.writer.print("{u}", .{row[x]});
+            }
+            if (y == screen.row and x == screen.column) try shown.writer.writeByte('|');
+            try shown.writer.writeByte('\n');
+        }
+        const rows = std.mem.trimEnd(u8, shown.written(), "\n");
+        try std.testing.expectEqualStrings(text, rows);
+    }
+};
+
+/// Types each text, and expects what stands behind it on a terminal of 10 columns.
+fn expectShown(steps: []const [2][]const u8) !void {
+    const allocator = std.testing.allocator;
+    var repl = try testRepl(allocator, .{
+        .continuation_prompt = ". ",
+        .validator = validatorIncompleteUntilSemicolon,
+    });
+    defer repl.deinit();
+    repl.columns = 10;
+    try repl.addHistory("short");
+    try repl.addHistory("a long one\nof two lines;");
+    var screen: Screen = .{ .columns = 10 };
+    var out: std.Io.Writer.Allocating = .init(allocator);
+    defer out.deinit();
+    try repl.printPrompt(&out.writer);
+    for (steps) |step| {
+        const bytes, const expected = step;
+        _ = try typeInto(&repl, bytes, &out.writer);
+        try screen.show(out.written());
+        out.clearRetainingCapacity();
+        try screen.expect(expected);
+    }
+}
+
+test "a text of several lines is shown once" {
+    try expectShown(&.{
+        .{ "ab\r", "> ab\n. |" },
+        .{ "cd", "> ab\n. cd|" },
+        // To the end of the first line, and a character there.
+        .{ "\x1b[D\x1b[D\x1b[D", "> ab|\n. cd" },
+        .{ "x", "> abx|\n. cd" },
+        .{ "\x1b[H", "> |abx\n. cd" },
+        .{ "\x1b[F", "> abx\n. cd|" },
+        // Two lines become one.
+        .{ "\x1b[D\x1b[D\x7f", "> abx|cd" },
+        .{ "\r", "> abx\n. |cd" },
+        // The end of the input is behind the text, wherever the cursor is.
+        .{ "\x1b[F;\x1b[H\r", "> abx\n. cd;\n|" },
+    });
+}
+
+test "a line that is longer than the terminal is shown once" {
+    try expectShown(&.{
+        .{ "1234567", "> 1234567|" },
+        // The row is full, and the cursor is in the next one.
+        .{ "8", "> 12345678\n|" },
+        .{ "9", "> 12345678\n9|" },
+        .{ "\x1b[D\x1b[D", "> 1234567|8\n9" },
+        .{ "\x7f", "> 123456|89" },
+        .{ "\x1b[F0a", "> 12345689\n0a|" },
+        .{ "\x03", "> 12345689\n0a^C\n> |" },
+    });
+}
+
+test "a letter of two cells does not stand in two rows" {
+    try expectShown(&.{
+        .{ "a가나다", "> a가나다|" },
+        .{ "라", "> a가나다\n라|" },
+        .{ "\x1b[D", "> a가나다\n|라" },
+        .{ "\x1b[D", "> a가나|다\n라" },
+        .{ "\x1b[Hb", "> b|a가나다\n라" },
+    });
+}
+
+test "an older text takes the place of all rows of the newer one" {
+    try expectShown(&.{
+        .{ "\x1b[A", "> a long o\nne\n. of two l\nines;|" },
+        .{ "\x1b[A", "> short|" },
+        .{ "\x1b[B", "> a long o\nne\n. of two l\nines;|" },
+        .{ "\x1b[B", "> |" },
+    });
+}
+
+test "the colors of a prompt take no cells" {
+    var repl = try testRepl(std.testing.allocator, .{ .prompt = "\x1b[1;32m>\x1b[0m " });
+    defer repl.deinit();
+    repl.columns = 10;
+    try repl.buffer.appendSlice("123456789");
+    try std.testing.expectEqual(Place{ .row = 0, .column = 2 }, repl.placeOf(0));
+    try std.testing.expectEqual(Place{ .row = 1, .column = 1 }, repl.placeOf(9));
 }

@@ -111,6 +111,9 @@ sailor gets smaller: what no program uses goes, see
 - `Repl.readLine` waits for keys. In a terminal it ended at once, as if the input was at its end. It
   takes letters of any script, several keys that come together, and a paste in pieces, and moves the
   cursor by characters and cells. The terminal is in raw mode only while a line is read.
+- `Repl` shows a text of several lines, or one that is longer than the terminal is wide, once. It
+  repeated its first rows with every key. Its history file keeps such a text as one, with `U+0001`
+  for its line ends; it came back as several.
 - `term.RawMode` keeps what was typed before it begins, and a `read` waits for a byte in it.
 - `Popup`, `Dialog`, `Notification` and `Tooltip` clear their place, and give it their background
   color. What stood behind them showed between their words and in their empty rows.
