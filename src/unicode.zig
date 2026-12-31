@@ -1,45 +1,19 @@
 //! Unicode display-width calculation (UAX #11 East Asian Width, emoji) for terminal cells.
 
 const std = @import("std");
+const widths = @import("unicode_widths.zig");
 
 /// Unicode character width calculation for terminal rendering.
 /// Handles East Asian Width property (UAX #11) and emoji display width.
 pub const UnicodeWidth = struct {
-    /// Calculate display width of a Unicode codepoint in terminal cells.
-    /// Returns 0, 1, or 2 based on character properties.
-    ///
-    /// Rules:
-    /// - Control characters (0x00-0x1F, 0x7F-0x9F): width 0
-    /// - Combining marks (U+0300-U+036F, etc.): width 0
-    /// - Zero-width characters (ZWSP, ZWNJ, etc.): width 0
-    /// - CJK Unified Ideographs: width 2
-    /// - Hangul Syllables: width 2
-    /// - Emoji (U+1F300-U+1F9FF): width 2
-    /// - East Asian Wide/Fullwidth: width 2
-    /// - Most other characters: width 1
+    /// The number of cells that a character takes: 0, 1 or 2 (`unicode_widths.zig`).
+    /// Control characters take none.
     pub fn charWidth(codepoint: u21) u8 {
-        // Control characters and DEL
-        if (codepoint < 0x20 or (codepoint >= 0x7F and codepoint < 0xA0)) {
-            return 0;
-        }
-
-        // Combining diacritical marks (U+0300-U+036F)
-        if (codepoint >= 0x0300 and codepoint <= 0x036F) {
-            return 0;
-        }
-
-        // Zero-width characters
-        if (isZeroWidth(codepoint)) {
-            return 0;
-        }
-
-        // East Asian Wide and Fullwidth characters
-        if (isWide(codepoint)) {
-            return 2;
-        }
-
-        // Default: narrow character
-        return 1;
+        if (codepoint < 0x20 or (codepoint >= 0x7F and codepoint < 0xA0)) return 0;
+        // The first of the ranges begins there.
+        if (codepoint < 0x300) return 1;
+        if (within(&widths.wide, codepoint)) return 2;
+        return if (within(&widths.hidden, codepoint)) 0 else 1;
     }
 
     /// Calculate total display width of a UTF-8 string in terminal cells.
@@ -98,78 +72,13 @@ pub const UnicodeWidth = struct {
         return i;
     }
 
-    /// Check if codepoint is zero-width.
-    fn isZeroWidth(cp: u21) bool {
-        // Zero Width Space (U+200B)
-        if (cp == 0x200B) return true;
-        // Zero Width Non-Joiner (U+200C)
-        if (cp == 0x200C) return true;
-        // Zero Width Joiner (U+200D)
-        if (cp == 0x200D) return true;
-        // Word Joiner (U+2060)
-        if (cp == 0x2060) return true;
-        // Zero Width No-Break Space (U+FEFF)
-        if (cp == 0xFEFF) return true;
-
-        // Variation Selectors (U+FE00-U+FE0F)
-        if (cp >= 0xFE00 and cp <= 0xFE0F) return true;
-
-        // Combining marks in other ranges
-        if (cp >= 0x0483 and cp <= 0x0489) return true; // Cyrillic combining
-        if (cp >= 0x0591 and cp <= 0x05BD) return true; // Hebrew combining
-        if (cp >= 0x0610 and cp <= 0x061A) return true; // Arabic combining
-
-        return false;
+    fn within(ranges: []const widths.Range, codepoint: u21) bool {
+        const place = std.sort.partitionPoint(widths.Range, ranges, codepoint, isBefore);
+        return place < ranges.len and ranges[place][0] <= codepoint;
     }
 
-    /// Check if codepoint has East Asian Wide property (2 cells).
-    fn isWide(cp: u21) bool {
-        // CJK Unified Ideographs (U+4E00-U+9FFF)
-        if (cp >= 0x4E00 and cp <= 0x9FFF) return true;
-
-        // CJK Compatibility Ideographs (U+F900-U+FAFF)
-        if (cp >= 0xF900 and cp <= 0xFAFF) return true;
-
-        // CJK Unified Ideographs Extension A (U+3400-U+4DBF)
-        if (cp >= 0x3400 and cp <= 0x4DBF) return true;
-
-        // Hangul Syllables (U+AC00-U+D7A3)
-        if (cp >= 0xAC00 and cp <= 0xD7A3) return true;
-
-        // Hangul Jamo (U+1100-U+11FF)
-        if (cp >= 0x1100 and cp <= 0x11FF) return true;
-
-        // Hiragana (U+3040-U+309F)
-        if (cp >= 0x3040 and cp <= 0x309F) return true;
-
-        // Katakana (U+30A0-U+30FF)
-        if (cp >= 0x30A0 and cp <= 0x30FF) return true;
-
-        // Halfwidth and Fullwidth Forms (U+FF00-U+FFEF) - only fullwidth
-        if (cp >= 0xFF01 and cp <= 0xFF60) return true;
-
-        // Emoji ranges (simplified - covers most common emoji)
-        // Emoticons (U+1F600-U+1F64F)
-        if (cp >= 0x1F600 and cp <= 0x1F64F) return true;
-
-        // Miscellaneous Symbols and Pictographs (U+1F300-U+1F5FF)
-        if (cp >= 0x1F300 and cp <= 0x1F5FF) return true;
-
-        // Transport and Map Symbols (U+1F680-U+1F6FF)
-        if (cp >= 0x1F680 and cp <= 0x1F6FF) return true;
-
-        // Supplemental Symbols and Pictographs (U+1F900-U+1F9FF)
-        if (cp >= 0x1F900 and cp <= 0x1F9FF) return true;
-
-        // Symbols and Pictographs Extended-A (U+1FA70-U+1FAFF)
-        if (cp >= 0x1FA70 and cp <= 0x1FAFF) return true;
-
-        // Some other common wide characters
-        if (cp >= 0x2E80 and cp <= 0x2EFF) return true; // CJK Radicals
-        if (cp >= 0x3000 and cp <= 0x303F) return true; // CJK Symbols and Punctuation
-        if (cp >= 0x31C0 and cp <= 0x31EF) return true; // CJK Strokes
-
-        return false;
+    fn isBefore(codepoint: u21, range: widths.Range) bool {
+        return range[1] < codepoint;
     }
 };
 
@@ -226,6 +135,26 @@ test "UnicodeWidth.charWidth - zero-width characters" {
     try std.testing.expectEqual(@as(u8, 0), UnicodeWidth.charWidth(0x200B)); // ZWSP
     try std.testing.expectEqual(@as(u8, 0), UnicodeWidth.charWidth(0x200C)); // ZWNJ
     try std.testing.expectEqual(@as(u8, 0), UnicodeWidth.charWidth(0x200D)); // ZWJ
+}
+
+test "UnicodeWidth.charWidth: characters that the blocks of the common ones leave out" {
+    const wide = [_]u21{ 'ㅋ', 'ㅏ', '㈜', '㎏', '✅', '⚡', '⭐', '〜', 0x20000, 0x1f7e2 };
+    for (wide) |char| try std.testing.expectEqual(2, UnicodeWidth.charWidth(char));
+    // A vowel and a final consonant join the consonant before them; the marks have no place.
+    const hidden = [_]u21{ 0x1161, 0x11ab, 0x200e, 0x0e31, 0x064b, 0x3099, 0xe0100 };
+    for (hidden) |char| try std.testing.expectEqual(0, UnicodeWidth.charWidth(char));
+    const narrow = [_]u21{ '─', '█', '✓', 'ｱ', '〿', 0xad, 0xe0b0, 0x1f321, 0x10ffff };
+    for (narrow) |char| try std.testing.expectEqual(1, UnicodeWidth.charWidth(char));
+}
+
+test "the ranges of unicode_widths.zig are in order and apart" {
+    for ([_][]const widths.Range{ &widths.wide, &widths.hidden }) |ranges| {
+        var after: u21 = 0x300;
+        for (ranges) |range| {
+            try std.testing.expect(after <= range[0] and range[0] <= range[1]);
+            after = range[1] + 1;
+        }
+    }
 }
 
 test "UnicodeWidth.stringWidth - ASCII" {

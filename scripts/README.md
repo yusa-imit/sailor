@@ -57,3 +57,13 @@ Tests cover:
 - Benchmark line parsing
 - Regression calculation (slower/faster)
 - Edge cases
+
+## unicode_widths.py
+
+Writes the table of characters that take two cells of a terminal, or none, from the Unicode data that
+Python has. Run it with a newer Python when a new version of Unicode is out.
+
+```bash
+python3 scripts/unicode_widths.py > src/unicode_widths.zig
+zig fmt src/unicode_widths.zig
+```

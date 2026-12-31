@@ -246,6 +246,11 @@ pub const Buffer = struct {
     }
 };
 
+/// Whether `cell` hides the one to its right.
+fn isWide(cell: Cell) bool {
+    return UnicodeWidth.charWidth(cell.char) == 2;
+}
+
 /// Diff operation for incremental rendering
 pub const DiffOp = struct {
     x: u16,
@@ -260,6 +265,9 @@ pub const DiffOp = struct {
 /// - Direct array indexing instead of bounds-checked getConst()
 /// - Better initial capacity estimation (10% of buffer size)
 /// Added in v2.1.0 for performance optimization milestone.
+///
+/// A cell that a wide character hides is not in the diff. When that character goes, the terminal
+/// has nothing there, so the cell is in the diff even if the buffers have the same in it.
 pub fn diff(allocator: Allocator, old: Buffer, new: Buffer) ![]DiffOp {
     if (old.width != new.width or old.height != new.height) {
         return error.BufferSizeMismatch;
@@ -290,15 +298,18 @@ pub fn diff(allocator: Allocator, old: Buffer, new: Buffer) ![]DiffOp {
         }
 
         // Row has changes, find individual cells
-        var x: u16 = 0;
-        while (x < new.width) : (x += 1) {
-            const idx = row_start + @as(usize, x);
-            const old_cell = old.cells[idx];
-            const new_cell = new.cells[idx];
-
-            if (!old_cell.eql(new_cell)) {
-                try ops.append(allocator, .{ .x = x, .y = y, .cell = new_cell });
-            }
+        var old_hides_next = false;
+        var new_hides_next = false;
+        for (old_row, new_row, 0..) |old_cell, new_cell, x| {
+            const was_hidden = old_hides_next;
+            const is_hidden = new_hides_next;
+            old_hides_next = !was_hidden and isWide(old_cell);
+            new_hides_next = !is_hidden and isWide(new_cell);
+            if (is_hidden or (!was_hidden and old_cell.eql(new_cell))) continue;
+            var cell = new_cell;
+            // There is no place for its right half.
+            if (new_hides_next and x + 1 == width) cell.char = ' ';
+            try ops.append(allocator, .{ .x = @intCast(x), .y = y, .cell = cell });
         }
     }
 
@@ -366,7 +377,9 @@ pub fn renderDiff(diff_ops: []const DiffOp, writer: *std.Io.Writer) !void {
             try writer.writeAll(buf[0..len]);
         }
 
-        current_x = @as(u32, op.x) + 1; // Advance cursor position
+        // Whether a terminal moves for the others, such as a combining mark, is not certain.
+        const char_width = UnicodeWidth.charWidth(op.cell.char);
+        current_x = if (char_width > 0) @as(u32, op.x) + char_width else null;
     }
 
     // Reset style at end
@@ -1427,6 +1440,111 @@ test "diff - model-based: ops equal the reference's changed cells, then replay m
             @memcpy(old.cells, new.cells);
             model_old = model_new;
         }
+    }
+}
+
+/// A terminal that knows what a character of two cells does to its neighbors.
+const Screen = struct {
+    const covered = 0;
+    cells: [12]u21 = @splat(' '),
+
+    fn put(screen: *Screen, at: usize, char: u21) void {
+        // Half of a wide character can't stay.
+        if (screen.cells[at] == covered) screen.cells[at - 1] = ' ';
+        const width = UnicodeWidth.charWidth(char);
+        const after = at + width;
+        if (after < screen.cells.len and screen.cells[after] == covered) screen.cells[after] = ' ';
+        screen.cells[at] = char;
+        if (width == 2) screen.cells[at + 1] = covered;
+    }
+
+    /// Takes what `renderDiff` writes for one row without styles.
+    fn write(screen: *Screen, output: []const u8) !void {
+        var at: usize = 0;
+        var rest = output;
+        while (rest.len > 0) {
+            if (std.mem.startsWith(u8, rest, "\x1b[1;")) {
+                const end = std.mem.findScalar(u8, rest, 'H').?;
+                at = try std.fmt.parseInt(usize, rest[4..end], 10) - 1;
+                rest = rest[end + 1 ..];
+                continue;
+            }
+            const length = try std.unicode.utf8ByteSequenceLength(rest[0]);
+            const char = try std.unicode.utf8Decode(rest[0..length]);
+            screen.put(at, char);
+            at += UnicodeWidth.charWidth(char);
+            rest = rest[length..];
+        }
+    }
+};
+
+test "diff and renderDiff: the screen has what the buffer has, also with wide characters" {
+    const gpa = std.testing.allocator;
+    var random: std.Random.DefaultPrng = .init(std.testing.random_seed);
+    var old = try Buffer.init(gpa, 12, 1);
+    defer old.deinit();
+    var new = try Buffer.init(gpa, 12, 1);
+    defer new.deinit();
+    var screen: Screen = .{};
+    for (0..2_000) |_| {
+        // Texts over each other, so that one can hide half of a character of the other.
+        new.clear();
+        var text: [36]u8 = undefined;
+        for (0..2) |_| {
+            var length: usize = 0;
+            for (0..random.random().uintAtMost(usize, 12)) |_| {
+                const chars = [_][]const u8{ "a", "b", " ", "한", "글", "\u{1f600}" };
+                const char = chars[random.random().uintLessThan(usize, chars.len)];
+                if (length + char.len > text.len) break;
+                @memcpy(text[length..][0..char.len], char);
+                length += char.len;
+            }
+            new.setString(random.random().uintLessThan(u16, 12), 0, text[0..length], .{});
+        }
+
+        const ops = try diff(gpa, old, new);
+        defer gpa.free(ops);
+        var output: [256]u8 = undefined;
+        var writer: std.Io.Writer = .fixed(&output);
+        try renderDiff(ops, &writer);
+        try screen.write(writer.buffered());
+
+        var expected: Screen = .{};
+        var x: u16 = 0;
+        while (x < new.width) {
+            const char = new.getChar(x, 0);
+            expected.put(x, char);
+            x += UnicodeWidth.charWidth(char);
+        }
+        try std.testing.expectEqualSlices(u21, &expected.cells, &screen.cells);
+        @memcpy(old.cells, new.cells);
+    }
+}
+
+test "diff and renderDiff: a wide character takes the place of two others" {
+    const gpa = std.testing.allocator;
+    var old = try Buffer.init(gpa, 8, 1);
+    defer old.deinit();
+    var new = try Buffer.init(gpa, 8, 1);
+    defer new.deinit();
+    const cases = [_][3][]const u8{
+        .{ "abcdef", "한cdef", "\x1b[1;1H한" },
+        .{ "한cdef", "abcdef", "\x1b[1;1Hab" },
+        .{ "한cdef", "한글ef", "\x1b[1;3H글" },
+        // What a wide character has hidden comes back.
+        .{ "한 def", "a  def", "\x1b[1;1Ha " },
+    };
+    for (cases) |case| {
+        old.clear();
+        old.setString(0, 0, case[0], .{});
+        new.clear();
+        new.setString(0, 0, case[1], .{});
+        const ops = try diff(gpa, old, new);
+        defer gpa.free(ops);
+        var output: [64]u8 = undefined;
+        var writer: std.Io.Writer = .fixed(&output);
+        try renderDiff(ops, &writer);
+        try std.testing.expectEqualStrings(case[2], writer.buffered());
     }
 }
 
