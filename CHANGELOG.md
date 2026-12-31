@@ -112,6 +112,8 @@ sailor gets smaller: what no program uses goes, see
 - `term.RawMode` keeps what was typed before it begins, and a `read` waits for a byte in it.
 - `Popup`, `Dialog`, `Notification` and `Tooltip` clear their place, and give it their background
   color. What stood behind them showed between their words and in their empty rows.
+- Letters with their marks, and Korean syllables in parts, are drawn as one character. Names of files
+  on macOS are written so: `한글` showed as `ㅎㄱ`, and `café` as `cafe`.
 - What is drawn over half of a wide character, as the border of a popup, is seen.
 
 ## [4.0.0] - 2026-12-24

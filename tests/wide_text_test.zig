@@ -46,6 +46,17 @@ test "wide text: list" {
     try expectDrawn(list, 9, &.{ "..사과...", "▶ 배 pear", "..포도송." });
 }
 
+test "wide text: letters and their marks, as macOS writes the names of files" {
+    const korean = "\u{1112}\u{1161}\u{11ab}\u{1100}\u{1173}\u{11af}.txt";
+    const list = widgets.List.init(&.{ korean, "cafe\u{301}!", "か\u{3099}き" });
+    try expectDrawn(list, 10, &.{ "..한글.txt", "..café!...", "..がき...." });
+    try std.testing.expectEqual(8, UnicodeWidth.stringWidth(korean));
+    // Neither a row nor a cut parts them.
+    const paragraph = sailor.tui.widgets.Paragraph.fromLines(&.{.{ .spans = &.{Span.raw(korean)} }});
+    try expectDrawn(paragraph, 4, &.{ "한글", ".txt" });
+    try std.testing.expectEqualStrings(korean[0..9], korean[0..UnicodeWidth.truncate(korean, 3)]);
+}
+
 test "wide text: table" {
     const table: widgets.Table = .{
         .columns = &.{
