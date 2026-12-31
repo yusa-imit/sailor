@@ -72,8 +72,8 @@ test "Tree builder methods chain correctly" {
         .withSelected(0)
         .withOffset(5)
         .withBlock(block)
-        .withNodeStyle(.{ .fg = .{ .basic = .blue } })
-        .withSelectedStyle(.{ .fg = .{ .basic = .yellow }, .bold = true })
+        .withNodeStyle(.{ .fg = .blue })
+        .withSelectedStyle(.{ .fg = .yellow, .bold = true })
         .withHighlightSymbol("> ");
 
     try testing.expectEqual(0, tree.selected);
@@ -117,7 +117,7 @@ test "Tree renders with selection highlight" {
         TreeNode.leaf("item3"),
     };
 
-    const selected_style = Style{ .fg = .{ .basic = .yellow }, .bold = true };
+    const selected_style = Style{ .fg = .yellow, .bold = true };
     const tree = Tree.init(&nodes)
         .withSelected(1)
         .withSelectedStyle(selected_style)
@@ -215,7 +215,7 @@ test "Tree applies custom node style" {
     defer buffer.deinit();
 
     const nodes = [_]TreeNode{TreeNode.leaf("styled")};
-    const node_style = Style{ .fg = .{ .basic = .green } };
+    const node_style = Style{ .fg = .green };
 
     const tree = Tree.init(&nodes).withNodeStyle(node_style);
     const area = Rect{ .x = 0, .y = 0, .width = 25, .height = 8 };
