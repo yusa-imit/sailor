@@ -83,6 +83,7 @@ sailor gets smaller: what no program uses goes, see
   into pieces: letters of any script, keys with control, alt and shift, and all sequences that
   `Event` has a place for.
 - `Terminal.initSize` for a part of the terminal, or a test without one.
+- `is_secret` of a `Repl` says which lines are not to be remembered, such as those with a password.
 - `tui.wrap` breaks the text of a line into rows of a number of cells.
 - `Buffer.drawText` draws the start of a text that fits into a number of cells, and returns how many
   it takes. `unicode.decode` takes the first character from a text.
@@ -114,6 +115,9 @@ sailor gets smaller: what no program uses goes, see
 - `Repl` shows a text of several lines, or one that is longer than the terminal is wide, once. It
   repeated its first rows with every key. Its history file keeps such a text as one, with `U+0001`
   for its line ends; it came back as several.
+- `Repl` adds each line to its history file at once. It wrote the file anew at its end: of two programs
+  only the last one's lines were left, those of a program that was stopped were lost, and so was all
+  that a file of more than 10 MB had. Others on the machine cannot read a new file.
 - `term.RawMode` keeps what was typed before it begins, and a `read` waits for a byte in it.
 - `Popup`, `Dialog`, `Notification` and `Tooltip` clear their place, and give it their background
   color. What stood behind them showed between their words and in their empty rows.

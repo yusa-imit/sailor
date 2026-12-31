@@ -31,8 +31,14 @@ const line_bytes_max: usize = 16 * 1024 * 1024;
 /// Stands in the history file for a line end within a text.
 const history_line_end = 0x01;
 
-/// Upper bound on the history file we are willing to load.
+/// Only the end of a history file is read when it is longer.
 const history_file_bytes_max: usize = 10 * 1024 * 1024;
+
+/// Others on the machine have no business with what was typed.
+const history_permissions: std.Io.File.Permissions = if (builtin.os.tag == .windows)
+    .default_file
+else
+    .fromMode(0o600);
 
 pub const Error = error{
     EndOfStream,
@@ -72,6 +78,9 @@ pub const Config = struct {
 
     /// Maximum history size (default: 1000)
     history_size: usize = 1000,
+
+    /// Says which lines are not to be remembered, such as those with a password (null = none)
+    is_secret: ?*const fn (line: []const u8) bool = null,
 
     /// Tab completion callback (null = no completion)
     completer: ?Completer = null,
@@ -141,7 +150,7 @@ pub const Repl = struct {
     cursor: usize,
 
     // History
-    history: std.array_list.Managed([]const u8),
+    history: std.array_list.Managed([]u8),
     history_index: ?usize,
 
     // Color support
@@ -177,7 +186,7 @@ pub const Repl = struct {
             .pending = std.array_list.Managed(u8).init(allocator),
             .buffer = std.array_list.Managed(u8).init(allocator),
             .cursor = 0,
-            .history = std.array_list.Managed([]const u8).init(allocator),
+            .history = std.array_list.Managed([]u8).init(allocator),
             .history_index = null,
             .use_color = false, // Will be set on first readLine
             .env_color = env_color,
@@ -190,9 +199,7 @@ pub const Repl = struct {
             // Non-fatal: silently continue on error (cancelation still propagates)
             self.loadHistory(path) catch |err| switch (err) {
                 error.Canceled => {
-                    // Do not run deinit(): it would overwrite the history file with
-                    // the partially loaded state.
-                    self.releaseMemory();
+                    self.deinit();
                     return error.Canceled;
                 },
                 else => {},
@@ -215,17 +222,6 @@ pub const Repl = struct {
 
     /// Cleanup resources
     pub fn deinit(self: *Self) void {
-        // Save history if file specified
-        if (self.config.history_file) |path| {
-            // Non-fatal: silently continue on error
-            self.saveHistory(path) catch {};
-        }
-
-        self.releaseMemory();
-    }
-
-    /// Free history entries and internal buffers (no I/O).
-    fn releaseMemory(self: *Self) void {
         for (self.history.items) |line| {
             self.allocator.free(line);
         }
@@ -288,10 +284,7 @@ pub const Repl = struct {
             if (term.getSize()) |size| self.columns = size.cols else |_| {}
         }
 
-        // Add to history
-        if (self.buffer.items.len > 0) {
-            try self.addHistory(self.buffer.items);
-        }
+        try self.remember(self.buffer.items);
 
         // Return owned copy
         return try self.allocator.dupe(u8, self.buffer.items);
@@ -643,13 +636,20 @@ pub const Repl = struct {
         return first[0..prefix_len];
     }
 
-    /// Add line to history
+    /// Keeps a line for this program and the ones after it.
+    fn remember(self: *Self, line: []const u8) !void {
+        if (line.len == 0) return;
+        if (self.config.is_secret) |is_secret| if (is_secret(line)) return;
+        if (self.history.getLastOrNull()) |last| if (std.mem.eql(u8, last, line)) return;
+        try self.addHistory(line);
+        const path = self.config.history_file orelse return;
+        self.appendHistory(path, line) catch |err| switch (err) {
+            error.Canceled, error.OutOfMemory => return err,
+            else => {}, // The line is there as long as this program runs
+        };
+    }
+
     fn addHistory(self: *Self, line: []const u8) !void {
-        // Don't add duplicates of last entry
-        if (self.history.items.len > 0) {
-            const last = self.history.items[self.history.items.len - 1];
-            if (std.mem.eql(u8, last, line)) return;
-        }
 
         // Trim history if too large
         if (self.history.items.len >= self.config.history_size) {
@@ -663,46 +663,72 @@ pub const Repl = struct {
         try self.history.append(owned);
     }
 
-    /// Load history from file
+    /// Reads what this program and others have kept.
     fn loadHistory(self: *Self, path: []const u8) !void {
         std.debug.assert(path.len > 0);
-        const content = std.Io.Dir.cwd().readFileAlloc(
-            self.io,
-            path,
-            self.allocator,
-            .limited(history_file_bytes_max),
-        ) catch |err| switch (err) {
+        const file = std.Io.Dir.cwd().openFile(self.io, path, .{}) catch |err| switch (err) {
             error.FileNotFound => return, // OK, no history yet
             else => return err,
         };
-        defer self.allocator.free(content);
-
-        var lines = std.mem.splitScalar(u8, content, '\n');
+        defer file.close(self.io);
+        const text = try self.readEnd(file);
+        defer self.allocator.free(text);
+        const kept = lastLines(text, self.config.history_size);
+        var lines = std.mem.tokenizeScalar(u8, kept, '\n');
         while (lines.next()) |line| {
-            if (line.len > 0) {
-                const owned = try self.allocator.dupe(u8, line);
-                errdefer self.allocator.free(owned);
-                std.mem.replaceScalar(u8, owned, history_line_end, '\n');
-                try self.history.append(owned);
-            }
+            try self.addHistory(line);
+            std.mem.replaceScalar(u8, self.history.getLast(), history_line_end, '\n');
         }
+        if (kept.len < text.len / 2) try self.shortenHistory(path);
     }
 
-    /// Save history to file
-    fn saveHistory(self: *Self, path: []const u8) !void {
-        std.debug.assert(path.len > 0);
-        const file = try std.Io.Dir.cwd().createFile(self.io, path, .{});
-        defer file.close(self.io);
+    fn readEnd(self: *Self, file: std.Io.File) ![]u8 {
+        const length = try file.length(self.io);
+        const text = try self.allocator.alloc(u8, @min(length, history_file_bytes_max));
+        errdefer self.allocator.free(text);
+        const read = try file.readPositionalAll(self.io, text, length - text.len);
+        // It is shorter now if another program has just shortened it.
+        return if (read == text.len) text else self.allocator.realloc(text, read);
+    }
 
-        for (self.history.items) |text| {
-            var lines = std.mem.splitScalar(u8, text, '\n');
-            try file.writeStreamingAll(self.io, lines.first());
-            while (lines.next()) |line| {
-                try file.writeStreamingAll(self.io, &.{history_line_end});
-                try file.writeStreamingAll(self.io, line);
-            }
-            try file.writeStreamingAll(self.io, "\n");
+    fn lastLines(text: []const u8, count: usize) []const u8 {
+        var start = text.len;
+        for (0..count + 1) |_| {
+            start = std.mem.findScalarLast(u8, text[0..start], '\n') orelse return text;
         }
+        return text[start + 1 ..];
+    }
+
+    /// Opens the file for one program at a time.
+    fn lockHistory(self: *Self, path: []const u8) !std.Io.File {
+        return std.Io.Dir.cwd().createFile(self.io, path, .{
+            .read = true,
+            .truncate = false,
+            .lock = .exclusive,
+            .permissions = history_permissions,
+        });
+    }
+
+    fn appendHistory(self: *Self, path: []const u8, text: []const u8) !void {
+        const line = try std.mem.concat(self.allocator, u8, &.{ text, "\n" });
+        defer self.allocator.free(line);
+        std.mem.replaceScalar(u8, line[0..text.len], '\n', history_line_end);
+        const file = try self.lockHistory(path);
+        defer file.close(self.io);
+        try file.writePositionalAll(self.io, line, try file.length(self.io));
+    }
+
+    /// Leaves only the lines in the file that the next program would read.
+    fn shortenHistory(self: *Self, path: []const u8) !void {
+        const file = try self.lockHistory(path);
+        defer file.close(self.io);
+        const text = try self.readEnd(file);
+        defer self.allocator.free(text);
+        const kept = lastLines(text, self.config.history_size);
+        // They are less than half of the file, so they are still there if this stops in between.
+        if (kept.len >= text.len / 2) return;
+        try file.writePositionalAll(self.io, kept, 0);
+        try file.setLength(self.io, kept.len);
     }
 };
 
@@ -750,21 +776,6 @@ test "Repl.addHistory" {
     try repl.addHistory("fourth");
     try std.testing.expectEqual(3, repl.history.items.len);
     try std.testing.expectEqualStrings("second", repl.history.items[0]);
-}
-
-test "Repl.addHistory deduplicates consecutive entries" {
-    const allocator = std.testing.allocator;
-
-    var repl = try testRepl(allocator, .{});
-    defer repl.deinit();
-
-    try repl.addHistory("first");
-    try repl.addHistory("first"); // Duplicate
-    try repl.addHistory("second");
-
-    try std.testing.expectEqual(2, repl.history.items.len);
-    try std.testing.expectEqualStrings("first", repl.history.items[0]);
-    try std.testing.expectEqualStrings("second", repl.history.items[1]);
 }
 
 test "Repl.findCommonPrefix empty" {
@@ -820,22 +831,9 @@ test "Validation enum" {
     try std.testing.expect(v3 == .invalid);
 }
 
-test "loadHistory with missing file is caught gracefully" {
-    const allocator = std.testing.allocator;
-
-    // loadHistory catches FileNotFound at line 439 and returns void (no error)
-    // This tests that missing files don't cause init to fail
-    var repl = try testRepl(allocator, .{});
-    defer repl.deinit();
-
-    // History should be empty when file doesn't exist
-    try std.testing.expectEqual(0, repl.history.items.len);
-}
-
 test "init with missing history file does not error" {
     const allocator = std.testing.allocator;
 
-    // init calls loadHistory internally and silently catches errors
     var repl = try testRepl(allocator, .{ .history_file = "/nonexistent/history.txt" });
     defer repl.deinit();
 
@@ -865,20 +863,12 @@ test "addHistory enforces max size limit" {
     try std.testing.expectEqualStrings("fourth", repl.history.items[1]);
 }
 
-test "addHistory prevents consecutive duplicates but allows later duplicates" {
-    const allocator = std.testing.allocator;
-
-    var repl = try testRepl(allocator, .{ .history_size = 10 });
+test "a line that comes twice in a row is kept once" {
+    var repl = try testRepl(std.testing.allocator, .{});
     defer repl.deinit();
-
-    try repl.addHistory("cmd1");
-    try repl.addHistory("cmd1"); // Duplicate - should not be added
-    try std.testing.expectEqual(1, repl.history.items.len);
-
-    try repl.addHistory("cmd2");
-    try repl.addHistory("cmd1"); // Same cmd1 but not consecutive - SHOULD be added (line 419 only blocks immediate dupes)
+    for ([_][]const u8{ "one", "one", "two", "one" }) |line| try repl.remember(line);
     try std.testing.expectEqual(3, repl.history.items.len);
-    try std.testing.expectEqualStrings("cmd1", repl.history.items[2]);
+    try std.testing.expectEqualStrings("one", repl.history.items[2]);
 }
 
 test "findCommonPrefix with different first char has no prefix" {
@@ -1975,32 +1965,71 @@ test "Repl declarations all compile (forces analysis of I/O paths)" {
     _ = &Repl.readLinePipe;
 }
 
-test "history file round-trips through saveHistory and loadHistory" {
-    const allocator = std.testing.allocator;
+fn expectHistory(path: []const u8, size: usize, lines: []const []const u8) !void {
+    var repl = try testRepl(std.testing.allocator, .{ .history_file = path, .history_size = size });
+    defer repl.deinit();
+    try std.testing.expectEqual(lines.len, repl.history.items.len);
+    for (lines, repl.history.items) |line, found| try std.testing.expectEqualStrings(line, found);
+}
 
+test "what one program keeps is there for the next one, also when two run at once" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
+    var path_buf: [64]u8 = undefined;
+    const path = try std.fmt.bufPrint(&path_buf, ".zig-cache/tmp/{s}/history", .{tmp.sub_path});
 
-    var path_buf: [std.fs.max_path_bytes]u8 = undefined;
-    const path = try std.fmt.bufPrint(
-        &path_buf,
-        ".zig-cache/tmp/{s}/history.txt",
-        .{tmp.sub_path},
-    );
+    var one = try testRepl(std.testing.allocator, .{ .history_file = path });
+    var other = try testRepl(std.testing.allocator, .{ .history_file = path });
+    try one.remember("alpha");
+    try other.remember("be\nta");
+    try one.remember("gamma");
+    try one.remember("gamma");
+    // It is there before they end, because they may be stopped.
+    try expectHistory(path, 1000, &.{ "alpha", "be\nta", "gamma" });
+    other.deinit();
+    one.deinit();
+    try expectHistory(path, 1000, &.{ "alpha", "be\nta", "gamma" });
+    if (builtin.os.tag != .windows) {
+        // Others cannot read it.
+        const stat = try tmp.dir.statFile(std.testing.io, "history", .{});
+        try std.testing.expectEqual(0, stat.permissions.toMode() & 0o077);
+    }
+}
 
-    var writer_repl = try testRepl(allocator, .{});
-    defer writer_repl.deinit();
-    try writer_repl.addHistory("alpha");
-    try writer_repl.addHistory("be\nta");
-    try writer_repl.saveHistory(path);
+test "a line with a password is not kept" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var path_buf: [64]u8 = undefined;
+    const path = try std.fmt.bufPrint(&path_buf, ".zig-cache/tmp/{s}/history", .{tmp.sub_path});
 
-    var reader_repl = try testRepl(allocator, .{});
-    defer reader_repl.deinit();
-    try reader_repl.loadHistory(path);
+    var repl = try testRepl(std.testing.allocator, .{
+        .history_file = path,
+        .is_secret = struct {
+            fn isSecret(line: []const u8) bool {
+                return std.mem.startsWith(u8, line, "login ");
+            }
+        }.isSecret,
+    });
+    defer repl.deinit();
+    try repl.remember("list");
+    try repl.remember("login secret");
+    try std.testing.expectEqual(1, repl.history.items.len);
+    try expectHistory(path, 1000, &.{"list"});
+}
 
-    try std.testing.expectEqual(2, reader_repl.history.items.len);
-    try std.testing.expectEqualStrings("alpha", reader_repl.history.items[0]);
-    try std.testing.expectEqualStrings("be\nta", reader_repl.history.items[1]);
+test "a history file keeps its last lines when it is too long" {
+    const gpa = std.testing.allocator;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var path_buf: [64]u8 = undefined;
+    const path = try std.fmt.bufPrint(&path_buf, ".zig-cache/tmp/{s}/history", .{tmp.sub_path});
+
+    const old: [history_file_bytes_max]u8 = @splat('o');
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "history", .data = old ++ "\na\nb\nc\n" });
+    try expectHistory(path, 2, &.{ "b", "c" });
+    const kept = try tmp.dir.readFileAlloc(std.testing.io, "history", gpa, .unlimited);
+    defer gpa.free(kept);
+    try std.testing.expectEqualStrings("b\nc\n", kept);
 }
 
 /// Test helper: what a terminal shows of what it gets.

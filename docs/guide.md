@@ -102,7 +102,8 @@ fn complete(text: Text, allocator: std.mem.Allocator) anyerror![]const Text {
 ```
 
 A `highlighter` writes the line in colors, and a `validator` says whether it is complete or goes on in the next
-one. Ctrl+C empties the line, and Ctrl+D on an empty line ends the loop.
+one. Lines for which `is_secret` returns true, such as those with a password, do not come into the history. Ctrl+C
+empties the line, and Ctrl+D on an empty line ends the loop.
 
 ## Progress
 
