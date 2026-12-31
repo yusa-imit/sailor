@@ -602,7 +602,7 @@ fn hexCharToNibble(c: u8) !u4 {
 /// Writes DCS (Device Control String) query to writer.
 /// capability_name examples: "Sixel", "Tc" (true color), "RGB".
 /// Terminal responds with DCS {0|1} + r sequence (parse with parseXtgettcapResponse).
-pub fn buildXtgettcapQuery(writer: anytype, allocator: std.mem.Allocator, capability_name: []const u8) !void {
+pub fn buildXtgettcapQuery(writer: *std.Io.Writer, allocator: std.mem.Allocator, capability_name: []const u8) !void {
     const hex_name = try hexEncode(allocator, capability_name);
     defer allocator.free(hex_name);
 
@@ -2175,11 +2175,5 @@ test "MockTerminal.fd differs across different instances on Windows" {
 // Windows-specific exports (comptime guarded)
 // ============================================================================
 
-/// Win32 console bindings missing from Zig 0.16's std (Windows targets only).
-pub const win32 = @import("term/win32.zig");
-
-pub const windows = if (builtin.os.tag == .windows) @import("term/windows.zig") else struct {
-    pub fn createPseudoConsole(_: u16, _: u16) !void {
-        return error.UnsupportedPlatform;
-    }
-};
+/// The calls of the Windows console that Zig's std lacks. Empty elsewhere.
+pub const win32 = if (builtin.os.tag == .windows) @import("term/win32.zig") else struct {};

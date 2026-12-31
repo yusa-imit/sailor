@@ -104,58 +104,6 @@ pub const GraphemeIterator = struct {
         const width = getGraphemeWidth(slice);
         return Grapheme{ .bytes = slice, .display_width = width };
     }
-
-    /// Get the previous grapheme (for backward iteration)
-    pub fn prev(self: *GraphemeIterator) ?Grapheme {
-        if (self.pos == 0) return null;
-
-        const end = self.pos;
-        var start = end;
-
-        // Move back one codepoint
-        while (start > 0) {
-            start -= 1;
-            const byte = self.text[start];
-            // Check if this is the start of a UTF-8 sequence
-            if ((byte & 0xC0) != 0x80) {
-                // This is the start of a codepoint
-                break;
-            }
-        }
-
-        // Now we're at a codepoint boundary, but need to extend backward to include all combining marks
-        if (start > 0) {
-            var temp_start = start;
-
-            // Look back from temp_start to see if we're a combining mark
-            while (temp_start > 0) {
-                var prev_start = temp_start - 1;
-                while (prev_start > 0 and (self.text[prev_start] & 0xC0) == 0x80) {
-                    prev_start -= 1;
-                }
-
-                const prev_byte = self.text[prev_start];
-                const prev_len = std.unicode.utf8ByteSequenceLength(prev_byte) catch 1;
-                if (prev_start + prev_len > temp_start) break;
-
-                const prev_cp = std.unicode.utf8Decode(self.text[prev_start .. prev_start + prev_len]) catch 0;
-
-                // If we're a combining mark, keep going back
-                if (isCombiningMark(prev_cp) || isZWJ(prev_cp) || isSkinTone(prev_cp) || isVariationSelector(prev_cp) || isEnclosingMark(prev_cp)) {
-                    temp_start = prev_start;
-                } else {
-                    break;
-                }
-            }
-
-            start = temp_start;
-        }
-
-        self.pos = start;
-        const slice = self.text[start..end];
-        const width = getGraphemeWidth(slice);
-        return Grapheme{ .bytes = slice, .display_width = width };
-    }
 };
 
 /// Calculate the display width of a grapheme cluster (0, 1, or 2 cells)

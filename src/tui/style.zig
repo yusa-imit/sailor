@@ -80,7 +80,7 @@ pub const Color = union(enum) {
     }
 
     /// Convert color to ANSI foreground escape code
-    pub fn toFg(self: Color, writer: anytype) !void {
+    pub fn toFg(self: Color, writer: *std.Io.Writer) !void {
         switch (self) {
             .reset => try writer.writeAll("\x1b[39m"),
             .black => try writer.writeAll("\x1b[30m"),
@@ -106,7 +106,7 @@ pub const Color = union(enum) {
     }
 
     /// Convert color to ANSI background escape code
-    pub fn toBg(self: Color, writer: anytype) !void {
+    pub fn toBg(self: Color, writer: *std.Io.Writer) !void {
         switch (self) {
             .reset => try writer.writeAll("\x1b[49m"),
             .black => try writer.writeAll("\x1b[40m"),
@@ -255,7 +255,7 @@ pub const Style = struct {
     pub const muted: Style = .{ .fg = .bright_black, .dim = true };
 
     /// Apply style to writer (emit ANSI codes)
-    pub fn apply(self: Style, writer: anytype) !void {
+    pub fn apply(self: Style, writer: *std.Io.Writer) !void {
         // Foreground color
         if (self.fg) |fg| {
             try fg.toFg(writer);
@@ -277,7 +277,7 @@ pub const Style = struct {
     }
 
     /// Reset all styling
-    pub fn reset(writer: anytype) !void {
+    pub fn reset(writer: *std.Io.Writer) !void {
         try writer.writeAll("\x1b[0m");
     }
 
@@ -474,7 +474,7 @@ pub const Span = struct {
     }
 
     /// Render span to writer
-    pub fn render(self: Span, writer: anytype) !void {
+    pub fn render(self: Span, writer: *std.Io.Writer) !void {
         // Only apply styling if style has non-default attributes
         const has_style = self.style.fg != null or
             self.style.bg != null or
@@ -501,7 +501,7 @@ pub const Line = struct {
     spans: []const Span,
 
     /// Render line to writer
-    pub fn render(self: Line, writer: anytype) !void {
+    pub fn render(self: Line, writer: *std.Io.Writer) !void {
         for (self.spans) |span| {
             try span.render(writer);
         }
