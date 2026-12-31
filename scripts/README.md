@@ -15,12 +15,12 @@ zig run scripts/check_benchmarks.zig -- head.txt base.txt
 A file can hold several runs, and the best of each benchmark counts. A change that has to be slower
 raises `slower_max` in the script and says why.
 
-## unicode_widths.py
+## unicode_tables.py
 
-Writes the table of characters that take two cells of a terminal, or none, from the Unicode data that
-Python has. Run it with a newer Python when a new version of Unicode is out.
+Writes the tables of characters that take two cells of a terminal, or none, and of those that can stand
+as a letter and its mark, from the Unicode data that Python has. Run it with a newer Python when a new version of Unicode is out.
 
 ```bash
-python3 scripts/unicode_widths.py > src/unicode_widths.zig
-zig fmt src/unicode_widths.zig
+python3 scripts/unicode_tables.py > src/unicode_tables.zig
+zig fmt src/unicode_tables.zig
 ```

@@ -1,14 +1,72 @@
 //! Unicode display-width calculation (UAX #11 East Asian Width, emoji) for terminal cells.
 
 const std = @import("std");
-const widths = @import("unicode_widths.zig");
+const tables = @import("unicode_tables.zig");
 
 /// A character of a text, and its length there in bytes.
-pub const Decoded = struct { char: u21, length: u3 };
+pub const Decoded = struct { char: u21, length: u8 };
 
 /// The first character of a text that is not empty. A byte that is no UTF-8 is a U+FFFD.
-pub fn decode(text: []const u8) Decoded {
+///
+/// A letter and its marks, or the parts of a Korean syllable, are one character where Unicode has
+/// one for them. The names of files on macOS are written so.
+pub inline fn decode(text: []const u8) Decoded {
     std.debug.assert(text.len > 0);
+    // ASCII without a mark, which most text is.
+    if (text[0] < 0x80 and (text.len == 1 or text[1] < 0x80)) {
+        return .{ .char = text[0], .length = 1 };
+    }
+    return decodeWithMarks(text);
+}
+
+fn decodeWithMarks(text: []const u8) Decoded {
+    var decoded = decodeOne(text);
+    while (decoded.length < text.len) {
+        // The first bytes of all marks: most text has none, and is done here.
+        switch (text[decoded.length]) {
+            0xcc, 0xcd, 0xd9, 0xe0, 0xe1, 0xe3, 0xf0 => {},
+            else => break,
+        }
+        const mark = decodeOne(text[decoded.length..]);
+        const char = compose(decoded.char, mark.char) orelse break;
+        decoded = .{ .char = char, .length = decoded.length + mark.length };
+    }
+    return decoded;
+}
+
+fn compose(char: u21, mark: u21) ?u21 {
+    // A syllable is a first consonant, one of 21 vowels, and one of 27 last consonants or none.
+    const syllables = 0xac00;
+    const with_vowel = 28;
+    const with_consonant = 21 * with_vowel;
+    switch (mark) {
+        0x1161...0x1175 => {
+            if (char < 0x1100 or char > 0x1112) return null;
+            return syllables + (char - 0x1100) * with_consonant + (mark - 0x1161) * with_vowel;
+        },
+        0x11a8...0x11c2 => {
+            if (char < syllables or char > 0xd7a3) return null;
+            const has_last = (char - syllables) % with_vowel != 0;
+            return if (has_last) null else char + mark - 0x11a7;
+        },
+        else => {},
+    }
+    if (UnicodeWidth.charWidth(mark) == 2) return null;
+    const index = std.sort.binarySearch(
+        tables.Composition,
+        &tables.compositions,
+        [_]u21{ char, mark },
+        orderOfPair,
+    ) orelse return null;
+    return tables.compositions[index][2];
+}
+
+fn orderOfPair(pair: [2]u21, item: tables.Composition) std.math.Order {
+    const char, const mark = pair;
+    return std.math.order(mark, item[1]).differ() orelse std.math.order(char, item[0]);
+}
+
+fn decodeOne(text: []const u8) Decoded {
     if (text[0] < 0x80) return .{ .char = text[0], .length = 1 };
     const invalid: Decoded = .{ .char = std.unicode.replacement_character, .length = 1 };
     const length = std.unicode.utf8ByteSequenceLength(text[0]) catch return invalid;
@@ -20,7 +78,7 @@ pub fn decode(text: []const u8) Decoded {
 /// Unicode character width calculation for terminal rendering.
 /// Handles East Asian Width property (UAX #11) and emoji display width.
 pub const UnicodeWidth = struct {
-    /// The number of cells that a character takes: 0, 1 or 2 (`unicode_widths.zig`).
+    /// The number of cells that a character takes: 0, 1 or 2 (`unicode_tables.zig`).
     /// Control characters take none.
     pub fn charWidth(codepoint: u21) u8 {
         return blocks[block_of[codepoint >> 8]][codepoint & 0xff];
@@ -69,8 +127,8 @@ pub const UnicodeWidth = struct {
         @setEvalBranchQuota(20_000);
         var result: Table = .{ .blocks = undefined, .block_count = 3, .block_of = @splat(1) };
         for (result.blocks[0..3], 0..) |*block, width| block.* = @splat(width);
-        for (widths.wide) |range| result.fill(range[0], range[1], 2);
-        for (widths.hidden) |range| result.fill(range[0], range[1], 0);
+        for (tables.wide) |range| result.fill(range[0], range[1], 2);
+        for (tables.hidden) |range| result.fill(range[0], range[1], 0);
         // Control characters.
         result.fill(0, 0x1f, 0);
         result.fill(0x7f, 0x9f, 0);
@@ -105,6 +163,68 @@ pub const UnicodeWidth = struct {
 };
 
 // Tests
+test "decode takes a letter with its marks" {
+    const cases = [_]struct { []const u8, u21 }{
+        // The three parts of a syllable, and a syllable with its last part.
+        .{ "\u{1112}\u{1161}\u{11ab}", '한' },
+        .{ "하\u{11ab}", '한' },
+        .{ "\u{1112}\u{1161}", '하' },
+        .{ "e\u{301}", 'é' },
+        .{ "か\u{3099}", 'が' },
+        // Two marks.
+        .{ "e\u{323}\u{302}", 'ệ' },
+        .{ "\u{1109b}\u{110ba}", 0x1109c },
+    };
+    for (cases) |case| {
+        const text, const char = case;
+        try expectDecoded(char, text.len, text);
+    }
+}
+
+test "decode leaves the next character alone" {
+    const cases = [_]struct { []const u8, u21, u8 }{
+        .{ "한글", '한', 3 },
+        .{ "한\u{11ab}", '한', 3 },
+        .{ "가\u{1161}", '가', 3 },
+        .{ "\u{1161}\u{11ab}", 0x1161, 3 },
+        .{ "ab", 'a', 1 },
+        // No letter for both.
+        .{ "x\u{301}", 'x', 1 },
+        .{ "e\xcc", 'e', 1 },
+        .{ "かき", 'か', 3 },
+    };
+    for (cases) |case| {
+        const text, const char, const length = case;
+        try expectDecoded(char, length, text);
+    }
+}
+
+test "decode composes every syllable and every pair of the table" {
+    var bytes: [16]u8 = undefined;
+    for (0xac00..0xd7a4) |syllable| {
+        const index: u21 = @intCast(syllable - 0xac00);
+        const last = index % 28;
+        const parts = [_]u21{ 0x1100 + index / 588, 0x1161 + index % 588 / 28, 0x11a7 + last };
+        const text = try encode(&bytes, parts[0..if (last == 0) 2 else 3]);
+        try expectDecoded(@intCast(syllable), text.len, text);
+    }
+    for (tables.compositions) |pair| {
+        const text = try encode(&bytes, &.{ pair[0], pair[1] });
+        try expectDecoded(pair[2], text.len, text);
+    }
+}
+
+fn expectDecoded(char: u21, length: usize, text: []const u8) !void {
+    const expected: Decoded = .{ .char = char, .length = @intCast(length) };
+    try std.testing.expectEqual(expected, decode(text));
+}
+
+fn encode(bytes: []u8, chars: []const u21) ![]const u8 {
+    var length: usize = 0;
+    for (chars) |char| length += try std.unicode.utf8Encode(char, bytes[length..]);
+    return bytes[0..length];
+}
+
 test "UnicodeWidth.charWidth - ASCII" {
     try std.testing.expectEqual(@as(u8, 1), UnicodeWidth.charWidth('A'));
     try std.testing.expectEqual(@as(u8, 1), UnicodeWidth.charWidth('z'));
@@ -173,9 +293,9 @@ test "UnicodeWidth.charWidth: every character has the width of its range" {
     var ranges: usize = 0;
     for (0xa0..0x200000) |value| {
         const char: u21 = @intCast(value);
-        const expected: u8 = for (widths.wide) |range| {
+        const expected: u8 = for (tables.wide) |range| {
             if (range[0] <= char and char <= range[1]) break 2;
-        } else for (widths.hidden) |range| {
+        } else for (tables.hidden) |range| {
             if (range[0] <= char and char <= range[1]) break 0;
         } else 1;
         if (UnicodeWidth.charWidth(char) != expected) {
@@ -187,8 +307,8 @@ test "UnicodeWidth.charWidth: every character has the width of its range" {
     try std.testing.expect(ranges > 180_000);
 }
 
-test "the ranges of unicode_widths.zig are in order and apart" {
-    for ([_][]const widths.Range{ &widths.wide, &widths.hidden }) |ranges| {
+test "the ranges of unicode_tables.zig are in order and apart" {
+    for ([_][]const tables.Range{ &tables.wide, &tables.hidden }) |ranges| {
         var after: u21 = 0x300;
         for (ranges) |range| {
             try std.testing.expect(after <= range[0] and range[0] <= range[1]);
