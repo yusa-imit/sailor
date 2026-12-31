@@ -176,12 +176,6 @@ pub const widgets = struct {
     pub const RadioGroup = @import("widgets/radio.zig").RadioGroup;
 
     // v1.6.0+ widgets (Data Visualization & Advanced Charts)
-    pub const Heatmap = @import("widgets/heatmap.zig").Heatmap;
-    pub const Gradient = @import("widgets/heatmap.zig").Heatmap.Gradient;
-    pub const CellMode = @import("widgets/heatmap.zig").Heatmap.CellMode;
-    pub const PieChart = @import("widgets/piechart.zig").PieChart;
-    pub const Slice = @import("widgets/piechart.zig").PieChart.Slice;
-    pub const LegendPosition = @import("widgets/piechart.zig").PieChart.LegendPosition;
     pub const ScatterPlot = @import("widgets/scatterplot.zig").ScatterPlot;
     pub const Point = @import("widgets/scatterplot.zig").ScatterPlot.Point;
     pub const Histogram = @import("widgets/histogram.zig").Histogram;
@@ -417,9 +411,6 @@ pub const widgets = struct {
     // v2.52.0 — AnimatedBorder Widget
     pub const AnimatedBorder = @import("widgets/animated_border.zig").AnimatedBorder;
 
-    // v2.53.0 — ProgressRing Widget
-    pub const ProgressRing = @import("widgets/progress_ring.zig").ProgressRing;
-
     // v2.54.0 — AnimatedText Widget
     pub const AnimatedText = @import("widgets/animated_text.zig").AnimatedText;
 
@@ -437,10 +428,6 @@ pub const widgets = struct {
 
     // v2.59.0 — StopWatch Widget
     pub const StopWatch = @import("widgets/stopwatch.zig").StopWatch;
-
-    // v2.60.0 — WordCloud Widget
-    pub const WordCloud = @import("widgets/wordcloud.zig").WordCloud;
-    pub const Word = @import("widgets/wordcloud.zig").Word;
 
     // v2.61.0 — KanbanBoard Widget
     pub const KanbanBoard = @import("widgets/kanban.zig").KanbanBoard;
@@ -505,11 +492,6 @@ pub const widgets = struct {
     pub const SankeyNode = sankey.SankeyNode;
     pub const SankeyFlow = sankey.SankeyFlow;
 
-    // v2.72.0 — GanttChart Widget
-    pub const gantt_chart = @import("widgets/gantt_chart.zig");
-    pub const GanttChart = gantt_chart.GanttChart;
-    pub const GanttTask = gantt_chart.GanttTask;
-
     // v2.73.0 — BubbleChart Widget
     pub const bubble_chart = @import("widgets/bubble_chart.zig");
     pub const BubbleChart = bubble_chart.BubbleChart;
@@ -534,15 +516,6 @@ pub const widgets = struct {
     pub const dot_plot = @import("widgets/dot_plot.zig");
     pub const DotPlot = dot_plot.DotPlot;
     pub const DotPlotItem = dot_plot.DotPlotItem;
-
-    // v2.94.0 — ErrorBarChart Widget
-    pub const error_bar_chart = @import("widgets/error_bar_chart.zig");
-    pub const ErrorBarChart = error_bar_chart.ErrorBarChart;
-    pub const ErrorBarItem = error_bar_chart.ErrorBarItem;
-
-    // v2.95.0 — DonutChart Widget
-    pub const donut_chart = @import("widgets/donut_chart.zig");
-    pub const DonutChart = donut_chart.DonutChart;
 
     // v2.78.0 — RadialBar Widget
     pub const radial_bar = @import("widgets/radial_bar.zig");
@@ -570,66 +543,12 @@ pub const widgets = struct {
     pub const BoxPlotSeries = box_plot.BoxPlotSeries;
     pub const FiveNumberSummary = box_plot.FiveNumberSummary;
 
-    // v2.83.0 — CandlestickChart Widget
-    pub const candlestick_chart = @import("widgets/candlestick_chart.zig");
-    pub const CandlestickChart = candlestick_chart.CandlestickChart;
-    pub const Candle = candlestick_chart.Candle;
-
-    // v2.84.0 — BulletChart Widget
-    pub const bullet_chart = @import("widgets/bullet_chart.zig");
-    pub const BulletChart = bullet_chart.BulletChart;
-    pub const Bullet = bullet_chart.Bullet;
-
-    // v2.85.0 — ParallelCoordinates Widget
-    pub const parallel_coordinates = @import("widgets/parallel_coordinates.zig");
-    pub const ParallelCoordinates = parallel_coordinates.ParallelCoordinates;
-    pub const PCAxis = parallel_coordinates.PCAxis;
-    pub const PCItem = parallel_coordinates.PCItem;
-
-    // v2.86.0 — ParetoChart Widget
-    pub const pareto_chart = @import("widgets/pareto_chart.zig");
-    pub const ParetoChart = pareto_chart.ParetoChart;
-    pub const ParetoItem = pareto_chart.ParetoItem;
-
-    // v2.87.0 — SlopeChart Widget
-    pub const slope_chart = @import("widgets/slope_chart.zig");
-    pub const SlopeChart = slope_chart.SlopeChart;
-    pub const SlopeItem = slope_chart.SlopeItem;
-
-    // v2.88.0 — RidgelinePlot Widget
-    pub const ridgeline_plot = @import("widgets/ridgeline_plot.zig");
-    pub const RidgelinePlot = ridgeline_plot.RidgelinePlot;
-    pub const RidgelineSeries = ridgeline_plot.RidgelineSeries;
-
-    // v2.89.0 — BumpChart Widget
-    pub const bump_chart = @import("widgets/bump_chart.zig");
-    pub const BumpChart = bump_chart.BumpChart;
-    pub const BumpSeries = bump_chart.BumpSeries;
-
-    // v2.90.0 — MosaicPlot Widget
-    pub const mosaic_plot = @import("widgets/mosaic_plot.zig");
-    pub const MosaicPlot = mosaic_plot.MosaicPlot;
-    pub const MosaicColumn = mosaic_plot.MosaicColumn;
-    pub const MosaicSegment = mosaic_plot.MosaicSegment;
-
-    // v2.91.0 — IcicleChart Widget
-    pub const icicle_chart = @import("widgets/icicle_chart.zig");
-    pub const IcicleChart = icicle_chart.IcicleChart;
-    pub const IcicleNode = icicle_chart.IcicleNode;
-
     // v2.92.0 — ToggleSwitch Widget
     pub const ToggleSwitch = @import("widgets/toggle_switch.zig").ToggleSwitch;
     pub const ToggleSwitchGroup = @import("widgets/toggle_switch.zig").ToggleSwitchGroup;
 
     // v2.93.0 — CalendarHeatmap Widget
     pub const calendar = @import("widgets/calendar.zig");
-    pub const calendar_heatmap = @import("widgets/calendar_heatmap.zig");
-    pub const CalendarHeatmap = calendar_heatmap.CalendarHeatmap;
-
-    // v2.95.0 — AreaChart Widget
-    pub const area_chart = @import("widgets/area_chart.zig");
-    pub const AreaChart = area_chart.AreaChart;
-    pub const AreaSeries = area_chart.AreaSeries;
 
     // v2.96.0 — Rating Widget
     pub const Rating = @import("widgets/rating.zig").Rating;
@@ -689,9 +608,6 @@ pub const CountdownTimer = @import("widgets/countdown_timer.zig").CountdownTimer
 // v2.52.0 — AnimatedBorder Widget (top-level export)
 pub const AnimatedBorder = @import("widgets/animated_border.zig").AnimatedBorder;
 
-// v2.53.0 — ProgressRing Widget (top-level export)
-pub const ProgressRing = @import("widgets/progress_ring.zig").ProgressRing;
-
 // v2.54.0 — AnimatedText Widget (top-level export)
 pub const AnimatedText = @import("widgets/animated_text.zig").AnimatedText;
 
@@ -709,10 +625,6 @@ pub const SplitText = @import("widgets/split_text.zig").SplitText;
 
 // v2.59.0 — StopWatch Widget (top-level export)
 pub const StopWatch = @import("widgets/stopwatch.zig").StopWatch;
-
-// v2.60.0 — WordCloud Widget (top-level export)
-pub const WordCloud = @import("widgets/wordcloud.zig").WordCloud;
-pub const Word = @import("widgets/wordcloud.zig").Word;
 
 pub const Constraint = layout.Constraint;
 pub const Direction = layout.Direction;
@@ -1441,8 +1353,6 @@ test {
     _ = @import("widgets/checkbox.zig");
     _ = @import("widgets/radio.zig");
     _ = @import("widgets/histogram.zig");
-    _ = @import("widgets/piechart.zig");
-    _ = @import("widgets/heatmap.zig");
     _ = @import("widgets/input.zig");
     _ = @import("widgets/autocomplete.zig");
     _ = @import("widgets/barchart.zig");

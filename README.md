@@ -4,16 +4,21 @@
 
 sailor is a library for building terminal applications in Zig 0.17: a CLI layer (argument parsing,
 styled output, REPL, progress bars, result formatters) and an immediate-mode, ratatui-style TUI
-core (cell buffer, constraint layout solver, themes, input handling) with 140 widget files.
+core (cell buffer, constraint layout solver, themes, input handling) with the common widgets.
 
-**What you get:**
+It is getting smaller: v4.0.0 has 207 modules that no program needs, and they go before v5.0.0. See
+[ADR 0002](docs/adr/0002-sailor-keeps-what-is-used.md) for what stays, and use nothing else in new
+code.
+
+**What stays:**
 
 - **CLI layer**: `term`, `color`, `arg` (flags, subcommands, did-you-mean), `repl` (line editor,
   history, completion), `progress` (bar, spinner), `fmt` (table, JSON, CSV, plain).
-- **TUI core**: double-buffered diffing renderer, constraint layout, flexbox and grid, theming,
-  sixel/kitty/iterm2 image protocols, async event loop, mouse and gamepad input.
-- **140 widget files**: Block, Paragraph, List, Table, Input, TextArea, Tree, Tabs, Dialog,
-  about 50 chart types, editors, file and hex browsers, kanban, gantt, DAG, timeline, pipeline.
+- **TUI core**: double-buffered diffing renderer, constraint layout, flexbox, theming, async event
+  loop, mouse input.
+- **Widgets**: Block, Paragraph, List, Table, Tree, Input, TextArea, Tabs, Menu, Select, Checkbox,
+  Dialog, Popup, Notification, StatusBar, Scrollbar, Gauge, Spinner, and the plain charts: Sparkline,
+  BarChart, LineChart, Histogram, ScatterPlot and TimeSeriesChart.
 - **Library discipline**: no global state, you inject the allocator and `std.Io`, all output
   goes through a caller-supplied `std.Io.Writer`, never straight to stdout.
 - **Zero dependencies**: Zig standard library only.
@@ -91,7 +96,7 @@ import higher ones, so `sailor.color` can be used without pulling in `sailor.tui
 
 ```bash
 zig build              # library and CLI
-zig build test         # unit tests (about 13.9k) plus the tidy check
+zig build test         # all tests plus the tidy check
 zig fmt --check src build.zig
 zig build example-hello
 ```

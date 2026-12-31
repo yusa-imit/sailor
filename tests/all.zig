@@ -15,7 +15,6 @@ comptime {
     _ = @import("animation_test.zig");
     _ = @import("ansi_art_test.zig");
     _ = @import("app_shell_test.zig");
-    _ = @import("area_chart_test.zig");
     _ = @import("arg_groups_test.zig");
     _ = @import("autocomplete_widget_test.zig");
     _ = @import("box_plot_test.zig");
@@ -23,11 +22,7 @@ comptime {
     _ = @import("breadcrumb_test.zig");
     _ = @import("bubble_chart_test.zig");
     _ = @import("build_verification_test.zig");
-    _ = @import("bullet_chart_test.zig");
-    _ = @import("bump_chart_test.zig");
-    _ = @import("calendar_heatmap_test.zig");
     _ = @import("calendar_test.zig");
-    _ = @import("candlestick_chart_test.zig");
     _ = @import("carousel_test.zig");
     _ = @import("chord_diagram_test.zig");
     _ = @import("chunkedbuffer_test.zig");
@@ -46,12 +41,10 @@ comptime {
     _ = @import("diff_viewer_test.zig");
     _ = @import("diffstat_test.zig");
     _ = @import("docgen_test.zig");
-    _ = @import("donut_chart_test.zig");
     _ = @import("dot_plot_test.zig");
     _ = @import("edge_cases_test.zig");
     _ = @import("editable_table_test.zig");
     _ = @import("env_config_test.zig");
-    _ = @import("error_bar_chart_test.zig");
     _ = @import("error_recovery_test.zig");
     _ = @import("event_metrics_test.zig");
     _ = @import("eventbus_test.zig");
@@ -64,13 +57,11 @@ comptime {
     _ = @import("form_test.zig");
     _ = @import("funnel_chart_test.zig");
     _ = @import("fuzzy_test.zig");
-    _ = @import("gantt_chart_test.zig");
     _ = @import("gantt_test.zig");
     _ = @import("gauge_test.zig");
     _ = @import("grapheme_test.zig");
     _ = @import("hex_editor_test.zig");
     _ = @import("hexviewer_test.zig");
-    _ = @import("icicle_chart_test.zig");
     _ = @import("incremental_layout_test.zig");
     _ = @import("input_test.zig");
     _ = @import("inspector_test.zig");
@@ -94,7 +85,6 @@ comptime {
     _ = @import("middleware_test.zig");
     _ = @import("mindmap_test.zig");
     _ = @import("minimap_test.zig");
-    _ = @import("mosaic_plot_test.zig");
     _ = @import("multi_select_list_test.zig");
     _ = @import("multicursor_test.zig");
     _ = @import("natural_language_commands_test.zig");
@@ -102,8 +92,6 @@ comptime {
     _ = @import("pager_test.zig");
     _ = @import("pagination_test.zig");
     _ = @import("paragraph_test.zig");
-    _ = @import("parallel_coordinates_test.zig");
-    _ = @import("pareto_chart_test.zig");
     _ = @import("particles_test.zig");
     _ = @import("performance_integration_test.zig");
     _ = @import("persist_test.zig");
@@ -113,7 +101,6 @@ comptime {
     _ = @import("plugin_test.zig");
     _ = @import("pooling_test.zig");
     _ = @import("profiler_widget_test.zig");
-    _ = @import("progress_ring_test.zig");
     _ = @import("radar_chart_test.zig");
     _ = @import("radial_bar_test.zig");
     _ = @import("rangeslider_test.zig");
@@ -124,7 +111,6 @@ comptime {
     _ = @import("reorderable_list_test.zig");
     _ = @import("richtext_parser_test.zig");
     _ = @import("richtext_test.zig");
-    _ = @import("ridgeline_plot_test.zig");
     _ = @import("ring_menu_test.zig");
     _ = @import("router_test.zig");
     _ = @import("sankey_test.zig");
@@ -133,7 +119,6 @@ comptime {
     _ = @import("select_test.zig");
     _ = @import("signal_test.zig");
     _ = @import("sixel_test.zig");
-    _ = @import("slope_chart_test.zig");
     _ = @import("smart_autocomplete_test.zig");
     _ = @import("smoke_test.zig");
     _ = @import("snapshot_assertions_test.zig");
@@ -175,6 +160,5 @@ comptime {
     _ = @import("widget_snapshots_test.zig");
     _ = @import("windows_unicode_test.zig");
     _ = @import("wizard_test.zig");
-    _ = @import("wordcloud_test.zig");
     _ = @import("workspace_test.zig");
 }
