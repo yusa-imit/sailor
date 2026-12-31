@@ -73,10 +73,6 @@ pub const ThemeLoader = @import("tui/theme_loader.zig").ThemeLoader;
 // v2.3.0 — Advanced Widget Features (State Persistence)
 pub const widget_state = @import("tui/widget_state.zig");
 
-// v1.24.0 — Animation & Transitions
-pub const animation = @import("tui/animation.zig");
-pub const transition = @import("tui/transition.zig");
-
 // v2.4.0 — Testing utilities
 pub const testing = @import("testing.zig");
 
@@ -85,47 +81,6 @@ pub const validation = @import("validation.zig");
 
 // v2.8.0 — Event System & Async Integration
 pub const taskrunner = @import("taskrunner.zig");
-
-// v2.11.0 — Extended Graphics & Protocol Support
-pub const sixel = @import("tui/sixel.zig");
-pub const SixelImage = sixel.SixelImage;
-pub const SixelEncoder = sixel.SixelEncoder;
-pub const SixelDecoder = sixel.SixelDecoder;
-pub const SixelCompressor = sixel.SixelCompressor;
-pub const SixelAnimator = sixel.SixelAnimator;
-pub const ColorPalette = sixel.ColorPalette;
-pub const QuantizationAlgorithm = sixel.QuantizationAlgorithm;
-pub const DistanceMetric = sixel.DistanceMetric;
-pub const KittyGraphics = tui.kitty.KittyGraphics;
-pub const KittyImageManager = tui.kitty.KittyImageManager;
-pub const ansi_art = @import("tui/ansi_art.zig");
-pub const AnsiArtRenderer = ansi_art.AnsiArtRenderer;
-pub const AnsiArtPlayer = ansi_art.AnsiArtPlayer;
-pub const psnr = ansi_art.psnr;
-pub const ssim = ansi_art.ssim;
-pub const convertVideoFrame = ansi_art.convertVideoFrame;
-pub const adaptive_renderer = @import("tui/adaptive_renderer.zig");
-pub const AdaptiveImageRenderer = adaptive_renderer.AdaptiveImageRenderer;
-pub const RenderMode = adaptive_renderer.RenderMode;
-pub const particles = @import("tui/particles.zig");
-pub const ParticleKind = particles.ParticleKind;
-pub const ParticleConfig = particles.ParticleConfig;
-pub const ParticleSystem = particles.ParticleSystem;
-pub const ConicGradient = @import("tui/gradient.zig").ConicGradient;
-pub const LinearGradient = @import("tui/gradient.zig").LinearGradient;
-pub const RadialGradient = @import("tui/gradient.zig").RadialGradient;
-pub const effects = @import("tui/effects.zig");
-pub const BlurConfig = effects.BlurConfig;
-pub const TransparencyConfig = effects.TransparencyConfig;
-pub const applyBlur = effects.applyBlur;
-pub const applyTransparency = effects.applyTransparency;
-pub const ShadowStyle = effects.ShadowStyle;
-pub const BorderStyle3D = effects.BorderStyle3D;
-pub const image_renderer = @import("tui/image_renderer.zig");
-pub const ImageRenderOptions = image_renderer.RenderOptions;
-pub const ImageProtocol = image_renderer.Protocol;
-pub const renderImage = image_renderer.renderImage;
-pub const detectImageProtocol = image_renderer.detectProtocol;
 
 // Convenient re-exports from tui submodules
 pub const Buffer = tui.buffer.Buffer;

@@ -1,16 +1,12 @@
 //! All tests in this folder that `zig build test` runs, as one program: to link one for each file
 //! took a minute. The tests inside `src/` are another program. A new file has to be named here.
 //!
-//! Five old files stand here that cannot be built, or that measure time and fail on a busy
-//! machine: benchmark_stability, graphics_integration, shadow, virtual_render, windows_console.
+//! Two old files stand here that cannot be built: virtual_render, windows_console.
 
 comptime {
     _ = @import("activity_feed_test.zig");
-    _ = @import("adaptive_renderer_test.zig");
     _ = @import("advanced_profiler_test.zig");
     _ = @import("advanced_widgets_test.zig");
-    _ = @import("animation_test.zig");
-    _ = @import("ansi_art_test.zig");
     _ = @import("app_shell_test.zig");
     _ = @import("arg_groups_test.zig");
     _ = @import("box_plot_test.zig");
@@ -37,7 +33,6 @@ comptime {
     _ = @import("kanban_test.zig");
     _ = @import("keybinding_test.zig");
     _ = @import("keyvalue_viewer_test.zig");
-    _ = @import("kitty_test.zig");
     _ = @import("list_test.zig");
     _ = @import("log_viewer_test.zig");
     _ = @import("matrix_view_test.zig");
@@ -48,7 +43,6 @@ comptime {
     _ = @import("minimap_test.zig");
     _ = @import("paragraph_test.zig");
     _ = @import("performance_integration_test.zig");
-    _ = @import("particles_test.zig");
     _ = @import("persist_test.zig");
     _ = @import("platform_edge_cases_test.zig");
     _ = @import("platform_opts_test.zig");
@@ -65,7 +59,6 @@ comptime {
     _ = @import("scrollbar_test.zig");
     _ = @import("select_test.zig");
     _ = @import("signal_test.zig");
-    _ = @import("sixel_test.zig");
     _ = @import("smoke_test.zig");
     _ = @import("snapshot_assertions_test.zig");
     _ = @import("span_builder_test.zig");
@@ -82,7 +75,6 @@ comptime {
     _ = @import("theme_loader_test.zig");
     _ = @import("thunk_test.zig");
     _ = @import("timer_test.zig");
-    _ = @import("transition_test.zig");
     _ = @import("tree_test.zig");
     _ = @import("treemap_test.zig");
     _ = @import("undo_test.zig");

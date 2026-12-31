@@ -19,11 +19,8 @@ pub const overlay = @import("overlay.zig");
 pub const composition = @import("composition.zig");
 pub const responsive = @import("responsive.zig");
 pub const symbols = @import("symbols.zig");
-pub const gradient = @import("gradient.zig");
-pub const shadow = @import("shadow.zig");
 pub const theme = @import("theme.zig");
 pub const theme_loader = @import("theme_loader.zig");
-pub const animation = @import("animation.zig");
 pub const budget = @import("budget.zig");
 pub const lazy = @import("lazy.zig");
 pub const batch = @import("batch.zig");
@@ -31,7 +28,6 @@ pub const validators = @import("validators.zig");
 pub const flexbox = @import("flexbox.zig");
 pub const viewport = @import("viewport.zig");
 pub const virtual = @import("virtual.zig");
-pub const effects = @import("effects.zig");
 pub const widget_trait = @import("widget_trait.zig");
 pub const widget_helpers = @import("widget_helpers.zig");
 pub const layout_cache = @import("layout_cache.zig");
@@ -53,19 +49,10 @@ pub const test_utils = @import("test_utils.zig");
 // v1.8.0+ — Network & Async Integration
 pub const async_loop = @import("async_loop.zig");
 
-// v1.11.0+ — Terminal Graphics & Effects
-pub const sixel = @import("sixel.zig");
-pub const kitty = @import("kitty.zig");
-pub const ansi_art = @import("ansi_art.zig");
-pub const iterm2 = @import("iterm2.zig"); // v2.5.0 — iTerm2 inline images
-pub const transitions = @import("transitions.zig");
-pub const blur = @import("blur.zig");
-
 // v2.5.0+ — Terminal Quirks Database
 pub const quirks = @import("quirks.zig");
 
 // v1.24.0+ — Transition Helpers
-pub const transition = @import("transition.zig");
 pub const timer = @import("timer.zig");
 
 // v2.8.0+ — Event Debouncing & Throttling
@@ -386,11 +373,6 @@ pub const ScreenHandle = screen.ScreenHandle;
 pub const ScreenResult = screen.ScreenResult;
 
 // Export blur/transparency types (v1.11.0)
-pub const BlurEffect = blur.BlurEffect;
-pub const BlurMode = blur.BlurMode;
-pub const TransparencyEffect = blur.TransparencyEffect;
-pub const TransparencyMode = blur.TransparencyMode;
-pub const CompositeEffect = blur.CompositeEffect;
 
 /// Terminal wrapper for TUI applications (stub for Phase 3)
 pub const Terminal = struct {

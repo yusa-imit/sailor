@@ -1,6 +1,6 @@
 # Tiger Style tidy baseline — see docs/plans/001-*.md item 2. Only
 # shrinks: a listed function/file that grows past its recorded count fails tidy.
-build.zig|line_length|-|13
+build.zig|line_length|-|12
 src/accessibility.zig|line_length|-|1
 src/arg.zig|function_length|Commands|94
 src/arg.zig|function_length|Parser|296
@@ -39,24 +39,17 @@ src/testing/test_utils.zig|debug_print|-|8
 src/testing/test_utils.zig|line_length|-|8
 src/testing/test_utils.zig|time_usage|-|1
 src/testing/visual_regression.zig|line_length|-|5
-src/tui/ansi_art.zig|line_length|-|4
 src/tui/async_loop.zig|function_length|decodeEventBytes|122
 src/tui/async_loop.zig|line_length|-|2
 src/tui/batch.zig|line_length|-|1
-src/tui/blur.zig|line_length|-|5
 src/tui/buffer.zig|debug_print|-|15
 src/tui/buffer.zig|line_length|-|8
 src/tui/buffer_compression.zig|line_length|-|1
 src/tui/composition.zig|function_length|layout|71
-src/tui/effects.zig|function_length|renderShadow|129
-src/tui/effects.zig|line_length|-|3
 src/tui/flexbox.zig|line_length|-|6
 src/tui/gamepad.zig|line_length|-|1
 src/tui/grid.zig|line_length|-|3
-src/tui/iterm2.zig|usize_in_wire_format|-|3
 src/tui/keyboard_nav.zig|line_length|-|4
-src/tui/kitty.zig|line_length|-|3
-src/tui/kitty.zig|usize_in_wire_format|-|8
 src/tui/layout.zig|line_length|-|13
 src/tui/layout_cache.zig|line_length|-|3
 src/tui/lazy.zig|line_length|-|1
@@ -65,17 +58,9 @@ src/tui/line_break.zig|line_length|-|3
 src/tui/mouse.zig|function_length|parseSGR|83
 src/tui/mouse.zig|line_length|-|1
 src/tui/mouse_trait.zig|line_length|-|4
-src/tui/particles.zig|function_length|spawnParticle|80
-src/tui/particles.zig|line_length|-|2
 src/tui/quirks.zig|function_length|detectFor|83
 src/tui/responsive.zig|line_length|-|10
 src/tui/screen_reader.zig|line_length|-|7
-src/tui/shadow.zig|line_length|-|6
-src/tui/sixel.zig|function_length|decode|158
-src/tui/sixel.zig|function_length|kmeansQuantize|109
-src/tui/sixel.zig|function_length|medianCutQuantize|97
-src/tui/sixel.zig|line_length|-|22
-src/tui/sixel.zig|usize_in_wire_format|-|10
 src/tui/statusline.zig|line_length|-|1
 src/tui/style.zig|line_length|-|3
 src/tui/symbols.zig|line_length|-|2
@@ -85,9 +70,6 @@ src/tui/text_measure.zig|line_length|-|1
 src/tui/theme_loader.zig|line_length|-|8
 src/tui/timer.zig|line_length|-|2
 src/tui/touch.zig|line_length|-|2
-src/tui/transition.zig|line_length|-|22
-src/tui/transitions.zig|function_length|computeRect|72
-src/tui/transitions.zig|line_length|-|7
 src/tui/tui.zig|line_length|-|6
 src/tui/virtual.zig|line_length|-|2
 src/tui/widget_helpers.zig|function_length|Constrained|85
@@ -163,7 +145,6 @@ src/validation.zig|function_length|regex|73
 src/validation.zig|line_length|-|1
 tests/activity_feed_test.zig|assertion_free_test|-|21
 tests/advanced_widgets_test.zig|assertion_free_test|-|4
-tests/ansi_art_test.zig|assertion_free_test|-|2
 tests/app_shell_test.zig|assertion_free_test|-|3
 tests/box_plot_test.zig|assertion_free_test|-|2
 tests/bubble_chart_test.zig|assertion_free_test|-|6
@@ -171,13 +152,12 @@ tests/chord_diagram_test.zig|assertion_free_test|-|3
 tests/color_theme_test.zig|assertion_free_test|-|7
 tests/cross_platform_test.zig|assertion_free_test|-|3
 tests/dot_plot_test.zig|assertion_free_test|-|3
-tests/edge_cases_test.zig|assertion_free_test|-|4
+tests/edge_cases_test.zig|assertion_free_test|-|1
 tests/env_config_test.zig|assertion_free_test|-|2
 tests/eventbus_test.zig|assertion_free_test|-|3
 tests/flowchart_test.zig|assertion_free_test|-|3
 tests/funnel_chart_test.zig|assertion_free_test|-|4
 tests/gantt_test.zig|assertion_free_test|-|3
-tests/graphics_integration_test.zig|assertion_free_test|-|1
 tests/hex_editor_test.zig|assertion_free_test|-|15
 tests/keybinding_test.zig|assertion_free_test|-|8
 tests/keyvalue_viewer_test.zig|assertion_free_test|-|17
@@ -196,8 +176,6 @@ tests/reactive_list_test.zig|assertion_free_test|-|13
 tests/router_test.zig|assertion_free_test|-|2
 tests/sankey_test.zig|assertion_free_test|-|16
 tests/scrollbar_test.zig|assertion_free_test|-|19
-tests/shadow_test.zig|assertion_free_test|-|1
-tests/sixel_test.zig|assertion_free_test|-|4
 tests/statusline_test.zig|assertion_free_test|-|17
 tests/stopwatch_test.zig|assertion_free_test|-|1
 tests/stream_graph_test.zig|assertion_free_test|-|7
