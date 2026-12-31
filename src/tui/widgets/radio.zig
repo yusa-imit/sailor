@@ -7,15 +7,8 @@ const Style = @import("../style.zig").Style;
 const Color = @import("../style.zig").Color;
 const Block = @import("block.zig").Block;
 const symbols = @import("../symbols.zig");
-const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
 
 const help_text = "↑/↓: Navigate | Enter/Space: Select | Esc: Clear";
-
-/// Draw `text` at (x, y), clipped to `max_cells` terminal cells (never splits a character).
-fn putText(buf: *Buffer, x: u16, y: u16, max_cells: u16, text: []const u8, style: Style) void {
-    const bytes = UnicodeWidth.truncate(text, max_cells);
-    buf.setString(x, y, text[0..bytes], style);
-}
 
 /// Radio button group for mutually exclusive selection
 pub const RadioGroup = struct {
@@ -197,7 +190,7 @@ pub const RadioGroup = struct {
                 buf.set(render_area.x + 1, item_y, .{ .char = ' ', .style = item_style });
             }
             const label_x = render_area.x +| 2;
-            putText(buf, label_x, item_y, render_area.width -| 2, item, item_style);
+            _ = buf.drawText(label_x, item_y, item, item_style, render_area.width -| 2);
 
             y += 1;
         }
@@ -205,7 +198,8 @@ pub const RadioGroup = struct {
         // Render help text
         if (self.show_help and render_area.height > 0) {
             const help_y = render_area.y + render_area.height - 1;
-            putText(buf, render_area.x, help_y, render_area.width, help_text, .{ .fg = .gray });
+            const help_style: Style = .{ .fg = .gray };
+            _ = buf.drawText(render_area.x, help_y, help_text, help_style, render_area.width);
         }
     }
 };

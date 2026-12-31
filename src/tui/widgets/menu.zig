@@ -9,7 +9,8 @@ const Style = style_mod.Style;
 const Color = style_mod.Color;
 const block_mod = @import("block.zig");
 const Block = block_mod.Block;
-const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
+const unicode = @import("../../unicode.zig");
+const UnicodeWidth = unicode.UnicodeWidth;
 
 /// Menu widget - hierarchical dropdown/popup menus with keyboard navigation
 pub const Menu = struct {
@@ -200,7 +201,7 @@ pub const Menu = struct {
             const base_style = if (i == selected_idx) self.selected_style else self.item_style;
             var x = self.drawLabel(buf, item, y, .{ .x = area.x, .end = x_end }, base_style);
             if (item.submenu != null) {
-                x = drawText(buf, self.submenu_indicator, y, .{ .x = x, .end = x_end }, base_style);
+                x += buf.drawText(x, y, self.submenu_indicator, base_style, x_end - x);
             }
             // Selected row: full-width highlight.
             while (i == selected_idx and x < x_end) : (x += 1) {
@@ -229,53 +230,22 @@ pub const Menu = struct {
         var x = span.x;
         var i: usize = 0;
         while (i < item.label.len) {
-            const step = decode(item.label[i..]);
-            i += step.len;
-            const w = UnicodeWidth.charWidth(step.codepoint);
+            const step = unicode.decode(item.label[i..]);
+            i += step.length;
+            const w = UnicodeWidth.charWidth(step.char);
             if (w == 0) continue;
             if (@as(u32, x) + w > span.end) break;
             var style = base_style;
-            const is_hotkey = step.codepoint < 128 and hotkey_pending and
-                toLower(@intCast(step.codepoint)) == hotkey_lower.?;
+            const is_hotkey = step.char < 128 and hotkey_pending and
+                toLower(@intCast(step.char)) == hotkey_lower.?;
             if (is_hotkey) {
                 style = mergeStyles(base_style, self.hotkey_style);
                 hotkey_pending = false;
             }
-            buf.set(x, y, .{ .char = step.codepoint, .style = style });
+            buf.set(x, y, .{ .char = step.char, .style = style });
             x += w;
         }
         return x;
-    }
-
-    /// Draw `text` in one style. Returns the x after the last drawn cell.
-    fn drawText(buf: *Buffer, text: []const u8, y: u16, span: Span, style: Style) u16 {
-        std.debug.assert(span.x <= span.end);
-        std.debug.assert(span.end <= buf.width);
-        var x = span.x;
-        var i: usize = 0;
-        while (i < text.len) {
-            const step = decode(text[i..]);
-            i += step.len;
-            const w = UnicodeWidth.charWidth(step.codepoint);
-            if (w == 0) continue;
-            if (@as(u32, x) + w > span.end) break;
-            buf.set(x, y, .{ .char = step.codepoint, .style = style });
-            x += w;
-        }
-        return x;
-    }
-
-    /// Decode the first codepoint of non-empty `text`; malformed bytes decode as themselves.
-    fn decode(text: []const u8) struct { codepoint: u21, len: u3 } {
-        std.debug.assert(text.len > 0);
-        const len: u3 = std.unicode.utf8ByteSequenceLength(text[0]) catch return .{
-            .codepoint = text[0],
-            .len = 1,
-        };
-        if (len > text.len) return .{ .codepoint = text[0], .len = 1 };
-        const cp = std.unicode.utf8Decode(text[0..len]) catch
-            return .{ .codepoint = text[0], .len = 1 };
-        return .{ .codepoint = cp, .len = len };
     }
 
     /// Convert ASCII character to lowercase
@@ -949,7 +919,7 @@ test "menu render skips control bytes and keeps malformed bytes visible" {
 
     try std.testing.expectEqual(@as(u21, 'a'), buf.getChar(0, 0));
     try std.testing.expectEqual(@as(u21, 'b'), buf.getChar(1, 0));
-    try std.testing.expectEqual(@as(u21, 0xff), buf.getChar(2, 0));
+    try std.testing.expectEqual(@as(u21, 0xfffd), buf.getChar(2, 0));
     try std.testing.expectEqual(@as(u21, 'c'), buf.getChar(3, 0));
 }
 
@@ -1075,8 +1045,8 @@ test "menu render draws a multibyte submenu indicator and tolerates invalid utf8
     const bad = Menu.init(&items).withSubmenuIndicator("\xff\xfe");
     bad.render(&buf, .{ .x = 0, .y = 0, .width = 12, .height = 1 });
     try std.testing.expectEqual(@as(u21, 'e'), buf.getChar(3, 0));
-    try std.testing.expectEqual(@as(u21, 0xff), buf.getChar(4, 0));
-    try std.testing.expectEqual(@as(u21, 0xfe), buf.getChar(5, 0));
+    try std.testing.expectEqual(@as(u21, 0xfffd), buf.getChar(4, 0));
+    try std.testing.expectEqual(@as(u21, 0xfffd), buf.getChar(5, 0));
 }
 
 test "menu moveDown and moveUp survive an out-of-range selection" {

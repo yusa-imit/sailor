@@ -27,6 +27,7 @@ const style_mod = @import("../style.zig");
 const Style = style_mod.Style;
 const block_mod = @import("block.zig");
 const Block = block_mod.Block;
+const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
 
 /// List widget - scrollable item list with selection highlight
 pub const List = struct {
@@ -221,30 +222,20 @@ pub const List = struct {
             const item_style = if (is_selected) self.selected_style else self.item_style;
 
             var x = inner_area.x;
+            const x_end = inner_area.x + inner_area.width;
 
-            // Render highlight symbol for selected item
+            // The other items keep the place of the symbol free.
             if (is_selected) {
-                for (self.highlight_symbol) |c| {
-                    if (x >= inner_area.x + inner_area.width) break;
-                    buf.set(x, y, .{ .char = c, .style = item_style });
-                    x += 1;
-                }
+                x += buf.drawText(x, y, self.highlight_symbol, item_style, x_end - x);
             } else {
-                // Skip the same width for unselected items (alignment)
-                x += @min(@as(u16, @intCast(self.highlight_symbol.len)), inner_area.width);
+                const symbol_width = UnicodeWidth.stringWidth(self.highlight_symbol);
+                x += @intCast(@min(symbol_width, inner_area.width));
             }
-
-            // Render item text
-            const item = self.items[i];
-            for (item) |c| {
-                if (x >= inner_area.x + inner_area.width) break;
-                buf.set(x, y, .{ .char = c, .style = item_style });
-                x += 1;
-            }
+            x += buf.drawText(x, y, self.items[i], item_style, x_end - x);
 
             // Fill remaining width with spaces if selected (for full-width highlight)
             if (is_selected) {
-                while (x < inner_area.x + inner_area.width) : (x += 1) {
+                while (x < x_end) : (x += 1) {
                     buf.set(x, y, .{ .char = ' ', .style = item_style });
                 }
             }

@@ -6,6 +6,7 @@ const Style = @import("../style.zig").Style;
 const Color = @import("../style.zig").Color;
 const Block = @import("block.zig").Block;
 const Borders = @import("block.zig").Borders;
+const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
 
 /// Notification level determines styling and icon
 pub const Level = enum {
@@ -181,11 +182,11 @@ pub const Notification = struct {
 
     /// Calculate notification area based on parent and settings
     fn calculateArea(self: Notification, parent: Rect) Rect {
-        const title_len = if (self.title) |t| t.len else 0;
+        const title_len = if (self.title) |t| UnicodeWidth.stringWidth(t) else 0;
         const icon_space: usize = 2; // Icon + space
 
         // Auto-size width: icon + message + padding, or explicit width
-        const content_width = @max(self.message.len + icon_space, title_len);
+        const content_width = @max(UnicodeWidth.stringWidth(self.message) + icon_space, title_len);
         const notif_width = if (self.width > 0)
             @min(self.width, parent.width)
         else
@@ -255,11 +256,8 @@ pub const Notification = struct {
         }
 
         // Draw message
-        for (self.message) |ch| {
-            if (x >= inner_area.x + inner_area.width) break;
-            buf.set(x, y, .{ .char = ch, .style = notif_style });
-            x += 1;
-        }
+        const x_end = inner_area.x + inner_area.width;
+        if (x < x_end) _ = buf.drawText(x, y, self.message, notif_style, x_end - x);
     }
 };
 

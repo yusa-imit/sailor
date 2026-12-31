@@ -32,6 +32,8 @@ const Style = style_mod.Style;
 const Color = style_mod.Color;
 const block_mod = @import("block.zig");
 const Block = block_mod.Block;
+const unicode = @import("../../unicode.zig");
+const UnicodeWidth = unicode.UnicodeWidth;
 
 /// Progress gauge widget
 pub const Gauge = struct {
@@ -155,11 +157,13 @@ pub const Gauge = struct {
 
         // Render label if present (centered)
         if (self.label) |label| {
-            if (label.len <= width) {
-                const label_x = x_start + (width - label.len) / 2;
-
-                for (label, 0..) |c, offset| {
-                    const x = label_x + offset;
+            const label_width = UnicodeWidth.stringWidth(label);
+            if (label_width <= width) {
+                var x: u16 = @intCast(x_start + (width - label_width) / 2);
+                var rest = label;
+                while (rest.len > 0) {
+                    const length = unicode.decode(rest).length;
+                    defer rest = rest[length..];
                     // Determine background based on position
                     var label_style = self.label_style;
                     if (x - x_start < filled_width) {
@@ -173,7 +177,7 @@ pub const Gauge = struct {
                             label_style.bg = self.empty_style.bg;
                         }
                     }
-                    buf.set(@intCast(x), y, .{ .char = c, .style = label_style });
+                    x += buf.drawText(x, y, rest[0..length], label_style, width);
                 }
             }
         }

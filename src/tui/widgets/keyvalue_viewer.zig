@@ -23,6 +23,7 @@ const style_mod = @import("../style.zig");
 const Style = style_mod.Style;
 const block_mod = @import("block.zig");
 const Block = block_mod.Block;
+const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
 
 /// KeyValueViewer widget — displays key-value pairs in two columns
 pub const KeyValueViewer = struct {
@@ -64,7 +65,7 @@ pub const KeyValueViewer = struct {
             .auto => {
                 var max: usize = 0;
                 for (self.entries) |entry| {
-                    if (entry.key.len > max) max = entry.key.len;
+                    max = @max(max, UnicodeWidth.stringWidth(entry.key));
                 }
                 return max;
             },
@@ -207,7 +208,6 @@ pub const KeyValueViewer = struct {
         if (inner.width == 0 or inner.height == 0) return;
 
         const key_col_width = self.computeKeyWidth();
-        const sep_len = self.separator.len;
 
         const visible_rows = inner.height;
         const start = self.offset;
@@ -222,34 +222,16 @@ pub const KeyValueViewer = struct {
             const v_style = if (is_selected) self.selected_value_style else self.value_style;
 
             var x = inner.x;
+            const x_end = inner.x + inner.width;
 
             // Render key column (padded to key_col_width)
-            var ki: usize = 0;
-            while (ki < key_col_width and x < inner.x + inner.width) : ({
-                ki += 1;
-                x += 1;
-            }) {
-                const ch: u21 = if (ki < entry.key.len) @intCast(entry.key[ki]) else ' ';
-                buf.set(x, y, Cell.init(ch, k_style));
+            const key_end = x + @as(u16, @intCast(@min(key_col_width, inner.width)));
+            x += buf.drawText(x, y, entry.key, k_style, key_end - x);
+            while (x < key_end) : (x += 1) {
+                buf.set(x, y, Cell.init(' ', k_style));
             }
-
-            // Render separator
-            var si: usize = 0;
-            while (si < sep_len and x < inner.x + inner.width) : ({
-                si += 1;
-                x += 1;
-            }) {
-                buf.set(x, y, Cell.init(@intCast(self.separator[si]), k_style));
-            }
-
-            // Render value (truncated to remaining width)
-            var vi: usize = 0;
-            while (vi < entry.value.len and x < inner.x + inner.width) : ({
-                vi += 1;
-                x += 1;
-            }) {
-                buf.set(x, y, Cell.init(@intCast(entry.value[vi]), v_style));
-            }
+            x += buf.drawText(x, y, self.separator, k_style, x_end - x);
+            _ = buf.drawText(x, y, entry.value, v_style, x_end - x);
         }
     }
 };

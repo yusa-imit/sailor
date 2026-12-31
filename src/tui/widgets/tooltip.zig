@@ -33,6 +33,7 @@ const Style = style_mod.Style;
 const Color = style_mod.Color;
 const block_mod = @import("block.zig");
 const Block = block_mod.Block;
+const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
 
 /// Tooltip position relative to target
 pub const Position = enum {
@@ -253,7 +254,8 @@ pub const Tooltip = struct {
         }
 
         // Render content
-        buf_mut.setString(inner_area.x, inner_area.y, self.content, content_style);
+        const x = inner_area.x;
+        _ = buf_mut.drawText(x, inner_area.y, self.content, content_style, inner_area.width);
 
         // Render arrow if enabled
         if (self.show_arrow) {
@@ -261,12 +263,16 @@ pub const Tooltip = struct {
         }
     }
 
+    fn contentWidth(self: Tooltip) u16 {
+        return @intCast(@min(UnicodeWidth.stringWidth(self.content), 100));
+    }
+
     /// Internal: Calculate tooltip area based on position strategy
     fn calculateArea(self: Tooltip, area: Rect) Rect {
         const target = self.target_area orelse return Rect{ .x = 0, .y = 0, .width = 0, .height = 0 };
 
         // Calculate tooltip dimensions
-        const content_width = @as(u16, @intCast(@min(self.content.len, 100)));
+        const content_width = self.contentWidth();
         const content_height: u16 = 1;
 
         // Determine final position
@@ -345,7 +351,7 @@ pub const Tooltip = struct {
         const target = self.target_area orelse return;
 
         const actual_position = if (self.position == .auto)
-            self.determineAutoPosition(Rect{ .x = 0, .y = 0, .width = buf.width, .height = buf.height }, target, @intCast(@min(self.content.len, 100)), 1)
+            self.determineAutoPosition(Rect{ .x = 0, .y = 0, .width = buf.width, .height = buf.height }, target, self.contentWidth(), 1)
         else
             self.position;
 

@@ -14,6 +14,7 @@ const Rect = @import("../layout.zig").Rect;
 const Style = @import("../style.zig").Style;
 const Color = @import("../style.zig").Color;
 const Block = @import("block.zig").Block;
+const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
 
 /// Log level for coloring
 pub const LogLevel = enum {
@@ -243,16 +244,12 @@ pub const LogViewer = struct {
                 .err => "[ERR]  ",
                 .fatal => "[FATAL]",
             };
-            const tag_len = @min(@as(u16, @intCast(tag.len)), max_col - col);
-            if (tag_len > 0) {
-                // Get level color, use level_style if set, otherwise use defaultColor
-                var tag_style = self.level_style;
-                if (tag_style.fg == null) {
-                    tag_style.fg = entry.level.defaultColor();
-                }
-                buf.setString(col, y, tag[0..tag_len], tag_style);
-                col += tag_len;
+            // Get level color, use level_style if set, otherwise use defaultColor
+            var tag_style = self.level_style;
+            if (tag_style.fg == null) {
+                tag_style.fg = entry.level.defaultColor();
             }
+            col += buf.drawText(col, y, tag, tag_style, max_col - col);
         }
 
         // Render message text with search highlighting
@@ -273,41 +270,28 @@ fn renderMessageWithSearch(
     search_style: Style,
     default_style: Style,
 ) void {
-    if (width == 0 or message.len == 0) return;
-
-    // If no search query, just render the message normally
-    if (search_query.len == 0) {
-        const msg_len = @min(@as(u16, @intCast(message.len)), width);
-        buf.setString(x, y, message[0..msg_len], default_style);
-        return;
-    }
-
-    // Search and highlight matching substrings (case-insensitive)
-    var col = x;
-    var msg_idx: usize = 0;
-
-    while (msg_idx < message.len and col < x + width) {
-        // Check if search_query matches at current position (case-insensitive)
-        if (matchesAt(message, msg_idx, search_query)) {
-            // Render matching substring with search_style
-            const match_len = @min(@as(u16, @intCast(search_query.len)), x + width - col);
-            if (match_len > 0) {
-                buf.setString(col, y, message[msg_idx .. msg_idx + match_len], search_style);
-                col += match_len;
-                msg_idx += match_len;
-            }
-        } else {
-            // Render single character with default style
-            const char_len = std.unicode.utf8ByteSequenceLength(message[msg_idx]) catch 1;
-            const actual_len = @min(@as(usize, char_len), message.len - msg_idx);
-            const char_str = message[msg_idx .. msg_idx + actual_len];
-            buf.setString(col, y, char_str, default_style);
-            col += 1;
-            msg_idx += actual_len;
-        }
+    var used: u16 = 0;
+    var rest = message;
+    while (rest.len > 0) {
+        const length = nextMatch(rest, search_query);
+        // Up to the match, and then the match.
+        const before = buf.drawText(x + used, y, rest[0..length], default_style, width - used);
+        used += before;
+        // What did not fit ends the line.
+        if (before < UnicodeWidth.stringWidth(rest[0..length])) return;
+        rest = rest[length..];
+        if (rest.len == 0) return;
+        const match = rest[0..search_query.len];
+        used += buf.drawText(x + used, y, match, search_style, width - used);
+        rest = rest[match.len..];
     }
 }
 
+/// The length of what stands before the first match of `query`, or of all when there is none.
+fn nextMatch(text: []const u8, query: []const u8) usize {
+    if (query.len == 0) return text.len;
+    return std.ascii.findIgnoreCase(text, query) orelse text.len;
+}
 /// Check if search_query matches at position in message (case-insensitive)
 fn matchesAt(message: []const u8, pos: usize, query: []const u8) bool {
     if (query.len == 0) return false;

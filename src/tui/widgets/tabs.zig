@@ -33,7 +33,6 @@ const Color = style_mod.Color;
 const Span = style_mod.Span;
 const block_mod = @import("block.zig");
 const Block = block_mod.Block;
-const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
 
 /// Tabs widget for navigation between sections
 pub const Tabs = struct {
@@ -119,16 +118,11 @@ pub const Tabs = struct {
             // Determine style
             const tab_style = if (i == self.selected) self.selected_style else self.normal_style;
 
-            // Render tab title (widths are in terminal cells, not bytes)
-            const title_bytes = UnicodeWidth.truncate(title, max_x - x);
-            buf.setString(x, y, title[0..title_bytes], tab_style);
-            x += @as(u16, @intCast(UnicodeWidth.stringWidth(title[0..title_bytes])));
+            x += buf.drawText(x, y, title, tab_style, max_x - x);
 
             // Render divider if not last tab and we have space
             if (i < self.titles.len - 1 and x < max_x) {
-                const divider_bytes = UnicodeWidth.truncate(self.divider, max_x - x);
-                buf.setString(x, y, self.divider[0..divider_bytes], self.normal_style);
-                x += @as(u16, @intCast(UnicodeWidth.stringWidth(self.divider[0..divider_bytes])));
+                x += buf.drawText(x, y, self.divider, self.normal_style, max_x - x);
             }
         }
     }

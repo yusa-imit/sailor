@@ -30,6 +30,7 @@ const Block = block_mod.Block;
 const Cell = buffer_mod.Cell;
 const markerChar = @import("scatterplot.zig").markerChar;
 const assert = std.debug.assert;
+const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
 
 /// LineChart widget - line chart with axes and multiple series
 pub const LineChart = struct {
@@ -282,10 +283,9 @@ pub const LineChart = struct {
             x += 1;
             if (x >= x_end) break;
 
-            const room: usize = x_end - x;
-            const name = truncateCells(s.name, room);
-            buf.setString(@intCast(x), area.y, name, self.legend_style);
-            x += @as(u32, @intCast(cellCount(name))) + legend_gap;
+            const room: u16 = @intCast(x_end - x);
+            x += buf.drawText(@intCast(x), area.y, s.name, self.legend_style, room);
+            x += legend_gap;
         }
     }
 
@@ -411,24 +411,11 @@ const y_axis_width: u16 = y_label_width + 1; // labels plus the axis line
 const x_axis_height: u16 = 3; // axis line, tick labels, axis title
 const legend_gap: u32 = 2; // blank cells between legend entries
 
-/// Number of code points in `text` (its length in bytes if it is not valid UTF-8).
+/// The number of cells that `text` takes.
 fn cellCount(text: []const u8) u16 {
-    const count = std.unicode.utf8CountCodepoints(text) catch text.len;
-    return @intCast(@min(count, std.math.maxInt(u16)));
+    return @intCast(@min(UnicodeWidth.stringWidth(text), std.math.maxInt(u16)));
 }
 
-/// Longest prefix of `text` holding at most `cells_max` code points, cut on a boundary.
-fn truncateCells(text: []const u8, cells_max: usize) []const u8 {
-    assert(cells_max <= std.math.maxInt(u32));
-    var end: usize = 0;
-    var cells: usize = 0;
-    while (end < text.len and cells < cells_max) : (cells += 1) {
-        const step = std.unicode.utf8ByteSequenceLength(text[end]) catch 1;
-        end = @min(end + step, text.len);
-    }
-    assert(end <= text.len);
-    return text[0..end];
-}
 // Tests
 const testing = std.testing;
 

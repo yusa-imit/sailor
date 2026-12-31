@@ -13,7 +13,8 @@ const style_mod = @import("../style.zig");
 const Style = style_mod.Style;
 const block_mod = @import("block.zig");
 const Block = block_mod.Block;
-const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
+const unicode = @import("../../unicode.zig");
+const UnicodeWidth = unicode.UnicodeWidth;
 
 /// A UTF-8 sequence is at most 4 bytes, so at most 3 continuation bytes precede a boundary.
 const utf8_continuation_max: usize = 3;
@@ -27,9 +28,6 @@ pub const WrapMode = enum {
     soft, // Wrap at word boundaries (or char if no spaces)
     hard, // Wrap at exact width boundary
 };
-
-/// One decoded character: its codepoint and the number of bytes it occupies.
-const Char = struct { cp: u21, len: usize };
 
 /// Result of drawing a span of a line: cells used and the byte index where drawing stopped.
 const Span = struct { used: u16, next: usize };
@@ -370,15 +368,15 @@ pub const TextArea = struct {
         if (cursor < start) return cursor;
 
         const cursor_w: usize = if (cursor < line.len)
-            @max(1, UnicodeWidth.charWidth(decodeAt(line, cursor).cp))
+            @max(1, UnicodeWidth.charWidth(unicode.decode(line[cursor..]).char))
         else
             1;
         var shown_w = UnicodeWidth.stringWidth(line[start..cursor]);
         // Each step drops one character from the left; at most one step per byte.
         while (start < cursor and shown_w + cursor_w > text_width) {
-            const ch = decodeAt(line, start);
-            shown_w -= UnicodeWidth.charWidth(ch.cp);
-            start += ch.len;
+            const ch = unicode.decode(line[start..]);
+            shown_w -= UnicodeWidth.charWidth(ch.char);
+            start += ch.length;
         }
         assert(start <= cursor);
         return start;
@@ -401,21 +399,21 @@ pub const TextArea = struct {
         var i = start;
         var used: u16 = 0;
         while (i < end) {
-            const ch = decodeAt(line, i);
-            const w = UnicodeWidth.charWidth(ch.cp);
+            const ch = unicode.decode(line[i..]);
+            const w = UnicodeWidth.charWidth(ch.char);
             if (w == 0) { // zero-width characters take no cell, as in Buffer.setString
-                i += ch.len;
+                i += ch.length;
                 continue;
             }
             if (@as(u32, used) + w > frame.text_width) break;
 
             const x = frame.text_x + used; // used + w <= text_width, so this fits u16
             if (x < frame.x_end) {
-                const cell_style = self.cellStyle(line, line_idx, i, ch.len);
-                frame.buf.set(x, y, .{ .char = ch.cp, .style = cell_style });
+                const cell_style = self.cellStyle(line, line_idx, i, ch.length);
+                frame.buf.set(x, y, .{ .char = ch.char, .style = cell_style });
             }
             used += w;
-            i += ch.len;
+            i += ch.length;
         }
         assert(used <= frame.text_width);
         return .{ .used = used, .next = i };
@@ -466,20 +464,6 @@ pub const TextArea = struct {
     }
 };
 
-/// Decode the character starting at byte `i`. Invalid or truncated sequences decode as one
-/// byte, matching `Buffer.setString`.
-fn decodeAt(text: []const u8, i: usize) Char {
-    assert(i < text.len);
-    const byte = text[i];
-    const seq_len: usize = std.unicode.utf8ByteSequenceLength(byte) catch
-        return .{ .cp = byte, .len = 1 };
-    if (i + seq_len > text.len) return .{ .cp = byte, .len = 1 };
-    const cp = std.unicode.utf8Decode(text[i .. i + seq_len]) catch
-        return .{ .cp = byte, .len = 1 };
-    assert(seq_len >= 1);
-    return .{ .cp = cp, .len = seq_len };
-}
-
 /// Move `index` back to the start of the UTF-8 sequence containing it.
 fn snapBoundary(text: []const u8, index: usize) usize {
     assert(index <= text.len);
@@ -506,7 +490,7 @@ fn wrapChunkLen(rest: []const u8, text_width: u16, mode: WrapMode) usize {
     const fit = UnicodeWidth.truncate(rest, text_width);
     if (fit == rest.len) return fit;
 
-    var chunk = if (fit == 0) decodeAt(rest, 0).len else fit;
+    var chunk = if (fit == 0) unicode.decode(rest).length else fit;
     if (mode == .soft) {
         // Scan back from the byte just past the row to byte 1; bounded by `fit`.
         var i = fit;

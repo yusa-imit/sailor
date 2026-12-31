@@ -7,6 +7,7 @@ const Style = @import("../style.zig").Style;
 const Color = @import("../style.zig").Color;
 const Block = @import("block.zig").Block;
 const Borders = @import("block.zig").Borders;
+const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
 
 /// Popup widget for overlay content (help text, detail views, tooltips)
 /// Renders floating content over the main interface at a specified position
@@ -97,7 +98,7 @@ pub const Popup = struct {
         // Calculate width
         const popup_width = if (self.width == 0)
             // Auto-size: content length + padding, capped at 80% of parent
-            @min(@as(u16, @intCast(@min(self.content.len + 4, 1000))), parent.width * 80 / 100)
+            @min(@as(u16, @intCast(@min(UnicodeWidth.stringWidth(self.content) + 4, 1000))), parent.width * 80 / 100)
         else if (self.width <= 100)
             // Percentage
             parent.width * self.width / 100
@@ -109,7 +110,8 @@ pub const Popup = struct {
             // Auto-size: estimate lines + borders
             blk: {
                 const content_width = if (popup_width > 4) popup_width -| 4 else 1;
-                const lines = @as(u16, @intCast((self.content.len + content_width - 1) / content_width));
+                const cells = UnicodeWidth.stringWidth(self.content);
+                const lines = @as(u16, @intCast((cells + content_width - 1) / content_width));
                 break :blk @min(lines + 3, parent.height * 80 / 100);
             } else if (self.height <= 100)
                 // Percentage
@@ -157,27 +159,16 @@ pub const Popup = struct {
         if (inner.width == 0 or inner.height == 0) return;
 
         // Simple line wrapping
-        var line: usize = 0;
-        var col: usize = 0;
-        for (self.content) |ch| {
-            if (line >= inner.height) break;
-
-            if (ch == '\n') {
-                line += 1;
-                col = 0;
-                continue;
-            }
-
-            if (col >= inner.width) {
-                line += 1;
-                col = 0;
-                if (line >= inner.height) break;
-            }
-
-            const x = inner.x + @as(u16, @intCast(col));
-            const y = inner.y + @as(u16, @intCast(line));
-            buf.set(x, y, Cell.init(ch, self.style));
-            col += 1;
+        var y = inner.y;
+        var rest = self.content;
+        while (y < inner.y + inner.height and rest.len > 0) : (y += 1) {
+            const line = rest[0 .. std.mem.findScalar(u8, rest, '\n') orelse rest.len];
+            const length = UnicodeWidth.truncate(line, inner.width);
+            // A character that is wider than the area has no place in it.
+            if (length == 0 and line.len > 0) return;
+            buf.setString(inner.x, y, line[0..length], self.style);
+            rest = rest[length..];
+            if (length == line.len and rest.len > 0) rest = rest[1..];
         }
     }
 };
