@@ -23,6 +23,7 @@ comptime {
     _ = @import("gantt_test.zig");
     _ = @import("gauge_test.zig");
     _ = @import("grapheme_test.zig");
+    _ = @import("guide_test.zig");
     _ = @import("hex_editor_test.zig");
     _ = @import("input_test.zig");
     _ = @import("kanban_test.zig");

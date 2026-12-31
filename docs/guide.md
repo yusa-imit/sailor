@@ -1,0 +1,348 @@
+# Guide
+
+sailor has two parts that work without each other: helpers for a program that prints lines, and widgets for
+one that fills the screen. [The README](../README.md) says how to add it to a project.
+
+All code here is a part of [`tests/guide_test.zig`](../tests/guide_test.zig) or of
+[`examples/counter.zig`](../examples/counter.zig), so it compiles.
+
+- [What every call needs](#what-every-call-needs)
+- Lines: [colors](#colors), [arguments](#arguments), [a line editor](#a-line-editor),
+  [progress](#progress), [tables, JSON and CSV](#tables-json-and-csv)
+- The screen: [a whole program](#a-program-that-fills-the-screen), [layout](#layout), [text](#text),
+  [widgets](#widgets), [themes](#themes), [the mouse](#the-mouse), [tests](#tests-without-a-terminal)
+- [When something looks wrong](#when-something-looks-wrong)
+
+## What every call needs
+
+sailor keeps nothing of its own and looks nothing up. You give it what it needs:
+
+| | From `std.process.Init` | For |
+|---|---|---|
+| `allocator` | `init.gpa` | what has to be kept. Who allocates also has a `deinit` |
+| `io` | `init.io` | the clock, files and the terminal |
+| `environ_map` | `init.environ_map` | `NO_COLOR`, `TERM` and `COLORTERM` |
+| `out` | your `*std.Io.Writer` | everything that is written. sailor does not flush it, except in `Terminal.draw` |
+
+## Colors
+
+`ColorLevel.detect` looks at `NO_COLOR`, at the kind of terminal, and whether stdout is a terminal at all.
+The functions that write do not ask again, so take another way when the answer is `.none`:
+
+```zig
+const level = try sailor.color.ColorLevel.detect(&environ_map, io);
+if (level == .none) {
+    try out.print("error: {s}\n", .{"no such file"});
+} else {
+    try sailor.color.printStyled(out, sailor.color.semantic.err, "error: ", .{});
+    try out.print("{s}\n", .{"no such file"});
+}
+```
+
+`semantic` has `err`, `warn`, `ok`, `info`, `highlight` and `muted`. A style of your own is
+`.{ .fg = .{ .basic = .cyan }, .attrs = .{ .bold = true } }`, or `.fg = .fromRgb(255, 128, 0)` if the level
+is `.truecolor`.
+
+## Arguments
+
+The flags are known at compile time, so a name that you did not define does not compile:
+
+```zig
+const Parser = sailor.arg.Parser(&.{
+    .{ .name = "jobs", .short = 'j', .type = .int, .help = "How many run at once" },
+    .{ .name = "verbose", .short = 'v', .type = .bool, .help = "Say more" },
+});
+var parser: Parser = .init(gpa);
+defer parser.deinit();
+parser.parse(&args) catch |err| {
+    try out.print("{t}\n", .{err});
+    if (parser.suggestion) |name| try out.print("Did you mean --{s}?\n", .{name});
+    return;
+};
+const jobs = parser.getInt("jobs", 1);
+const is_verbose = parser.getBool("verbose", false);
+const files = parser.positional.items;
+```
+
+`--jobs=4`, `--jobs 4` and `-j 4` are the same. `Parser.writeHelp(out)` lists the flags, under the `group` that
+they have. `sailor.arg.Commands` does the same for subcommands with flags of their own, and `sailor.env` reads
+numbers and yes or no from the environment, with a default.
+
+## A line editor
+
+`Repl` reads lines with a history, completion and the usual keys. Without a terminal it reads the lines of
+stdin and shows nothing:
+
+```zig
+var repl: sailor.repl.Repl = try .init(gpa, environ_map, io, .{
+    .prompt = "sql> ",
+    .history_file = ".sql_history",
+    .completer = complete,
+});
+defer repl.deinit();
+while (try repl.readLine(out)) |line| {
+    defer gpa.free(line);
+    try out.print("{s}\n", .{line});
+    try out.flush();
+}
+```
+
+`completer` gets the text so far and returns what could stand there:
+
+```zig
+fn complete(text: Text, allocator: std.mem.Allocator) anyerror![]const Text {
+    var found: std.ArrayList(Text) = .empty;
+    for ([_]Text{ "select", "show", "update" }) |word| {
+        if (std.mem.startsWith(u8, word, text)) {
+            try found.append(allocator, try allocator.dupe(u8, word));
+        }
+    }
+    return found.toOwnedSlice(allocator);
+}
+```
+
+A `highlighter` writes the line in colors, and a `validator` says whether it is complete or goes on in the next
+one. Ctrl+C empties the line, and Ctrl+D on an empty line ends the loop.
+
+## Progress
+
+```zig
+var bar: sailor.progress.Bar = try .init(&environ_map, io, 3, .{ .width = 6 });
+for (0..3) |_| {
+    bar.inc();
+    try bar.renderLine(out);
+    try out.flush();
+}
+```
+
+`renderLine` writes over the line before, and `render` only writes. A `Spinner` is for work without a known end,
+and `Multi` keeps several of both, also from several threads.
+
+## Tables, JSON and CSV
+
+```zig
+var table: sailor.fmt.Table = try .init(gpa, &.{ "name", "size" }, .{
+    .alignments = &.{ .left, .right },
+});
+defer table.deinit();
+try table.addRow(&.{ "서울", "605" });
+try table.addRow(&.{ "Busan", "770" });
+try table.render(out);
+```
+
+A table keeps its rows to find the widths. The other formats write at once, so they are for any number of rows:
+
+```zig
+var array: sailor.fmt.JsonArray(*std.Io.Writer) = try .init(out);
+var object = try array.beginObject();
+try object.addString("name", "서울");
+try object.addNumber("size", 605);
+try object.end();
+try array.end();
+```
+
+```zig
+var csv: sailor.fmt.Csv(*std.Io.Writer) = .init(out, .{});
+try csv.writeField("Seoul, Korea");
+try csv.writeField("605");
+try csv.endRow();
+```
+
+## A program that fills the screen
+
+Such a program has a state, one function that changes it and one that draws all of it. This is the state of
+[the counter](../examples/counter.zig) and what a key does to it:
+
+```zig
+const App = struct {
+    count: i32 = 0,
+    is_done: bool = false,
+
+    /// Changes the state, and draws nothing.
+    fn handle(self: *App, event: tui.Event) void {
+        if (event != .key) return;
+        const key = event.key;
+        switch (key.code) {
+            .up => self.count += 1,
+            .down => self.count -= 1,
+            .esc => self.is_done = true,
+            // In raw mode Ctrl+C is a key like the others.
+            .char => |char| if (char == 'q' or (char == 'c' and key.modifiers.ctrl)) {
+                self.is_done = true;
+            },
+            else => {},
+        }
+    }
+```
+
+This draws it. Every frame begins empty, so there is nothing to take away from the one before:
+
+```zig
+fn draw(self: *const App, frame: *tui.Frame) anyerror!void {
+    const block: tui.widgets.Block = .{ .title = " Counter " };
+    block.render(frame.buffer, frame.area);
+
+    var text: [16]u8 = undefined;
+    const number = try std.fmt.bufPrint(&text, "{d}", .{self.count});
+    const color: tui.Color = if (self.count < 0) .red else .green;
+    const lines = [_]tui.Line{
+        .{ .spans = &.{tui.Span.styled(number, .{ .fg = color, .bold = true })} },
+        .{ .spans = &.{tui.Span.raw("Up and Down count, q leaves")} },
+    };
+    const paragraph: tui.widgets.Paragraph = .{ .lines = &lines, .alignment = .center };
+    paragraph.render(frame.buffer, block.inner(frame.area));
+}
+```
+
+`main` takes the terminal, and gives it back however it ends:
+
+```zig
+var raw = try sailor.term.RawMode.enter(init.io, std.Io.File.stdin().handle);
+defer raw.deinit();
+// A second screen, without a cursor. The first one comes back at the end as it was.
+try out.writeAll("\x1b[?1049h\x1b[?25l");
+defer {
+    out.writeAll("\x1b[?25h\x1b[?1049l") catch {};
+    out.flush() catch {};
+}
+```
+
+Then it goes round:
+
+```zig
+var app: App = .{};
+while (!app.is_done) {
+    try terminal.fit(out);
+    try terminal.draw(out, &app, App.draw);
+    if (try loop.pollEvent(.timeout, 250)) |event| app.handle(event);
+}
+```
+
+- `draw` compares the frame with the one before and writes only the cells that differ.
+- `fit` takes the size that the terminal has now. With a time of 250 ms, a change of it shows within that time.
+- `pollEvent` returns null when the time is over. That is also the place for a spinner to go on.
+- `loop.pushEvent` adds an event, also from another thread, and `loop.spawnTask` runs a function in one.
+
+## Layout
+
+`split` divides an area, here a screen of 24 by 6 cells, and `Block.inner` is what a frame leaves:
+
+```zig
+const parts = try tui.layout.split(gpa, .vertical, area, &.{
+    .{ .length = 1 }, // the title
+    .{ .min = 1 }, // what is left
+    .{ .length = 1 }, // the line at the bottom
+});
+defer gpa.free(parts);
+```
+
+The others are `.max`, `.percentage`, `.ratio` and `.aspect_ratio`. Split a part again for columns in rows.
+`tui.flexbox` divides an area as CSS does, with gaps and several lines.
+
+## Text
+
+A `Span` is a text with one style, a `Line` has several of them, and a `Paragraph` has lines and wraps them. Its
+`wrap` is `.word`, `.char` or `.none`, `scroll` counts the rows after wrapping, and `rowCount` says how many
+there are.
+
+A letter of Korean, Chinese or Japanese takes two cells, a combining mark none. All widgets count cells and
+not bytes. Do the same with `sailor.unicode.UnicodeWidth.stringWidth` when you place something yourself.
+
+## Widgets
+
+All widgets work in the same way: a struct with fields, and `render(buffer, area)`. They keep no state, so what
+is selected and how far a list is scrolled are in yours.
+
+```zig
+const table: tui.widgets.Table = .{
+    .columns = &.{
+        .{ .title = "name", .width = .{ .min = 4 } },
+        .{ .title = "size", .width = .{ .fixed = 6 }, .alignment = .right },
+    },
+    .rows = &.{ &.{ "a.zig", "120" }, &.{ "b.zig", "80" } },
+    .selected = 0,
+    .selected_style = theme.selection_style(),
+};
+table.render(&buffer, parts[1]);
+```
+
+| For | Widget |
+|---|---|
+| A frame with a title | `Block`. Most others take one as `block` |
+| Text | `Paragraph`, `LogViewer`, `KeyValueViewer` |
+| Things to choose from | `List`, `Table`, `Tree`, `Tabs`, `Menu`, `Select`, `RadioGroup`, `Checkbox`, `CheckboxGroup` |
+| What someone types | `Input` for one line, `TextArea` for several. Both show a text and a cursor that you keep |
+| Above the others | `Popup`, `Dialog`, `Notification`, `Tooltip` |
+| How far it is | `Gauge`, `Spinner`, `Scrollbar`, `StatusBar`, `MiniMap` |
+| Numbers | `Sparkline`, `BarChart`, `LineChart`, `Histogram`, `ScatterPlot`, `TimeSeriesChart` |
+| Anything else | `Canvas` for points and lines, `ScrollView` for a part of a larger buffer |
+
+Later ones are drawn over earlier ones, so draw a `Popup` last. A widget that is not in this table goes away
+before v5.0.0, see [ADR 0002](adr/0002-sailor-keeps-what-is-used.md).
+
+## Themes
+
+A `Theme` names colors by what they are for. Take one, or write your own, and give its styles to the widgets:
+
+```zig
+const theme = tui.theme.nord;
+```
+
+```zig
+const status: tui.widgets.StatusBar = .{
+    .left = &.{tui.Span.raw("2 files")},
+    .right = &.{tui.Span.styled("saved", theme.success_style())},
+};
+status.render(&buffer, parts[2]);
+```
+
+There are `default_dark`, `light`, `nord`, `dracula`, `gruvbox`, `solarized_dark` and four with a high contrast.
+`tui.theme.getTheme` finds one by its name, for a setting.
+
+## The mouse
+
+The terminal says nothing of the mouse until you ask for it. While it does, it does not let people select text,
+so take only the mode that you need: `.click`, `.drag` or `.move`.
+
+```zig
+try tui.mouse.enableTracking(out, .click);
+defer tui.mouse.disableTracking(out) catch {};
+```
+
+After that `pollEvent` gives `.mouse` too, with `x` and `y` from the corner of the screen:
+
+```zig
+if (event != .mouse or event.mouse.event_type != .press) return null;
+if (!list_area.contains(event.mouse.x, event.mouse.y)) return null;
+return event.mouse.y - list_area.y;
+```
+
+## Tests without a terminal
+
+A widget draws into a `Buffer`, and a test can read it:
+
+```zig
+var buffer: tui.Buffer = try .init(gpa, 12, 3);
+defer buffer.deinit();
+const list: tui.widgets.List = .{ .items = &.{ "one", "둘" }, .selected = 1 };
+list.render(&buffer, .{ .x = 0, .y = 0, .width = 12, .height = 3 });
+
+const line = buffer.getLine(1, 0, 12);
+defer gpa.free(line);
+try std.testing.expectEqualStrings("> 둘", std.mem.trimEnd(u8, line, " "));
+```
+
+For the state, call `handle` with events. For a whole program, `Terminal.initSize` is a screen of any size that
+needs no terminal.
+
+## When something looks wrong
+
+| What you see | Why |
+|---|---|
+| `error.NotATty` from `RawMode.enter` | stdin is a pipe or a file. Look with `sailor.term.isatty` first |
+| The shell shows nothing that you type after a crash | Raw mode is still on. `reset` or `stty sane` ends it |
+| Lines go down like stairs | In raw mode `\n` only goes down. Write `\r\n`, or draw with widgets |
+| Ctrl+C does nothing | In raw mode it is a key: `.char = 'c'` with `modifiers.ctrl` |
+| No colors in CI, or in `program \| less` | stdout is no terminal there, so `detect` says `.none` |
+| Parts of the last frame stay | Something else wrote to the screen. Nothing but `draw` may, not even a log on stderr |
+| `Esc` takes a moment | It also begins the sequence of other keys, so sailor waits 20 ms for the rest |

@@ -55,6 +55,13 @@ fn add_tests(
         }),
     });
     all_tests.root_module.addImport("sailor", sailor_module);
+    // For guide_test.zig, which compares them.
+    for ([_][2][]const u8{
+        .{ "guide", "docs/guide.md" },
+        .{ "counter", "examples/counter.zig" },
+    }) |file| {
+        all_tests.root_module.addAnonymousImport(file[0], .{ .root_source_file = b.path(file[1]) });
+    }
 
     const tidy_unit_tests = b.addTest(.{
         .name = "tidy_tests",
@@ -116,14 +123,13 @@ fn add_examples(
         description: []const u8,
     }{
         .{ .name = "hello", .source = "examples/hello.zig", .description = "Build and run hello example" },
-        .{ .name = "counter", .source = "examples/counter.zig", .description = "Build and run counter example" },
+        .{ .name = "counter", .source = "examples/counter.zig", .description = "The smallest program that fills the screen, see docs/guide.md" },
         .{ .name = "dashboard", .source = "examples/dashboard.zig", .description = "Build and run dashboard example" },
         .{ .name = "dashboard-advanced", .source = "examples/dashboard_advanced.zig", .description = "Build and run advanced dashboard (v1.32.0 features: nested grids, aspect ratios, margins, debugging)" },
         .{ .name = "task_list", .source = "examples/task_list.zig", .description = "Build and run task list example" },
         .{ .name = "layout_showcase", .source = "examples/layout_showcase.zig", .description = "Build and run layout showcase (v1.2.0 features)" },
         .{ .name = "widget_gallery", .source = "examples/widget_gallery.zig", .description = "Interactive widget gallery with code examples (v1.18.0)" },
         .{ .name = "profile_demo", .source = "examples/profile_demo.zig", .description = "Profiling demo — render profiler, memory tracker, event loop profiler, widget metrics (v1.31.0)" },
-        .{ .name = "migration_demo", .source = "examples/migration_demo.zig", .description = "Migration demo — v1.x to v2.0.0 API side-by-side comparison (v1.37.0)" },
         .{ .name = "gallery", .source = "examples/gallery.zig", .description = "Static widget gallery" },
     };
 

@@ -50,6 +50,8 @@ sailor gets smaller: what no program uses goes, see
   has no `gamepad` and `touch` any more.
 - What did not compile when a program called it: `term.windows` with its pseudo console,
   `GraphemeIterator.prev`, and `RenderHooks` of `tui`, which only `Terminal.draw` called.
+- The documents for v1 to v3: 56 of the 130 names that they used are in no file of `src`. One guide
+  takes their place. And the scripts and the example for the way from v1 to v2.
 
 ### Changed
 
@@ -68,6 +70,10 @@ sailor gets smaller: what no program uses goes, see
 
 ### Added
 
+- [`docs/guide.md`](docs/guide.md), for every module and widget that stays. A test compares its code
+  with code that runs.
+- `Terminal.fit` and `resize` follow the size of the terminal. `examples/counter.zig` is a whole
+  program that takes keys. It drew one frame before.
 - `tui.input.Decoder` turns the bytes of a terminal into keys and mouse events, however they are cut
   into pieces: letters of any script, keys with control, alt and shift, and all sequences that
   `Event` has a place for.
@@ -191,7 +197,7 @@ Post-v3 cleanup (plan 002, milestone #51): widgets whose doc comments promised b
 ## [3.0.0] - 2026-10-05
 
 Zig 0.16.0 migration and Tiger Style baseline (plan 001, milestone #19). The before/after table
-for every changed public signature is in [`docs/API.md`](docs/API.md#migrating-to-v300-zig-0160).
+for every changed public signature is in [`docs/API.md`](https://github.com/yusa-imit/sailor/blob/v4.0.0/docs/API.md#migrating-to-v300-zig-0160).
 
 ### Breaking
 

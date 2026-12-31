@@ -292,7 +292,7 @@ pub const DoubleClickDetector = mouse.DoubleClickDetector;
 
 // Export blur/transparency types (v1.11.0)
 
-/// Terminal wrapper for TUI applications (stub for Phase 3)
+/// The screen: what is on it, and the frame that comes next.
 pub const Terminal = struct {
     width: u16,
     height: u16,
@@ -326,6 +326,24 @@ pub const Terminal = struct {
     pub fn deinit(self: *Terminal) void {
         self.current.deinit();
         self.previous.deinit();
+    }
+
+    /// Takes the size that the screen has now. Call it before `draw`.
+    pub fn fit(self: *Terminal, writer: *std.Io.Writer) !void {
+        const term_size = try term_mod.getSize();
+        const limit = std.math.maxInt(u16);
+        const width: u16 = @intCast(@min(term_size.cols, limit));
+        const height: u16 = @intCast(@min(term_size.rows, limit));
+        try self.resize(writer, width, height);
+    }
+
+    /// Clears the screen, so that the next `draw` writes all of it, unless the size is the same.
+    pub fn resize(self: *Terminal, writer: *std.Io.Writer, width: u16, height: u16) !void {
+        if (width == self.width and height == self.height) return;
+        const resized = try initSize(self.allocator, width, height);
+        self.deinit();
+        self.* = resized;
+        try writer.writeAll("\x1b[2J");
     }
 
     /// Get terminal size as Rect
@@ -467,6 +485,32 @@ test "Terminal.draw writes what has changed" {
         var out: [64]u8 = undefined;
         var writer: std.Io.Writer = .fixed(&out);
         try terminal.draw(&writer, text, render);
+        try std.testing.expectEqualStrings(expected, writer.buffered());
+    }
+}
+
+test "Terminal.resize clears the screen once" {
+    var terminal = try Terminal.initSize(std.testing.allocator, 10, 2);
+    defer terminal.deinit();
+    const render = struct {
+        fn render(text: []const u8, frame: *Frame) anyerror!void {
+            frame.setString(frame.area.width - 1, 0, text, .{});
+        }
+    }.render;
+
+    const cases = [_]struct { u16, []const u8 }{
+        .{ 10, "\x1b[1;10Hx" },
+        .{ 10, "" },
+        // The terminal can have moved everything, so all of it is written again.
+        .{ 4, "\x1b[2J\x1b[1;4Hx" },
+        .{ 4, "" },
+    };
+    for (cases) |case| {
+        const width, const expected = case;
+        var out: [64]u8 = undefined;
+        var writer: std.Io.Writer = .fixed(&out);
+        try terminal.resize(&writer, width, 2);
+        try terminal.draw(&writer, @as([]const u8, "x"), render);
         try std.testing.expectEqualStrings(expected, writer.buffered());
     }
 }
