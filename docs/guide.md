@@ -281,8 +281,8 @@ table.render(&buffer, parts[1]);
 | Anything else | `Canvas` for points and lines, `ScrollView` for a part of a larger buffer |
 
 Later ones are drawn over earlier ones, so draw a `Popup` last. The four of that line clear their place first;
-for another widget above something, call `buffer.clearArea(area)` before it. A widget that is not in this table goes away
-before v5.0.0, see [ADR 0002](adr/0002-sailor-keeps-what-is-used.md).
+for another widget above something, call `buffer.clearArea(area)` before it. [ADR
+0002](adr/0002-sailor-keeps-what-is-used.md) says why there are no more of them, and how to get one back.
 
 ## Themes
 

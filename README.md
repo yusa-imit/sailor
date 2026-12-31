@@ -6,11 +6,10 @@ sailor is a library for building terminal applications in Zig 0.17: a CLI layer 
 styled output, REPL, progress bars, result formatters) and an immediate-mode, ratatui-style TUI
 core (cell buffer, constraint layout solver, themes, input handling) with the common widgets.
 
-It is getting smaller: v4.0.0 has 207 modules that no program needs, and they go before v5.0.0. See
-[ADR 0002](docs/adr/0002-sailor-keeps-what-is-used.md) for what stays, and use nothing else in new
-code.
+v4.0.0 has 207 more modules, which no program needed. They are gone, and v5.0.0 will be the first release
+without them: see [ADR 0002](docs/adr/0002-sailor-keeps-what-is-used.md).
 
-**What stays:**
+**What is there:**
 
 - **CLI layer**: `term`, `color`, `arg` (flags, subcommands, did-you-mean), `repl` (line editor,
   history, completion), `progress` (bar, spinner), `fmt` (table, JSON, CSV, plain).
