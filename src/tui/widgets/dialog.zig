@@ -145,11 +145,14 @@ pub const Dialog = struct {
             .height = height,
         };
 
+        buf.fill(dialog_area, ' ', .{ .bg = self.style.bg });
+
         // Draw outer block with title
         var block = Block{
             .title = self.title,
             .borders = Borders.all,
             .border_style = self.style,
+            .title_style = self.style,
         };
         block.render(buf, dialog_area);
 

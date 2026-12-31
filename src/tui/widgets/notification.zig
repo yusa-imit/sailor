@@ -62,7 +62,7 @@ pub const Position = enum {
 /// var notif = Notification.success("File saved successfully!");
 /// notif.setPosition(.bottom_right);
 ///
-/// try notif.render(&buf, area);
+/// notif.render(&buf, area);
 /// ```
 ///
 /// Example: Error with custom positioning and title
@@ -72,7 +72,7 @@ pub const Position = enum {
 /// notif.setPosition(.top_center);
 /// notif.width = 40;
 ///
-/// try notif.render(&buf, area);
+/// notif.render(&buf, area);
 /// ```
 ///
 /// Example: Info notification without border
@@ -81,7 +81,7 @@ pub const Position = enum {
 /// notif.show_border = false;
 /// notif.setPosition(.bottom_left);
 ///
-/// try notif.render(&buf, area);
+/// notif.render(&buf, area);
 /// ```
 ///
 /// Example: Warning with custom style
@@ -93,7 +93,7 @@ pub const Position = enum {
 ///     .bold = true,
 /// };
 ///
-/// try notif.render(&buf, area);
+/// notif.render(&buf, area);
 /// ```
 pub const Notification = struct {
     /// Notification message
@@ -218,7 +218,7 @@ pub const Notification = struct {
     }
 
     /// Render the notification
-    pub fn render(self: Notification, buf: *Buffer, parent_area: Rect) !void {
+    pub fn render(self: Notification, buf: *Buffer, parent_area: Rect) void {
         if (self.dismissed) return;
         if (parent_area.width == 0 or parent_area.height == 0) return;
 
@@ -226,6 +226,7 @@ pub const Notification = struct {
         if (area.width == 0 or area.height == 0) return;
 
         const notif_style = self.custom_style orelse self.level.style();
+        buf.fill(area, ' ', .{ .bg = notif_style.bg });
 
         // Draw border if enabled
         var inner_area = area;
@@ -233,6 +234,7 @@ pub const Notification = struct {
             var block = Block{
                 .borders = Borders.all,
                 .border_style = notif_style,
+                .title_style = notif_style,
                 .title = self.title orelse "",
             };
             block.render(buf, area);
@@ -383,7 +385,7 @@ test "Notification.render simple" {
     var buf = try Buffer.init(allocator, area.width, area.height);
     defer buf.deinit();
 
-    try notif.render(&buf, area);
+    notif.render(&buf, area);
 
     // Should render without errors
     var non_empty: usize = 0;
@@ -406,7 +408,7 @@ test "Notification.render with title" {
     var buf = try Buffer.init(allocator, area.width, area.height);
     defer buf.deinit();
 
-    try notif.render(&buf, area);
+    notif.render(&buf, area);
 
     // Should render title and message
     var found_text = false;
@@ -431,7 +433,7 @@ test "Notification.render no border" {
     var buf = try Buffer.init(allocator, area.width, area.height);
     defer buf.deinit();
 
-    try notif.render(&buf, area);
+    notif.render(&buf, area);
 
     // Should still render message
     var found_message = false;
@@ -467,7 +469,7 @@ test "Notification.render all positions" {
         defer buf.deinit();
 
         // Should render at all positions without error
-        try notif.render(&buf, area);
+        notif.render(&buf, area);
     }
 }
 
@@ -480,7 +482,7 @@ test "Notification.render empty area" {
     defer buf.deinit();
 
     // Should not crash
-    try notif.render(&buf, area);
+    notif.render(&buf, area);
 }
 
 // Auto-dismiss and manual-close tests (RED phase — these tests will fail until implementation)
@@ -574,7 +576,7 @@ test "Notification.render after manual dismiss produces no output" {
     var buf = try Buffer.init(allocator, area.width, area.height);
     defer buf.deinit();
 
-    try notif.render(&buf, area);
+    notif.render(&buf, area);
 
     // Count non-space cells; dismissed render should produce zero
     var non_empty: usize = 0;
@@ -600,7 +602,7 @@ test "Notification.render after auto-dismiss via tick produces no output" {
     var buf = try Buffer.init(allocator, area.width, area.height);
     defer buf.deinit();
 
-    try notif.render(&buf, area);
+    notif.render(&buf, area);
 
     // Count non-space cells; dismissed render should produce zero
     var non_empty: usize = 0;
@@ -626,7 +628,7 @@ test "Notification.render with persistent timeout (default) still renders normal
     var buf = try Buffer.init(allocator, area.width, area.height);
     defer buf.deinit();
 
-    try notif.render(&buf, area);
+    notif.render(&buf, area);
 
     // Should render normally (content visible)
     var non_empty: usize = 0;
