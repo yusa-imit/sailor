@@ -16,7 +16,14 @@ const std = @import("std");
 const builtin = @import("builtin");
 const term = @import("term.zig");
 const color = @import("color.zig");
+const input = @import("tui/input.zig");
+const KeyEvent = @import("tui/tui.zig").KeyEvent;
+const unicode = @import("unicode.zig");
+const UnicodeWidth = unicode.UnicodeWidth;
 const Allocator = std.mem.Allocator;
+
+const paste_start = "\x1b[200~";
+const paste_end = "\x1b[201~";
 
 /// Upper bound on one pipe-mode input line.
 const line_bytes_max: usize = 16 * 1024 * 1024;
@@ -88,7 +95,9 @@ pub const Repl = struct {
 
     // Terminal state
     is_tty: bool,
-    raw_mode: ?term.RawMode,
+
+    /// What has come from the terminal and is not used yet.
+    pending: std.array_list.Managed(u8),
 
     // Line buffer
     buffer: std.array_list.Managed(u8),
@@ -105,7 +114,6 @@ pub const Repl = struct {
     env_color: bool,
 
     // Bracketed paste mode
-    paste_mode: ?term.BracketedPaste = null,
     in_paste: bool = false,
     paste_buffer: std.array_list.Managed(u8),
 
@@ -129,14 +137,13 @@ pub const Repl = struct {
             .io = io,
             .config = config,
             .is_tty = false, // Will be set on first readLine
-            .raw_mode = null,
+            .pending = std.array_list.Managed(u8).init(allocator),
             .buffer = std.array_list.Managed(u8).init(allocator),
             .cursor = 0,
             .history = std.array_list.Managed([]const u8).init(allocator),
             .history_index = null,
             .use_color = false, // Will be set on first readLine
             .env_color = env_color,
-            .paste_mode = null,
             .in_paste = false,
             .paste_buffer = std.array_list.Managed(u8).init(allocator),
         };
@@ -177,16 +184,6 @@ pub const Repl = struct {
             self.saveHistory(path) catch {};
         }
 
-        // Exit raw mode if entered
-        if (self.raw_mode) |*raw| {
-            raw.deinit();
-        }
-
-        // Disable bracketed paste mode if enabled
-        if (self.paste_mode) |paste| {
-            paste.deinit();
-        }
-
         self.releaseMemory();
     }
 
@@ -197,6 +194,7 @@ pub const Repl = struct {
         }
         self.history.deinit();
 
+        self.pending.deinit();
         self.buffer.deinit();
         self.paste_buffer.deinit();
     }
@@ -216,42 +214,38 @@ pub const Repl = struct {
     }
 
     /// Read line in interactive mode (TTY)
+    ///
+    /// The terminal is in raw mode only as long as this runs, so that the program can print and be
+    /// interrupted while it works on the line.
     fn readLineInteractive(self: *Self, writer: *std.Io.Writer) anyerror!?[]const u8 {
-        // Enter raw mode if not already
-        if (self.raw_mode == null) {
-            self.raw_mode = try term.RawMode.enter(self.io, std.Io.File.stdin().handle);
-        }
-
-        // Enable bracketed paste mode if not already enabled
-        if (self.config.enable_bracketed_paste and self.paste_mode == null) {
-            self.paste_mode = term.BracketedPaste.enable(writer) catch null;
-        }
+        var raw = try term.RawMode.enter(self.io, std.Io.File.stdin().handle);
+        raw.keep_input = true;
+        defer raw.deinit();
+        const paste: ?term.BracketedPaste = if (self.config.enable_bracketed_paste)
+            term.BracketedPaste.enable(writer) catch null
+        else
+            null;
+        defer if (paste) |mode| mode.deinit();
 
         // Reset state
         self.buffer.clearRetainingCapacity();
         self.cursor = 0;
         self.history_index = null;
 
-        // Print prompt
         try self.printPrompt(writer);
-
-        // Read loop
-        var key_buf: [16]u8 = undefined;
-        // top-level loop: ends on a completed line, EOF, or a read error.
-        while (true) {
-            const stdin = std.Io.File.stdin();
-            const n = stdin.readStreaming(self.io, &.{&key_buf}) catch |err| switch (err) {
+        var bytes: [256]u8 = undefined;
+        // What was typed ahead comes first.
+        while (!(self.handlePending(writer) catch |err| switch (err) {
+            error.EndOfStream => return null, // Ctrl+D
+            else => return err,
+        })) {
+            try writer.flush();
+            const n = std.Io.File.stdin().readStreaming(self.io, &.{&bytes}) catch |err| switch (err) {
                 error.EndOfStream => return null, // EOF
                 else => return err,
             };
             if (n == 0) return null; // EOF
-
-            const key = key_buf[0..n];
-
-            // Handle key
-            if (try self.handleKey(key, writer)) {
-                break; // Line complete
-            }
+            try self.pending.appendSlice(bytes[0..n]);
         }
 
         // Add to history
@@ -294,282 +288,213 @@ pub const Repl = struct {
         return try self.allocator.dupe(u8, self.buffer.items);
     }
 
+    /// Handles the keys in `pending`. Returns true at the end of a line; the keys behind that stay
+    /// there, and so does the start of a key.
+    fn handlePending(self: *Self, writer: *std.Io.Writer) anyerror!bool {
+        while (self.pending.items.len > 0) {
+            if (self.in_paste) {
+                if (!try self.takePaste(writer)) return false;
+                continue;
+            }
+            const bytes = self.pending.items;
+            const decoded = input.decode(bytes) orelse return false;
+            self.in_paste = std.mem.eql(u8, bytes[0..decoded.length], paste_start);
+            self.pending.replaceRangeAssumeCapacity(0, decoded.length, "");
+            const event = decoded.event orelse continue;
+            if (event == .key and try self.handleKey(event.key, writer)) return true;
+        }
+        return false;
+    }
+
+    /// Takes the text of a paste as it is. Returns false when its end is still to come.
+    fn takePaste(self: *Self, writer: *std.Io.Writer) !bool {
+        const bytes = self.pending.items;
+        const end = std.mem.find(u8, bytes, paste_end) orelse {
+            // The mark of the end can come in two parts.
+            const whole = bytes.len -| (paste_end.len - 1);
+            try self.paste_buffer.appendSlice(bytes[0..whole]);
+            self.pending.replaceRangeAssumeCapacity(0, whole, "");
+            return false;
+        };
+        try self.paste_buffer.appendSlice(bytes[0..end]);
+        self.pending.replaceRangeAssumeCapacity(0, end + paste_end.len, "");
+        self.in_paste = false;
+        defer self.paste_buffer.clearRetainingCapacity();
+        // Terminals send the end of a line as the key for it.
+        std.mem.replaceScalar(u8, self.paste_buffer.items, '\r', '\n');
+        try self.insert(self.paste_buffer.items, writer);
+        return true;
+    }
+
     /// Handle a key press
     /// Returns true if line is complete
-    fn handleKey(self: *Self, key: []const u8, writer: *std.Io.Writer) anyerror!bool {
-        // Handle bracketed paste markers
-        if (self.in_paste) {
-            // Look for end marker
-            if (std.mem.find(u8, key, "\x1b[201~")) |idx| {
-                // End marker found
-                // Append content before end marker to paste_buffer
-                try self.paste_buffer.appendSlice(key[0..idx]);
-
-                // Insert entire paste into buffer
-                try self.buffer.replaceRange(self.cursor, 0, self.paste_buffer.items);
-                self.cursor += self.paste_buffer.items.len;
-
-                // Clear paste state
-                self.paste_buffer.clearRetainingCapacity();
-                self.in_paste = false;
-
-                // Redraw
-                try self.redraw(writer);
-
-                // Handle any bytes after end marker
-                const after_marker = idx + 6; // len("\x1b[201~") = 6
-                if (after_marker < key.len) {
-                    return self.handleKey(key[after_marker..], writer);
+    fn handleKey(self: *Self, key: KeyEvent, writer: *std.Io.Writer) anyerror!bool {
+        const text = self.buffer.items;
+        switch (key.code) {
+            .enter => return self.endLine(writer),
+            .tab => try self.complete(writer),
+            .backspace => try self.remove(before(text, self.cursor), self.cursor, writer),
+            .delete => try self.remove(self.cursor, behind(text, self.cursor), writer),
+            .up => try self.showOlder(writer),
+            .down => try self.showNewer(writer),
+            .left => try self.moveTo(if (key.modifiers.ctrl or key.modifiers.alt)
+                wordStartBefore(text, self.cursor)
+            else
+                before(text, self.cursor), writer),
+            .right => try self.moveTo(if (key.modifiers.ctrl or key.modifiers.alt)
+                wordEndAfter(text, self.cursor)
+            else
+                behind(text, self.cursor), writer),
+            .home => try self.moveTo(0, writer),
+            .end => try self.moveTo(text.len, writer),
+            .char => |char| if (key.modifiers.ctrl) {
+                try self.handleControl(char, writer);
+            } else if (key.modifiers.alt) {
+                switch (char) {
+                    'b' => try self.moveTo(wordStartBefore(text, self.cursor), writer),
+                    'f' => try self.moveTo(wordEndAfter(text, self.cursor), writer),
+                    else => {},
                 }
-                return false;
             } else {
-                // No end marker, accumulate content
-                try self.paste_buffer.appendSlice(key);
-                return false;
-            }
-        } else if (std.mem.startsWith(u8, key, "\x1b[200~")) {
-            // Start marker found
-            const remainder = key[6..]; // len("\x1b[200~") = 6
-
-            // Search remainder for end marker
-            if (std.mem.find(u8, remainder, "\x1b[201~")) |j| {
-                // End marker found in same chunk
-                // Insert content between markers
-                try self.buffer.replaceRange(self.cursor, 0, remainder[0..j]);
-                self.cursor += j;
-
-                // Redraw
-                try self.redraw(writer);
-
-                // Handle any bytes after end marker
-                const after_marker = j + 6; // len("\x1b[201~") = 6
-                if (after_marker < remainder.len) {
-                    return self.handleKey(remainder[after_marker..], writer);
-                }
-                return false;
-            } else {
-                // No end marker yet, start accumulating
-                try self.paste_buffer.appendSlice(remainder);
-                self.in_paste = true;
-                return false;
-            }
+                var bytes: [4]u8 = undefined;
+                const length = std.unicode.utf8Encode(char, &bytes) catch return false;
+                try self.insert(bytes[0..length], writer);
+            },
+            .esc, .page_up, .page_down, .insert, .f => {},
         }
-
-        // Single byte keys
-        if (key.len == 1) {
-            switch (key[0]) {
-                '\r', '\n' => {
-                    // Check validator if present
-                    if (self.config.validator) |validator| {
-                        const validation = validator(self.buffer.items);
-                        switch (validation) {
-                            .complete => {
-                                try writer.writeAll("\r\n");
-                                return true;
-                            },
-                            .incomplete => {
-                                // Write echo newline
-                                try writer.writeAll("\r\n");
-                                // Insert newline into buffer at cursor
-                                try self.buffer.insert(self.cursor, '\n');
-                                // Advance cursor
-                                self.cursor += 1;
-                                // Write continuation prompt
-                                try writer.writeAll(self.config.continuation_prompt);
-                                return false;
-                            },
-                            .invalid => {
-                                // Clear buffer and reset cursor
-                                self.buffer.clearRetainingCapacity();
-                                self.cursor = 0;
-                                // Write echo newline
-                                try writer.writeAll("\r\n");
-                                // Print primary prompt
-                                try self.printPrompt(writer);
-                                return false;
-                            },
-                        }
-                    } else {
-                        // No validator, behave as before
-                        try writer.writeAll("\r\n");
-                        return true;
-                    }
-                },
-                3 => { // Ctrl+C
-                    self.buffer.clearRetainingCapacity();
-                    self.cursor = 0;
-                    try writer.writeAll("^C\r\n");
-                    try self.printPrompt(writer);
-                    return false;
-                },
-                4 => { // Ctrl+D
-                    if (self.buffer.items.len == 0) {
-                        return error.EndOfStream;
-                    }
-                    // Delete char at cursor
-                    if (self.cursor < self.buffer.items.len) {
-                        _ = self.buffer.orderedRemove(self.cursor);
-                        try self.redraw(writer);
-                    }
-                },
-                127 => { // Backspace
-                    if (self.cursor > 0) {
-                        _ = self.buffer.orderedRemove(self.cursor - 1);
-                        self.cursor -= 1;
-                        try self.redraw(writer);
-                    }
-                },
-                9 => { // Tab - completion
-                    if (self.config.completer) |completer| {
-                        const buf_slice = self.buffer.items[0..self.cursor];
-                        const completions = try completer(buf_slice, self.allocator);
-                        defer {
-                            for (completions) |c| {
-                                self.allocator.free(c);
-                            }
-                            self.allocator.free(completions);
-                        }
-
-                        if (completions.len == 0) {
-                            // No completions, do nothing
-                        } else if (completions.len == 1) {
-                            // Single completion, auto-insert
-                            const completion = completions[0];
-                            try self.buffer.replaceRange(self.cursor, 0, completion);
-                            self.cursor += completion.len;
-                            try self.redraw(writer);
-                        } else {
-                            // Multiple completions - show popup
-                            // For now, just insert the common prefix
-                            const common_prefix = findCommonPrefix(completions);
-                            if (common_prefix.len > 0) {
-                                try self.buffer.replaceRange(self.cursor, 0, common_prefix);
-                                self.cursor += common_prefix.len;
-                                try self.redraw(writer);
-                            }
-                            // Note: Full popup UI requires TUI integration,
-                            // which is beyond REPL's scope (REPL is CLI-only).
-                            // The CompletionPopup widget is available for
-                            // applications that integrate REPL with TUI.
-                        }
-                    }
-                },
-                0x15 => { // Ctrl+U - kill from line start to cursor (unix-line-discard)
-                    if (self.cursor > 0) {
-                        try self.buffer.replaceRange(0, self.cursor, "");
-                        self.cursor = 0;
-                        try self.redraw(writer);
-                    }
-                },
-                0x0B => { // Ctrl+K - kill from cursor to end (kill-line)
-                    if (self.cursor < self.buffer.items.len) {
-                        try self.buffer.replaceRange(self.cursor, self.buffer.items.len - self.cursor, "");
-                        try self.redraw(writer);
-                    }
-                },
-                0x17 => { // Ctrl+W - kill word backward (unix-word-rubout)
-                    if (self.cursor > 0) {
-                        const word_start = wordStartBefore(self.buffer.items, self.cursor);
-                        try self.buffer.replaceRange(word_start, self.cursor - word_start, "");
-                        self.cursor = word_start;
-                        try self.redraw(writer);
-                    }
-                },
-                else => |c| {
-                    if (c >= 32 and c < 127) {
-                        try self.buffer.insert(self.cursor, c);
-                        self.cursor += 1;
-                        try self.redraw(writer);
-                    }
-                },
-            }
-        }
-        // 2-byte Alt/Meta sequences (Alt+B, Alt+F)
-        else if (key.len == 2 and key[0] == 27) {
-            switch (key[1]) {
-                'b' => { // Alt+B - move cursor backward to start of previous word
-                    const new_cursor = wordStartBefore(self.buffer.items, self.cursor);
-                    if (new_cursor != self.cursor) {
-                        const diff = self.cursor - new_cursor;
-                        self.cursor = new_cursor;
-                        try writer.print("\x1b[{}D", .{diff});
-                    }
-                },
-                'f' => { // Alt+F - move cursor forward to end of next word
-                    const new_cursor = wordEndAfter(self.buffer.items, self.cursor);
-                    if (new_cursor != self.cursor) {
-                        const diff = new_cursor - self.cursor;
-                        self.cursor = new_cursor;
-                        try writer.print("\x1b[{}C", .{diff});
-                    }
-                },
-                else => {},
-            }
-        }
-        // Multi-byte sequences (arrows, etc.)
-        else if (key.len >= 3 and key[0] == 27 and key[1] == '[') {
-            switch (key[2]) {
-                'A' => { // Up arrow
-                    if (self.history.items.len > 0) {
-                        const idx = self.history_index orelse self.history.items.len;
-                        if (idx > 0) {
-                            self.history_index = idx - 1;
-                            const hist = self.history.items[idx - 1];
-                            self.buffer.clearRetainingCapacity();
-                            try self.buffer.appendSlice(hist);
-                            self.cursor = self.buffer.items.len;
-                            try self.redraw(writer);
-                        }
-                    }
-                },
-                'B' => { // Down arrow
-                    if (self.history_index) |idx| {
-                        if (idx + 1 < self.history.items.len) {
-                            self.history_index = idx + 1;
-                            const hist = self.history.items[idx + 1];
-                            self.buffer.clearRetainingCapacity();
-                            try self.buffer.appendSlice(hist);
-                            self.cursor = self.buffer.items.len;
-                            try self.redraw(writer);
-                        } else {
-                            self.history_index = null;
-                            self.buffer.clearRetainingCapacity();
-                            self.cursor = 0;
-                            try self.redraw(writer);
-                        }
-                    }
-                },
-                'C' => { // Right arrow
-                    if (self.cursor < self.buffer.items.len) {
-                        self.cursor += 1;
-                        try writer.writeAll("\x1b[C");
-                    }
-                },
-                'D' => { // Left arrow
-                    if (self.cursor > 0) {
-                        self.cursor -= 1;
-                        try writer.writeAll("\x1b[D");
-                    }
-                },
-                'H' => { // Home
-                    const diff = self.cursor;
-                    self.cursor = 0;
-                    if (diff > 0) {
-                        try writer.print("\x1b[{}D", .{diff});
-                    }
-                },
-                'F' => { // End
-                    const diff = self.buffer.items.len - self.cursor;
-                    self.cursor = self.buffer.items.len;
-                    if (diff > 0) {
-                        try writer.print("\x1b[{}C", .{diff});
-                    }
-                },
-                else => {},
-            }
-        }
-
         return false;
+    }
+
+    fn handleControl(self: *Self, char: u21, writer: *std.Io.Writer) !void {
+        const text = self.buffer.items;
+        switch (char) {
+            'a' => try self.moveTo(0, writer),
+            'b' => try self.moveTo(before(text, self.cursor), writer),
+            'c' => {
+                self.buffer.clearRetainingCapacity();
+                self.cursor = 0;
+                try writer.writeAll("^C\r\n");
+                try self.printPrompt(writer);
+            },
+            'd' => {
+                if (text.len == 0) return error.EndOfStream;
+                try self.remove(self.cursor, behind(text, self.cursor), writer);
+            },
+            'e' => try self.moveTo(text.len, writer),
+            'f' => try self.moveTo(behind(text, self.cursor), writer),
+            'k' => try self.remove(self.cursor, text.len, writer),
+            'n' => try self.showNewer(writer),
+            'p' => try self.showOlder(writer),
+            'u' => try self.remove(0, self.cursor, writer),
+            'w' => try self.remove(wordStartBefore(text, self.cursor), self.cursor, writer),
+            else => {},
+        }
+    }
+
+    /// Enter: the line is complete unless the validator wants more of it.
+    fn endLine(self: *Self, writer: *std.Io.Writer) !bool {
+        const validation: Validation = if (self.config.validator) |validator|
+            validator(self.buffer.items)
+        else
+            .complete;
+        try writer.writeAll("\r\n");
+        switch (validation) {
+            .complete => return true,
+            .incomplete => {
+                try self.buffer.insert(self.cursor, '\n');
+                self.cursor += 1;
+                try writer.writeAll(self.config.continuation_prompt);
+            },
+            .invalid => {
+                self.buffer.clearRetainingCapacity();
+                self.cursor = 0;
+                try self.printPrompt(writer);
+            },
+        }
+        return false;
+    }
+
+    /// Tab: inserts what all completions begin with.
+    fn complete(self: *Self, writer: *std.Io.Writer) !void {
+        const completer = self.config.completer orelse return;
+        const completions = try completer(self.buffer.items[0..self.cursor], self.allocator);
+        defer {
+            for (completions) |c| {
+                self.allocator.free(c);
+            }
+            self.allocator.free(completions);
+        }
+        const common = findCommonPrefix(completions);
+        if (common.len > 0) try self.insert(common, writer);
+    }
+
+    fn insert(self: *Self, text: []const u8, writer: *std.Io.Writer) !void {
+        try self.buffer.insertSlice(self.cursor, text);
+        self.cursor += text.len;
+        try self.redraw(writer);
+    }
+
+    fn remove(self: *Self, start: usize, end: usize, writer: *std.Io.Writer) !void {
+        if (start == end) return;
+        self.buffer.replaceRangeAssumeCapacity(start, end - start, "");
+        self.cursor = start;
+        try self.redraw(writer);
+    }
+
+    fn moveTo(self: *Self, place: usize, writer: *std.Io.Writer) !void {
+        const text = self.buffer.items;
+        if (place < self.cursor) {
+            const cells = UnicodeWidth.stringWidth(text[place..self.cursor]);
+            try writer.print("\x1b[{d}D", .{cells});
+        } else if (place > self.cursor) {
+            const cells = UnicodeWidth.stringWidth(text[self.cursor..place]);
+            try writer.print("\x1b[{d}C", .{cells});
+        }
+        self.cursor = place;
+    }
+
+    fn showOlder(self: *Self, writer: *std.Io.Writer) !void {
+        const index = self.history_index orelse self.history.items.len;
+        if (index == 0) return;
+        self.history_index = index - 1;
+        try self.show(self.history.items[index - 1], writer);
+    }
+
+    fn showNewer(self: *Self, writer: *std.Io.Writer) !void {
+        const index = self.history_index orelse return;
+        const is_last = index + 1 == self.history.items.len;
+        self.history_index = if (is_last) null else index + 1;
+        try self.show(if (is_last) "" else self.history.items[index + 1], writer);
+    }
+
+    fn show(self: *Self, line: []const u8, writer: *std.Io.Writer) !void {
+        self.buffer.clearRetainingCapacity();
+        try self.buffer.appendSlice(line);
+        self.cursor = line.len;
+        try self.redraw(writer);
+    }
+
+    /// Where the character before `from` begins, with the marks that belong to it.
+    fn before(text: []const u8, from: usize) usize {
+        var at = from;
+        while (at > 0) {
+            at -= 1;
+            while (at > 0 and text[at] & 0xc0 == 0x80) at -= 1;
+            if (UnicodeWidth.charWidth(unicode.decode(text[at..]).char) > 0) break;
+        }
+        return at;
+    }
+
+    /// Where the character at `from` ends, with the marks that belong to it.
+    fn behind(text: []const u8, from: usize) usize {
+        if (from == text.len) return from;
+        var at = from + unicode.decode(text[from..]).length;
+        while (at < text.len) {
+            const next = unicode.decode(text[at..]);
+            if (UnicodeWidth.charWidth(next.char) > 0) break;
+            at += next.length;
+        }
+        return at;
     }
 
     /// Print prompt
@@ -604,7 +529,7 @@ pub const Repl = struct {
         }
 
         // Move cursor to correct position
-        const after_cursor = self.buffer.items.len - self.cursor;
+        const after_cursor = UnicodeWidth.stringWidth(self.buffer.items[self.cursor..]);
         if (after_cursor > 0) {
             try writer.print("\x1b[{}D", .{after_cursor});
         }
@@ -712,6 +637,12 @@ fn testRepl(allocator: Allocator, config: Config) Error!Repl {
     defer environ_map.deinit();
 
     return Repl.init(allocator, &environ_map, std.testing.io, config);
+}
+
+/// Test helper: handles what a terminal sends.
+fn typeInto(repl: *Repl, bytes: []const u8, writer: *std.Io.Writer) !bool {
+    try repl.pending.appendSlice(bytes);
+    return repl.handlePending(writer);
 }
 
 // Tests
@@ -945,7 +876,7 @@ test "single-chunk paste with embedded newline" {
     const writer = &discarding.writer;
 
     // Call handleKey with a complete single-chunk paste containing a newline
-    const complete = try repl.handleKey("\x1b[200~line1\nline2\x1b[201~", writer);
+    const complete = try typeInto(&repl, "\x1b[200~line1\nline2\x1b[201~", writer);
 
     // Should return false (line not complete)
     try std.testing.expect(!complete);
@@ -970,20 +901,20 @@ test "multi-chunk paste simulating large paste split across read() calls" {
     const writer = &discarding.writer;
 
     // First chunk: start marker + partial content, no end marker
-    const complete1 = try repl.handleKey("\x1b[200~hello ", writer);
+    const complete1 = try typeInto(&repl, "\x1b[200~hello ", writer);
     try std.testing.expect(!complete1);
     try std.testing.expect(repl.in_paste); // Should be in paste mode
     try std.testing.expectEqual(@as(usize, 0), repl.buffer.items.len); // Nothing inserted yet
     try std.testing.expect(repl.paste_buffer.items.len > 0); // Content accumulated
 
     // Second chunk: more content, no end marker
-    const complete2 = try repl.handleKey("world", writer);
+    const complete2 = try typeInto(&repl, "world", writer);
     try std.testing.expect(!complete2);
     try std.testing.expect(repl.in_paste); // Still in paste mode
     try std.testing.expectEqual(@as(usize, 0), repl.buffer.items.len); // Still nothing inserted
 
     // Third chunk: final content + end marker
-    const complete3 = try repl.handleKey(" done\x1b[201~", writer);
+    const complete3 = try typeInto(&repl, " done\x1b[201~", writer);
     try std.testing.expect(!complete3); // Still not "line complete" via Enter
     try std.testing.expect(!repl.in_paste); // Should exit paste mode
     try std.testing.expectEqualStrings("hello world done", repl.buffer.items);
@@ -1001,7 +932,7 @@ test "paste with trailing bytes after end marker in same chunk" {
     const writer = &discarding.writer;
 
     // Paste content followed by explicit Enter keypress in the same chunk
-    const complete = try repl.handleKey("\x1b[200~abc\x1b[201~\r", writer);
+    const complete = try typeInto(&repl, "\x1b[200~abc\x1b[201~\r", writer);
 
     // Should return true because the trailing \r is processed as Enter (line complete)
     try std.testing.expect(complete);
@@ -1021,12 +952,12 @@ test "cursor position after paste followed by normal character insert" {
     const writer = &discarding.writer;
 
     // First: paste some content
-    _ = try repl.handleKey("\x1b[200~hello\x1b[201~", writer);
+    _ = try typeInto(&repl, "\x1b[200~hello\x1b[201~", writer);
     try std.testing.expectEqualStrings("hello", repl.buffer.items);
     try std.testing.expectEqual(@as(usize, 5), repl.cursor);
 
     // Then: insert a normal character
-    _ = try repl.handleKey("x", writer);
+    _ = try typeInto(&repl, "x", writer);
 
     // Should be inserted at cursor position (end), buffer becomes "hellox"
     try std.testing.expectEqualStrings("hellox", repl.buffer.items);
@@ -1043,7 +974,7 @@ test "empty paste is handled safely" {
     const writer = &discarding.writer;
 
     // Empty paste: start marker immediately followed by end marker
-    const complete = try repl.handleKey("\x1b[200~\x1b[201~", writer);
+    const complete = try typeInto(&repl, "\x1b[200~\x1b[201~", writer);
 
     // Should not crash, return false (not line complete)
     try std.testing.expect(!complete);
@@ -1067,7 +998,7 @@ test "paste inserted at mid-buffer cursor position" {
     const writer = &discarding.writer;
 
     // Paste "XY" at cursor position 1
-    _ = try repl.handleKey("\x1b[200~XY\x1b[201~", writer);
+    _ = try typeInto(&repl, "\x1b[200~XY\x1b[201~", writer);
 
     // Result should be "aXYb" (pasted at cursor, not appended)
     try std.testing.expectEqualStrings("aXYb", repl.buffer.items);
@@ -1086,7 +1017,7 @@ test "Repl.deinit() safely handles unflushed paste content" {
     const writer = &discarding.writer;
 
     // Simulate interrupted paste: only start marker + content, no end marker
-    _ = try repl.handleKey("\x1b[200~partial paste data", writer);
+    _ = try typeInto(&repl, "\x1b[200~partial paste data", writer);
 
     // Should be in paste mode with leftover data in paste_buffer
     try std.testing.expect(repl.in_paste);
@@ -1117,13 +1048,13 @@ test "paste_buffer accumulates content across multiple chunks" {
     const writer = &discarding.writer;
 
     // First chunk: start + "chunk1"
-    _ = try repl.handleKey("\x1b[200~chunk1", writer);
+    _ = try typeInto(&repl, "\x1b[200~chunk1", writer);
     try std.testing.expect(repl.in_paste);
     const size_after_first = repl.paste_buffer.items.len;
     try std.testing.expect(size_after_first > 0);
 
     // Second chunk: "chunk2" (no markers)
-    _ = try repl.handleKey("chunk2", writer);
+    _ = try typeInto(&repl, "chunk2", writer);
     try std.testing.expect(repl.in_paste);
     const size_after_second = repl.paste_buffer.items.len;
 
@@ -1131,7 +1062,7 @@ test "paste_buffer accumulates content across multiple chunks" {
     try std.testing.expect(size_after_second > size_after_first);
 
     // Third chunk: "chunk3" + end marker
-    _ = try repl.handleKey("chunk3\x1b[201~", writer);
+    _ = try typeInto(&repl, "chunk3\x1b[201~", writer);
     try std.testing.expect(!repl.in_paste);
 
     // Final buffer should contain all chunks
@@ -1148,11 +1079,11 @@ test "paste_buffer is cleared after flushing to buffer" {
     const writer = &discarding.writer;
 
     // Multi-chunk paste
-    _ = try repl.handleKey("\x1b[200~data", writer);
+    _ = try typeInto(&repl, "\x1b[200~some more data", writer);
     try std.testing.expect(repl.paste_buffer.items.len > 0);
 
     // Flush by sending end marker
-    _ = try repl.handleKey(" more\x1b[201~", writer);
+    _ = try typeInto(&repl, " more\x1b[201~", writer);
 
     // After flush, paste_buffer should be cleared
     try std.testing.expectEqual(@as(usize, 0), repl.paste_buffer.items.len);
@@ -1168,7 +1099,7 @@ test "non-paste input is handled normally when not in paste mode" {
     const writer = &discarding.writer;
 
     // Normal character input (not a paste)
-    _ = try repl.handleKey("a", writer);
+    _ = try typeInto(&repl, "a", writer);
 
     // Should be inserted normally
     try std.testing.expectEqualStrings("a", repl.buffer.items);
@@ -1188,7 +1119,7 @@ test "paste with special escape sequences in content" {
     // Paste containing arrow key escape sequences as literal text
     const paste_content = "\x1b[A\x1b[B\x1b[C";
     const key_input = "\x1b[200~" ++ paste_content ++ "\x1b[201~";
-    _ = try repl.handleKey(key_input, writer);
+    _ = try typeInto(&repl, key_input, writer);
 
     // Escape sequences should be preserved as literal bytes, not interpreted as keys
     try std.testing.expectEqualStrings(paste_content, repl.buffer.items);
@@ -1215,7 +1146,7 @@ test "multiple consecutive pastes in sequence" {
     const writer = &discarding.writer;
 
     // First paste
-    _ = try repl.handleKey("\x1b[200~first\x1b[201~", writer);
+    _ = try typeInto(&repl, "\x1b[200~first\x1b[201~", writer);
     try std.testing.expectEqualStrings("first", repl.buffer.items);
 
     // Clear for second paste
@@ -1223,13 +1154,59 @@ test "multiple consecutive pastes in sequence" {
     repl.cursor = 0;
 
     // Second paste
-    _ = try repl.handleKey("\x1b[200~second\x1b[201~", writer);
+    _ = try typeInto(&repl, "\x1b[200~second\x1b[201~", writer);
     try std.testing.expectEqualStrings("second", repl.buffer.items);
 }
 
 // ============================================================================
 // Ctrl+U, Ctrl+K, Ctrl+W Kill-Line Operations Tests
 // ============================================================================
+
+test "the cursor goes over whole characters, and as many cells as they take" {
+    const allocator = std.testing.allocator;
+    var repl = try testRepl(allocator, .{ .prompt = "" });
+    defer repl.deinit();
+    var out: std.Io.Writer.Allocating = .init(allocator);
+    defer out.deinit();
+    const writer = &out.writer;
+
+    // The last letter has its accent as a character of its own.
+    _ = try typeInto(&repl, "a한e\u{301}", writer);
+    try std.testing.expectEqual(repl.buffer.items.len, repl.cursor);
+    out.clearRetainingCapacity();
+    // Left twice, to the start, right twice, and to the end of the word.
+    _ = try typeInto(&repl, "\x1b[D\x1b[D\x1b[H\x1b[C\x1b[C\x1bf", writer);
+    try std.testing.expectEqualStrings("\x1b[1D\x1b[2D\x1b[1D\x1b[1C\x1b[2C\x1b[1C", out.written());
+    out.clearRetainingCapacity();
+    _ = try typeInto(&repl, "\x7f", writer);
+    try std.testing.expectEqualStrings("a한", repl.buffer.items);
+    // Behind the cursor stands a letter of two cells.
+    _ = try typeInto(&repl, "\x1b[D", writer);
+    out.clearRetainingCapacity();
+    _ = try typeInto(&repl, "x", writer);
+    try std.testing.expectEqualStrings("\r\x1b[Kax한\x1b[2D", out.written());
+}
+
+test "keys behind the end of a line wait for the next one" {
+    const allocator = std.testing.allocator;
+    var repl = try testRepl(allocator, .{});
+    defer repl.deinit();
+    var discarding: std.Io.Writer.Discarding = .init(&.{});
+    try std.testing.expect(try typeInto(&repl, "one\rtwo\x1b", &discarding.writer));
+    try std.testing.expectEqualStrings("one", repl.buffer.items);
+    try std.testing.expectEqualStrings("two\x1b", repl.pending.items);
+}
+
+test "a paste comes in pieces, and with the line ends of a terminal" {
+    const allocator = std.testing.allocator;
+    var repl = try testRepl(allocator, .{});
+    defer repl.deinit();
+    var discarding: std.Io.Writer.Discarding = .init(&.{});
+    for ("\x1b[200~a\r한\x1b[201~b") |*byte| {
+        _ = try typeInto(&repl, byte[0..1], &discarding.writer);
+    }
+    try std.testing.expectEqualStrings("a\n한b", repl.buffer.items);
+}
 
 test "Ctrl+U kills from line start to cursor" {
     const allocator = std.testing.allocator;
@@ -1245,7 +1222,7 @@ test "Ctrl+U kills from line start to cursor" {
     repl.cursor = 8;
 
     // Send Ctrl+U (byte 21 = 0x15)
-    _ = try repl.handleKey("\x15", writer);
+    _ = try typeInto(&repl, "\x15", writer);
 
     // Expected: buffer = "rld" (chars from cursor to end), cursor = 0
     try std.testing.expectEqualStrings("rld", repl.buffer.items);
@@ -1266,7 +1243,7 @@ test "Ctrl+U at cursor position 0 is a no-op" {
     repl.cursor = 0;
 
     // Send Ctrl+U
-    _ = try repl.handleKey("\x15", writer);
+    _ = try typeInto(&repl, "\x15", writer);
 
     // Expected: buffer unchanged, cursor unchanged (nothing to delete)
     try std.testing.expectEqualStrings("hello", repl.buffer.items);
@@ -1287,7 +1264,7 @@ test "Ctrl+U at end of buffer kills entire line" {
     repl.cursor = 11;
 
     // Send Ctrl+U
-    _ = try repl.handleKey("\x15", writer);
+    _ = try typeInto(&repl, "\x15", writer);
 
     // Expected: buffer = "" (all deleted), cursor = 0
     try std.testing.expectEqualStrings("", repl.buffer.items);
@@ -1308,7 +1285,7 @@ test "Ctrl+K kills from cursor to end of line" {
     repl.cursor = 6;
 
     // Send Ctrl+K (byte 11 = 0x0B)
-    _ = try repl.handleKey("\x0b", writer);
+    _ = try typeInto(&repl, "\x0b", writer);
 
     // Expected: buffer = "hello " (everything from cursor onward deleted), cursor unchanged
     try std.testing.expectEqualStrings("hello ", repl.buffer.items);
@@ -1329,7 +1306,7 @@ test "Ctrl+K at cursor position 0 kills entire buffer" {
     repl.cursor = 0;
 
     // Send Ctrl+K
-    _ = try repl.handleKey("\x0b", writer);
+    _ = try typeInto(&repl, "\x0b", writer);
 
     // Expected: buffer = "" (all deleted), cursor = 0
     try std.testing.expectEqualStrings("", repl.buffer.items);
@@ -1350,7 +1327,7 @@ test "Ctrl+K at end of buffer is a no-op" {
     repl.cursor = 5;
 
     // Send Ctrl+K
-    _ = try repl.handleKey("\x0b", writer);
+    _ = try typeInto(&repl, "\x0b", writer);
 
     // Expected: buffer unchanged (nothing to delete), cursor unchanged
     try std.testing.expectEqualStrings("hello", repl.buffer.items);
@@ -1371,7 +1348,7 @@ test "Ctrl+W kills word backward, skipping trailing whitespace" {
     repl.cursor = 9;
 
     // Send Ctrl+W (byte 23 = 0x17)
-    _ = try repl.handleKey("\x17", writer);
+    _ = try typeInto(&repl, "\x17", writer);
 
     // Expected: buffer = "foo " (word "bar" and trailing spaces deleted), cursor = 4
     try std.testing.expectEqualStrings("foo ", repl.buffer.items);
@@ -1392,7 +1369,7 @@ test "Ctrl+W at start of buffer is a no-op" {
     repl.cursor = 0;
 
     // Send Ctrl+W
-    _ = try repl.handleKey("\x17", writer);
+    _ = try typeInto(&repl, "\x17", writer);
 
     // Expected: buffer unchanged, cursor unchanged
     try std.testing.expectEqualStrings("hello", repl.buffer.items);
@@ -1413,7 +1390,7 @@ test "Ctrl+W with single word deletes entire word from cursor" {
     repl.cursor = 5;
 
     // Send Ctrl+W
-    _ = try repl.handleKey("\x17", writer);
+    _ = try typeInto(&repl, "\x17", writer);
 
     // Expected: buffer = "" (entire word deleted), cursor = 0
     try std.testing.expectEqualStrings("", repl.buffer.items);
@@ -1436,7 +1413,7 @@ test "Ctrl+W with cursor in middle of word deletes to word start" {
     repl.cursor = 9;
 
     // Send Ctrl+W
-    _ = try repl.handleKey("\x17", writer);
+    _ = try typeInto(&repl, "\x17", writer);
 
     // Expected: buffer = "foo bar az" (delete 'b'), cursor = 8
     try std.testing.expectEqualStrings("foo bar az", repl.buffer.items);
@@ -1456,7 +1433,7 @@ test "Ctrl+W on empty buffer is a no-op" {
     // (no need to appendSlice)
 
     // Send Ctrl+W
-    _ = try repl.handleKey("\x17", writer);
+    _ = try typeInto(&repl, "\x17", writer);
 
     // Expected: no crash, buffer and cursor unchanged
     try std.testing.expectEqualStrings("", repl.buffer.items);
@@ -1482,7 +1459,7 @@ test "Alt+B from a word boundary moves to start of previous word" {
     repl.cursor = 8;
 
     // Send Alt+B (2-byte sequence: ESC + 'b' = 0x1b followed by 'b')
-    _ = try repl.handleKey("\x1bb", writer);
+    _ = try typeInto(&repl, "\x1bb", writer);
 
     // Expected: cursor moves back to start of "bar" at position 4
     try std.testing.expectEqual(@as(usize, 4), repl.cursor);
@@ -1502,7 +1479,7 @@ test "Alt+B at start of buffer is a no-op" {
     repl.cursor = 0;
 
     // Send Alt+B
-    _ = try repl.handleKey("\x1bb", writer);
+    _ = try typeInto(&repl, "\x1bb", writer);
 
     // Expected: cursor unchanged (nowhere to go)
     try std.testing.expectEqual(@as(usize, 0), repl.cursor);
@@ -1524,7 +1501,7 @@ test "Alt+B from middle of word moves to start of that word" {
     repl.cursor = 9;
 
     // Send Alt+B
-    _ = try repl.handleKey("\x1bb", writer);
+    _ = try typeInto(&repl, "\x1bb", writer);
 
     // Expected: cursor moves to start of current word "baz" at position 8
     try std.testing.expectEqual(@as(usize, 8), repl.cursor);
@@ -1542,7 +1519,7 @@ test "Alt+B on empty buffer is a no-op" {
     // Setup: empty buffer, cursor = 0
 
     // Send Alt+B
-    _ = try repl.handleKey("\x1bb", writer);
+    _ = try typeInto(&repl, "\x1bb", writer);
 
     // Expected: no crash, cursor unchanged
     try std.testing.expectEqual(@as(usize, 0), repl.cursor);
@@ -1562,7 +1539,7 @@ test "Alt+F moves cursor forward to end of next word" {
     repl.cursor = 0;
 
     // Send Alt+F (2-byte sequence: ESC + 'f' = 0x1b followed by 'f')
-    _ = try repl.handleKey("\x1bf", writer);
+    _ = try typeInto(&repl, "\x1bf", writer);
 
     // Expected: cursor moves to end of "foo" at position 3
     try std.testing.expectEqual(@as(usize, 3), repl.cursor);
@@ -1582,7 +1559,7 @@ test "Alt+F at end of buffer is a no-op" {
     repl.cursor = 5;
 
     // Send Alt+F
-    _ = try repl.handleKey("\x1bf", writer);
+    _ = try typeInto(&repl, "\x1bf", writer);
 
     // Expected: cursor unchanged (nowhere to go)
     try std.testing.expectEqual(@as(usize, 5), repl.cursor);
@@ -1602,7 +1579,7 @@ test "Alt+F from middle of word moves to end of current word" {
     repl.cursor = 1;
 
     // Send Alt+F
-    _ = try repl.handleKey("\x1bf", writer);
+    _ = try typeInto(&repl, "\x1bf", writer);
 
     // Expected: cursor moves to end of "foo" at position 3
     try std.testing.expectEqual(@as(usize, 3), repl.cursor);
@@ -1626,7 +1603,7 @@ test "Alt+F from whitespace skips to end of next word" {
     // cursor = 7
 
     // Send Alt+F
-    _ = try repl.handleKey("\x1bf", writer);
+    _ = try typeInto(&repl, "\x1bf", writer);
 
     // Expected: cursor moves to end of "bar" at position 7
     try std.testing.expectEqual(@as(usize, 7), repl.cursor);
@@ -1644,7 +1621,7 @@ test "Alt+F on empty buffer is a no-op" {
     // Setup: empty buffer, cursor = 0
 
     // Send Alt+F
-    _ = try repl.handleKey("\x1bf", writer);
+    _ = try typeInto(&repl, "\x1bf", writer);
 
     // Expected: no crash, cursor unchanged
     try std.testing.expectEqual(@as(usize, 0), repl.cursor);
@@ -1692,7 +1669,7 @@ test "validator callback: null validator (default) — Enter returns true immedi
     repl.cursor = 5;
 
     // Send Enter
-    const complete = try repl.handleKey("\r", &stream);
+    const complete = try typeInto(&repl, "\r", &stream);
 
     // Expected: returns true (line complete), buffer unchanged
     try std.testing.expect(complete);
@@ -1716,7 +1693,7 @@ test "validator callback: .complete — Enter returns true, buffer unchanged" {
     repl.cursor = 5;
 
     // Send Enter
-    const complete = try repl.handleKey("\r", &stream);
+    const complete = try typeInto(&repl, "\r", &stream);
 
     // Expected: returns true (submission), buffer unchanged
     try std.testing.expect(complete);
@@ -1741,7 +1718,7 @@ test "validator callback: .incomplete — Enter returns false, newline inserted,
     repl.cursor = 4;
 
     // Send Enter
-    const complete = try repl.handleKey("\r", &stream);
+    const complete = try typeInto(&repl, "\r", &stream);
 
     // Expected: returns false (not complete), newline inserted at cursor, cursor advanced
     try std.testing.expect(!complete);
@@ -1770,7 +1747,7 @@ test "validator callback: .incomplete at mid-buffer cursor position inserts newl
     repl.cursor = 4;
 
     // Send Enter
-    const complete = try repl.handleKey("\r", &stream);
+    const complete = try typeInto(&repl, "\r", &stream);
 
     // Expected: newline inserted at cursor position 4, content after cursor preserved
     try std.testing.expect(!complete);
@@ -1798,7 +1775,7 @@ test "validator callback: .invalid — Enter returns false, buffer cleared, curs
     // cursor = 0
 
     // Send Enter
-    const complete = try repl.handleKey("\r", &stream);
+    const complete = try typeInto(&repl, "\r", &stream);
 
     // Expected: returns false, buffer remains empty (already was), cursor unchanged (already 0)
     try std.testing.expect(!complete);
@@ -1830,7 +1807,7 @@ test "validator callback: .invalid with non-empty buffer clears it" {
     try std.testing.expectEqualStrings("hello world", repl.buffer.items);
 
     // Send Enter (content exists, so validator returns .complete)
-    const complete1 = try repl.handleKey("\r", &stream);
+    const complete1 = try typeInto(&repl, "\r", &stream);
     try std.testing.expect(complete1);
 
     // Reset for second test: clear buffer and cursor for invalid case
@@ -1838,7 +1815,7 @@ test "validator callback: .invalid with non-empty buffer clears it" {
     repl.cursor = 0;
 
     // Now send Enter with empty buffer (validator returns .invalid)
-    const complete2 = try repl.handleKey("\r", &stream);
+    const complete2 = try typeInto(&repl, "\r", &stream);
 
     // Expected: returns false, buffer cleared, cursor reset
     try std.testing.expect(!complete2);
@@ -1862,7 +1839,7 @@ test "validator callback: multi-line accumulation over two Enter presses" {
     repl.cursor = 4;
 
     // Send Enter (should return false, newline inserted)
-    const complete1 = try repl.handleKey("\r", &stream);
+    const complete1 = try typeInto(&repl, "\r", &stream);
     try std.testing.expect(!complete1);
     try std.testing.expectEqualStrings("if x\n", repl.buffer.items);
     try std.testing.expectEqual(@as(usize, 5), repl.cursor);
@@ -1872,7 +1849,7 @@ test "validator callback: multi-line accumulation over two Enter presses" {
     repl.cursor = 12; // After "then y;"
 
     // Send Enter (should return true, validation checks full buffer "if x\nthen y;" which ends with semicolon)
-    const complete2 = try repl.handleKey("\r", &stream);
+    const complete2 = try typeInto(&repl, "\r", &stream);
     try std.testing.expect(complete2);
     try std.testing.expectEqualStrings("if x\nthen y;", repl.buffer.items);
 }
@@ -1896,21 +1873,21 @@ test "validator callback: multi-line incomplete lines accumulate with preserved 
     // Line 1
     try repl.buffer.appendSlice("line1");
     repl.cursor = 5;
-    _ = try repl.handleKey("\r", writer); // Returns false
+    _ = try typeInto(&repl, "\r", writer); // Returns false
     try std.testing.expectEqualStrings("line1\n", repl.buffer.items);
     try std.testing.expectEqual(@as(usize, 6), repl.cursor);
 
     // Line 2
     try repl.buffer.appendSlice("line2");
     repl.cursor = 11;
-    _ = try repl.handleKey("\r", writer); // Returns false
+    _ = try typeInto(&repl, "\r", writer); // Returns false
     try std.testing.expectEqualStrings("line1\nline2\n", repl.buffer.items);
     try std.testing.expectEqual(@as(usize, 12), repl.cursor);
 
     // Line 3 (now ends with semicolon)
     try repl.buffer.appendSlice("line3;");
     repl.cursor = 18;
-    const complete = try repl.handleKey("\r", writer); // Returns true
+    const complete = try typeInto(&repl, "\r", writer); // Returns true
     try std.testing.expect(complete);
     try std.testing.expectEqualStrings("line1\nline2\nline3;", repl.buffer.items);
 }

@@ -134,3 +134,37 @@ test "terminal: the event loop, until the terminal is closed" {
     typist.hangUp();
     try typist.expectOutput("ready a 한 press(4,2) down esc [ EndOfStream");
 }
+
+fn echoLines(writer: *std.Io.Writer) anyerror!void {
+    var environ_map = std.process.Environ.Map.init(std.heap.page_allocator);
+    defer environ_map.deinit();
+    const io = std.testing.io;
+    var repl = try sailor.repl.Repl.init(std.heap.page_allocator, &environ_map, io, .{});
+    defer repl.deinit();
+    while (try repl.readLine(writer)) |line| {
+        // The program that runs a line has the terminal as it was, so that its output is in order
+        // and Ctrl+C reaches it.
+        const mode = try std.posix.tcgetattr(0);
+        const state = if (mode.lflag.ICANON and mode.oflag.OPOST) "ok" else "raw";
+        try writer.print("[{s}:{s}]", .{ line, state });
+    }
+    try writer.writeAll("[end]");
+}
+
+test "terminal: the line editor waits for keys, and takes letters of any script" {
+    if (!is_linux) return error.SkipZigTest;
+    var typist = try Typist.start(echoLines);
+    defer typist.deinit();
+    try typist.waitFor("> ");
+    try typist.typeKeys("a한b\r");
+    try typist.waitFor("[a한b:ok]\x1b[?2004h> ");
+    // To the left over the last letter, and the wide one before it goes.
+    try typist.typeKeys("a한b\x1b[D\x7f\r");
+    try typist.waitFor("[ab:ok]\x1b[?2004h> ");
+    // Several lines at once, as from a paste, stay several lines.
+    try typist.typeKeys("one\rtwo and more than sixteen bytes\r");
+    try typist.waitFor("[two and more than sixteen bytes:ok]\x1b[?2004h> ");
+    try std.testing.expect(std.mem.find(u8, typist.seen.items, "[one:ok]") != null);
+    try typist.typeKeys("\x04");
+    try typist.waitFor("[end]");
+}
