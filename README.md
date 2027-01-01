@@ -11,7 +11,7 @@ without them: see [ADR 0002](docs/adr/0002-sailor-keeps-what-is-used.md).
 
 **What is there:**
 
-- **CLI layer**: `term`, `color`, `arg` (flags, subcommands, did-you-mean), `repl` (line editor,
+- **CLI layer**: `term`, `color`, `arg` (flags, help, did-you-mean), `repl` (line editor,
   history, completion), `progress` (bar, spinner), `fmt` (table, CSV).
 - **TUI core**: double-buffered diffing renderer, constraint layout, flexbox, theming, keys, the
   mouse, and a new size of the terminal.
@@ -74,7 +74,7 @@ takes an `io: std.Io` argument, first after the receiver; libraries never constr
 |--------|-------------|
 | `term` | Raw mode, the size and the bytes of the terminal, on POSIX systems and Windows |
 | `color` | ANSI 16/256/truecolor styling, `NO_COLOR` support |
-| `arg` | Flag and subcommand parser, generated help, did-you-mean suggestions |
+| `arg` | Flags with their types, generated help, and what somebody may have meant |
 | `repl` | Line editor, history, completion, multi-line validation |
 | `progress` | Progress bar, spinner, and several of them at once |
 | `fmt` | Results as a table or as CSV |
