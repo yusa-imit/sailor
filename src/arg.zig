@@ -164,6 +164,7 @@ pub fn Parser(comptime flags: []const FlagDef) type {
         }
 
         fn indexOf(comptime name: []const u8) usize {
+            @setEvalBranchQuota(1_000 + flags.len * 100);
             return find(name) orelse @compileError("there is no flag " ++ name);
         }
 
@@ -408,6 +409,22 @@ test "Parser" {
         .{ "--verbose needs true or false, not \"yes\"", &.{"--verbose=yes"} },
     };
     for (cases) |case| try expectParsed(case[0], case[1]);
+}
+
+test "Parser: a program can have many flags" {
+    const many = comptime many: {
+        var flags: [100]FlagDef = undefined;
+        for (&flags, 0..) |*flag, index| {
+            const name = std.fmt.comptimePrint("the-option-with-number-{d}", .{index});
+            flag.* = .{ .name = name, .type = .int };
+        }
+        break :many flags;
+    };
+    var parser: Parser(&many) = .init(testing.allocator);
+    defer parser.deinit();
+    try parser.parse(&.{"--the-option-with-number-99=7"});
+    try testing.expectEqual(7, parser.get("the-option-with-number-99"));
+    try testing.expectEqual(null, parser.get("the-option-with-number-98"));
 }
 
 test "Parser.parseFlags" {
