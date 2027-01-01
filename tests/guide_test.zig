@@ -43,24 +43,54 @@ test "arguments" {
     const out = &output.writer.writer;
 
     const Parser = sailor.arg.Parser(&.{
-        .{ .name = "jobs", .short = 'j', .type = .int, .help = "How many run at once" },
+        .{ .name = "jobs", .short = 'j', .type = .int, .default = "1", .help = "How many run at once" },
+        .{ .name = "out", .short = 'o', .type = .string, .help = "Where the results go" },
         .{ .name = "verbose", .short = 'v', .type = .bool, .help = "Say more" },
     });
     var parser: Parser = .init(gpa);
     defer parser.deinit();
-    parser.parse(&args) catch |err| {
-        try out.print("{t}\n", .{err});
-        if (parser.suggestion) |name| try out.print("Did you mean --{s}?\n", .{name});
-        return;
+    parser.parse(&args) catch |err| switch (err) {
+        error.InvalidArgument => return out.print("{f}\n", .{parser.problem}),
+        error.OutOfMemory => |e| return e,
     };
-    const jobs = parser.getInt("jobs", 1);
-    const is_verbose = parser.getBool("verbose", false);
+    const jobs: i64 = parser.get("jobs");
+    const path: ?[]const u8 = parser.get("out");
+    const is_verbose: bool = parser.get("verbose");
     const files = parser.positional.items;
 
     try std.testing.expectEqual(4, jobs);
+    try std.testing.expectEqual(null, path);
     try std.testing.expect(is_verbose);
     try std.testing.expectEqualStrings("build.zig", files[0]);
     try output.expect("");
+}
+
+fn runCommand(out: *std.Io.Writer, args: []const Text) !void {
+    const Parser = sailor.arg.Parser(&.{.{ .name = "verbose", .short = 'v', .type = .bool }});
+    var parser: Parser = .init(gpa);
+    defer parser.deinit();
+
+    const words = try parser.parseFlags(args);
+    if (words.len == 0) return Parser.writeHelp(out);
+    const Command = enum { add, remove };
+    const command = std.meta.stringToEnum(Command, words[0]) orelse {
+        const similar = sailor.arg.closest(words[0], std.meta.fieldNames(Command)) orelse "--help";
+        return out.print("there is no command {s}. Try {s}\n", .{ words[0], similar });
+    };
+    try out.print("{t} {d}", .{ command, words.len - 1 });
+}
+
+test "commands" {
+    const cases = [_]struct { []const Text, Text }{
+        .{ &.{"-v"}, "Options:\n  -v, --verbose\n\n" },
+        .{ &.{ "-v", "add", "-x" }, "add 1" },
+        .{ &.{"rmeove"}, "there is no command rmeove. Try remove\n" },
+    };
+    for (cases) |case| {
+        var output: Output = .init();
+        try runCommand(&output.writer.writer, case[0]);
+        try output.expect(case[1]);
+    }
 }
 
 test "progress" {

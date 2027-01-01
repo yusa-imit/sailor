@@ -79,6 +79,8 @@ sailor gets smaller: what no program uses goes, see
   background that only it asked; `SpanBuilder` and `LineBuilder`; and the functions for what the fields say, such
   as `Style.withForeground(.red).withBold()` for `.{ .fg = .red, .bold = true }` and `Span.raw("text")` for
   `.{ .content = "text" }`.
+- `arg.Commands`, which no program used. `parseFlags` reads the flags before a command, and another parser those
+  behind it. `arg.closest` finds the name that was meant.
 - Of the event loop: `spawnTask` with its threads, for which `std.Io` has `async`, and `pushEvent`, `requestQuit`
   and the queue, which only the tasks needed. And `DoubleClickDetector`, which only its tests asked.
 - `Viewport`, which showed a part of a larger buffer, as `ScrollView` does, and `tui.test_utils`. To test what is
@@ -97,6 +99,13 @@ sailor gets smaller: what no program uses goes, see
 - **Breaking**: `term.readByte` returns `error.EndOfStream` when the terminal is closed. It returned
   null, as for a time without a byte, so that a loop around it never ended.
 - `tui.input.Decoder` takes the place of `async_loop.decodeEventBytes`.
+- **Breaking**: the parser of `arg` returns each value with the type of its flag: `parser.get("jobs")` is an `i64` if the
+  flag has a default, and a `?i64` if not. It takes the place of `getInt("jobs", 1)` and the like, which returned the
+  default when the flag was of another type. `all` gives each value of a flag that is given several times.
+- **Breaking**: after `error.InvalidArgument`, `parser.problem` says what is wrong, also as a sentence with `{f}`. A
+  program could not find out which argument it was. `.required` is gone: it also refused `--help` alone.
+- The parser reads `-j4`. It took the word behind that as the value, and forgot the 4. `--` ends the flags, and a
+  negative number is a word. Two letters that are swapped count as one mistake for "Did you mean".
 - **Breaking**: `tui.FlexBox` does what it says. `.wrap` had no effect, an item that was not stretched was as high as
   it was wide, cells got lost when items grew, and one that was too wide went out of the area. `place` gives the
   places, and an item is `.{ .basis = 20, .grow = 1, .across = 3 }`, where `across` is its height in a row.

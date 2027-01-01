@@ -46,24 +46,41 @@ The flags are known at compile time, so a name that you did not define does not 
 
 ```zig
 const Parser = sailor.arg.Parser(&.{
-    .{ .name = "jobs", .short = 'j', .type = .int, .help = "How many run at once" },
+    .{ .name = "jobs", .short = 'j', .type = .int, .default = "1", .help = "How many run at once" },
+    .{ .name = "out", .short = 'o', .type = .string, .help = "Where the results go" },
     .{ .name = "verbose", .short = 'v', .type = .bool, .help = "Say more" },
 });
 var parser: Parser = .init(gpa);
 defer parser.deinit();
-parser.parse(&args) catch |err| {
-    try out.print("{t}\n", .{err});
-    if (parser.suggestion) |name| try out.print("Did you mean --{s}?\n", .{name});
-    return;
+parser.parse(&args) catch |err| switch (err) {
+    error.InvalidArgument => return out.print("{f}\n", .{parser.problem}),
+    error.OutOfMemory => |e| return e,
 };
-const jobs = parser.getInt("jobs", 1);
-const is_verbose = parser.getBool("verbose", false);
+const jobs: i64 = parser.get("jobs");
+const path: ?[]const u8 = parser.get("out");
+const is_verbose: bool = parser.get("verbose");
 const files = parser.positional.items;
 ```
 
-`--jobs=4`, `--jobs 4` and `-j 4` are the same. `Parser.writeHelp(out)` lists the flags, under the `group` that
-they have. `sailor.arg.Commands` does the same for subcommands with flags of their own, and `sailor.env` reads
-numbers and yes or no from the environment, with a default.
+- `--jobs=4`, `--jobs 4`, `-j 4` and `-j4` are the same, and `-vj4` is two flags. Behind `--` are only words.
+- `problem` is a sentence such as `there is no option --jbos=4. Did you mean --jobs?`.
+- `get` gives the last value, and `all` each one of a flag that is given several times.
+- `Parser.writeHelp(out)` lists the flags, each below the name of its `group`.
+
+A program with commands reads the flags before the command first, and then those of the command with another
+parser:
+
+```zig
+const words = try parser.parseFlags(args);
+if (words.len == 0) return Parser.writeHelp(out);
+const Command = enum { add, remove };
+const command = std.meta.stringToEnum(Command, words[0]) orelse {
+    const similar = sailor.arg.closest(words[0], std.meta.fieldNames(Command)) orelse "--help";
+    return out.print("there is no command {s}. Try {s}\n", .{ words[0], similar });
+};
+```
+
+`sailor.env` reads numbers and yes or no from the environment, with a default.
 
 ## A line editor
 
