@@ -57,7 +57,8 @@ sailor gets smaller: what no program uses goes, see
   `withAspectRatio` of `Rect`, `.aspect_ratio`, which was the same as `.percentage = 100`, and the second
   names of the constraints, such as `Constraint.len(3)` for `.{ .length = 3 }`. `examples/dashboard_advanced.zig`
   showed them; `examples/dashboard.zig` stays.
-- The functions of `Block`, `Gauge`, `Sparkline`, `BarChart` and `Histogram` that set one field, such as
+- The functions of `Block`, `Gauge`, `Sparkline`, `BarChart`, `Histogram`, `LineChart`, `ScatterPlot`
+  and `TimeSeriesChart` that set one field, such as
   `withTitle` and `init`. Write the fields: `.{ .ratio = 0.5, .block = .{ .title = "CPU" } }`.
 - What did not compile when a program called it: `term.windows` with its pseudo console,
   `GraphemeIterator.prev`, and `RenderHooks` of `tui`, which only `Terminal.draw` called.
@@ -86,6 +87,12 @@ sailor gets smaller: what no program uses goes, see
   then each `.length`, and then the others. Up to now it depended on what stood together: a `.min` of 5
   beside a `.length` of 5 got 3 of 8 cells, and one that was larger than the area got more cells than there are.
   With room for all, nothing changes.
+- `LineChart`, `ScatterPlot` and `TimeSeriesChart` draw the same axes. The legend stands above the plot,
+  the numbers take the room that they need, and the name of the axis below has its own row. Names and
+  numbers that share a place no longer run over each other. `marker` is a character, no text.
+- A `TimeSeriesChart` takes `.samples = &.{ .{ .time = 1700000000, .value = 10 } }` in place of two lists,
+  and needs no `init` and `deinit`. `.marker = null` is for a line without points.
+- The line of a chart has a gap where a value is NaN or infinite. `LineChart` drew it in the middle.
 - A `Histogram` leaves out a count that is wider than its bar. The next bar hid a part of it, so that it
   showed another number.
 - `Sparkline.bars` is a list of characters, `&.{ ' ', '.', ':', '#' }`. It was a text that each bar read anew.
@@ -143,6 +150,8 @@ sailor gets smaller: what no program uses goes, see
   color. What stood behind them showed between their words and in their empty rows.
 - A tab and a line end within a row, as in an item of a `List`, are drawn as a space. They took no
   place, so that words ran together. In `fmt.Table` they moved what stands behind them.
+- A `ScatterPlot` or a `TimeSeriesChart` in which all values are the same shows them. It was empty.
+- A chart of numbers below 1 shows them with as many digits as it takes to tell them apart.
 - `Histogram` measures its labels in cells and cuts them between characters.
 - `Buffer.fill` puts a character of two cells into every second cell. It put one into each.
 - `Buffer` keeps no control character, which would move the terminal or change its colors.
