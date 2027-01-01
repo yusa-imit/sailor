@@ -53,6 +53,10 @@ sailor gets smaller: what no program uses goes, see
   `screen`, `screen_reader`, `statusline`, `theme_loader`, `timer`, `touch`, `validators`, `virtual`,
   `widget_helpers`, `widget_state`, `widget_trait`, `workspace` and the `Reactive` widgets. `Event`
   has no `gamepad` and `touch` any more.
+- Of `tui.layout`: `LayoutDebugger`, `Margin` and `Padding` with `withMargin`, `withPadding` and
+  `withAspectRatio` of `Rect`, `.aspect_ratio`, which was the same as `.percentage = 100`, and the second
+  names of the constraints, such as `Constraint.len(3)` for `.{ .length = 3 }`. `examples/dashboard_advanced.zig`
+  showed them; `examples/dashboard.zig` stays.
 - What did not compile when a program called it: `term.windows` with its pseudo console,
   `GraphemeIterator.prev`, and `RenderHooks` of `tui`, which only `Terminal.draw` called.
 - The documents for v1 to v3: 56 of the 130 names that they used are in no file of `src`. One guide
@@ -76,6 +80,10 @@ sailor gets smaller: what no program uses goes, see
   `Canvas` returned an error that never came, and `Tooltip` took the buffer by value.
 - The title of a `Popup`, `Dialog` and `Notification` has the style of its border.
 - `Popup` breaks its text between words, and `Dialog` gets as wide and as high as its message needs.
+- `layout.split` follows one rule if there is no room for all parts: first each `.min` gets its cells,
+  then each `.length`, and then the others. Up to now it depended on what stood together: a `.min` of 5
+  beside a `.length` of 5 got 3 of 8 cells, and one that was larger than the area got more cells than there are.
+  With room for all, nothing changes.
 - A byte that is no UTF-8 shows as `U+FFFD`. It showed as a character of Latin-1, or as a space.
 
 ### Added
