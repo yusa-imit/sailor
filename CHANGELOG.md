@@ -97,6 +97,9 @@ sailor gets smaller: what no program uses goes, see
 - **Breaking**: `term.readByte` returns `error.EndOfStream` when the terminal is closed. It returned
   null, as for a time without a byte, so that a loop around it never ended.
 - `tui.input.Decoder` takes the place of `async_loop.decodeEventBytes`.
+- **Breaking**: `tui.FlexBox` does what it says. `.wrap` had no effect, an item that was not stretched was as high as
+  it was wide, cells got lost when items grew, and one that was too wide went out of the area. `place` gives the
+  places, and an item is `.{ .basis = 20, .grow = 1, .across = 3 }`, where `across` is its height in a row.
 - **Breaking**: `tui.Events` takes the place of `AsyncEventLoop`, which also waited for its own tasks:
   `try events.next(250)` for `try loop.pollEvent(.timeout, 250)`, and `next(null)` waits for as long as it takes.
   It tells of a new size of the terminal with `.resize`, which no program ever got.

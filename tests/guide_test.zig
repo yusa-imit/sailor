@@ -128,6 +128,11 @@ test "layout and widgets" {
     });
     defer gpa.free(parts);
 
+    const buttons: tui.FlexBox = .{ .justify_content = .end, .gap = 1 };
+    const places = try buttons.place(gpa, parts[2], &.{ .{ .basis = 4 }, .{ .basis = 8 } });
+    defer gpa.free(places);
+    try std.testing.expectEqual(tui.Rect{ .x = 11, .y = 5, .width = 4, .height = 1 }, places[0]);
+
     const theme: tui.Theme = .nord;
     const tabs: tui.widgets.Tabs = .{ .titles = &.{ "Files", "Log" } };
     tabs.render(&buffer, parts[0]);

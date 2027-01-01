@@ -236,7 +236,17 @@ defer gpa.free(parts);
 The others are `.max`, `.percentage` and `.ratio`. If there is no room for all, each `.min` gets its cells first,
 then each `.length`, and then the others. Cells that nobody has asked for go to the last part that is not
 `.length` or `.max`. Split a part again for columns in rows.
-`tui.flexbox` divides an area as CSS does, with gaps and several lines.
+
+`FlexBox` places items as CSS does: with a gap, in the middle or at the end, and in several lines. Here are two
+buttons at the right of the last row:
+
+```zig
+const buttons: tui.FlexBox = .{ .justify_content = .end, .gap = 1 };
+const places = try buttons.place(gpa, parts[2], &.{ .{ .basis = 4 }, .{ .basis = 8 } });
+defer gpa.free(places);
+```
+
+An item with `.grow = 1` takes what is left, and one with `.shrink = 0` keeps its cells when there are too few.
 
 ## Text
 
