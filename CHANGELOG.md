@@ -56,7 +56,7 @@ sailor gets smaller: what no program uses goes, see
 - Of `tui.layout`: `LayoutDebugger`, `Margin` and `Padding` with `withMargin`, `withPadding` and
   `withAspectRatio` of `Rect`, `.aspect_ratio`, which was the same as `.percentage = 100`, and the second
   names of the constraints, such as `Constraint.len(3)` for `.{ .length = 3 }`. `examples/dashboard_advanced.zig`
-  showed them; `examples/dashboard.zig` stays.
+  showed them.
 - The functions of the widgets that set one field, such as `withTitle` and `init`. Write the fields:
   `.{ .ratio = 0.5, .block = .{ .title = "CPU" } }`.
 - What moved the selection or the scrolling of a list, a table, a menu or a group, such as `scrollDown`,
@@ -70,6 +70,8 @@ sailor gets smaller: what no program uses goes, see
   `symbols.radio` and `symbols.checkbox`.
 - What did not compile when a program called it: `term.windows` with its pseudo console,
   `GraphemeIterator.prev`, and `RenderHooks` of `tui`, which only `Terminal.draw` called.
+- Six examples that drew one picture and ended, or only wrote the names of the widgets and code that did not
+  compile. `examples/gallery.zig` takes their place.
 - The documents for v1 to v3: 56 of the 130 names that they used are in no file of `src`. One guide
   takes their place. And the scripts and the example for the way from v1 to v2.
 
@@ -137,6 +139,7 @@ sailor gets smaller: what no program uses goes, see
 
 - [`docs/guide.md`](docs/guide.md), for every module and widget that stays. A test compares its code
   with code that runs.
+- `examples/gallery.zig` shows all widgets on five pages, and takes keys.
 - `Terminal.fit` and `resize` follow the size of the terminal. `examples/counter.zig` is a whole
   program that takes keys. It drew one frame before.
 - `tui.input.Decoder` turns the bytes of a terminal into keys and mouse events, however they are cut

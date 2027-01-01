@@ -5,7 +5,7 @@ const std = @import("std");
 //   zig build test                                   # Run all tests and the tidy checks
 //   zig build tidy                                   # Run the tidy checks alone
 //   zig build benchmark                              # Run performance benchmarks
-//   zig build example-hello                          # Build the hello example
+//   zig build example-gallery                        # Build the program that shows all widgets
 //   zig build build-all                              # Compile every example and the benchmark
 //   zig build -Dtarget=x86_64-linux                  # Cross-compile check
 
@@ -55,10 +55,14 @@ fn add_tests(
         }),
     });
     all_tests.root_module.addImport("sailor", sailor_module);
-    // For guide_test.zig, which compares them.
+    const gallery = b.createModule(.{ .root_source_file = b.path("examples/gallery.zig") });
+    gallery.addImport("sailor", sailor_module);
+    all_tests.root_module.addImport("gallery", gallery);
+    // For guide_test.zig and gallery_test.zig, which read them.
     for ([_][2][]const u8{
         .{ "guide", "docs/guide.md" },
         .{ "counter", "examples/counter.zig" },
+        .{ "gallery_source", "examples/gallery.zig" },
     }) |file| {
         all_tests.root_module.addAnonymousImport(file[0], .{ .root_source_file = b.path(file[1]) });
     }
@@ -122,14 +126,9 @@ fn add_examples(
         source: []const u8,
         description: []const u8,
     }{
-        .{ .name = "hello", .source = "examples/hello.zig", .description = "Build and run hello example" },
         .{ .name = "counter", .source = "examples/counter.zig", .description = "The smallest program that fills the screen, see docs/guide.md" },
-        .{ .name = "dashboard", .source = "examples/dashboard.zig", .description = "Build and run dashboard example" },
-        .{ .name = "task_list", .source = "examples/task_list.zig", .description = "Build and run task list example" },
-        .{ .name = "layout_showcase", .source = "examples/layout_showcase.zig", .description = "Build and run layout showcase (v1.2.0 features)" },
-        .{ .name = "widget_gallery", .source = "examples/widget_gallery.zig", .description = "Interactive widget gallery with code examples (v1.18.0)" },
-        .{ .name = "profile_demo", .source = "examples/profile_demo.zig", .description = "Profiling demo — render profiler, memory tracker, event loop profiler, widget metrics (v1.31.0)" },
-        .{ .name = "gallery", .source = "examples/gallery.zig", .description = "Static widget gallery" },
+        .{ .name = "gallery", .source = "examples/gallery.zig", .description = "All widgets, on five pages" },
+        .{ .name = "profile_demo", .source = "examples/profile_demo.zig", .description = "What the profiler measures" },
     };
 
     inline for (examples) |example| {
