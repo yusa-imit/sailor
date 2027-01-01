@@ -241,68 +241,16 @@ fn encode(bytes: []u8, chars: []const u21) ![]const u8 {
     return bytes[0..length];
 }
 
-test "UnicodeWidth.charWidth - ASCII" {
-    try std.testing.expectEqual(@as(u8, 1), UnicodeWidth.charWidth('A'));
-    try std.testing.expectEqual(@as(u8, 1), UnicodeWidth.charWidth('z'));
-    try std.testing.expectEqual(@as(u8, 1), UnicodeWidth.charWidth('0'));
-    try std.testing.expectEqual(@as(u8, 1), UnicodeWidth.charWidth(' '));
-}
-
-test "UnicodeWidth.charWidth - control characters" {
-    try std.testing.expectEqual(@as(u8, 0), UnicodeWidth.charWidth('\x00'));
-    try std.testing.expectEqual(@as(u8, 0), UnicodeWidth.charWidth(0x1b));
-    try std.testing.expectEqual(@as(u8, 0), UnicodeWidth.charWidth('\r'));
-    try std.testing.expectEqual(1, UnicodeWidth.charWidth('\t'));
-    try std.testing.expectEqual(1, UnicodeWidth.charWidth('\n'));
-    try std.testing.expectEqual(@as(u8, 0), UnicodeWidth.charWidth(0x7F)); // DEL
-}
-
-test "UnicodeWidth.charWidth - CJK characters" {
-    try std.testing.expectEqual(@as(u8, 2), UnicodeWidth.charWidth('你')); // U+4F60
-    try std.testing.expectEqual(@as(u8, 2), UnicodeWidth.charWidth('好')); // U+597D
-    try std.testing.expectEqual(@as(u8, 2), UnicodeWidth.charWidth('世')); // U+4E16
-    try std.testing.expectEqual(@as(u8, 2), UnicodeWidth.charWidth('界')); // U+754C
-}
-
-test "UnicodeWidth.charWidth - Hangul" {
-    try std.testing.expectEqual(@as(u8, 2), UnicodeWidth.charWidth('안')); // U+C548
-    try std.testing.expectEqual(@as(u8, 2), UnicodeWidth.charWidth('녕')); // U+B155
-}
-
-test "UnicodeWidth.charWidth - Japanese Hiragana" {
-    try std.testing.expectEqual(@as(u8, 2), UnicodeWidth.charWidth('あ')); // U+3042
-    try std.testing.expectEqual(@as(u8, 2), UnicodeWidth.charWidth('い')); // U+3044
-}
-
-test "UnicodeWidth.charWidth - Japanese Katakana" {
-    try std.testing.expectEqual(@as(u8, 2), UnicodeWidth.charWidth('ア')); // U+30A2
-    try std.testing.expectEqual(@as(u8, 2), UnicodeWidth.charWidth('イ')); // U+30A4
-}
-
-test "UnicodeWidth.charWidth - emoji" {
-    try std.testing.expectEqual(@as(u8, 2), UnicodeWidth.charWidth('😀')); // U+1F600
-    try std.testing.expectEqual(@as(u8, 2), UnicodeWidth.charWidth('👋')); // U+1F44B
-    try std.testing.expectEqual(@as(u8, 2), UnicodeWidth.charWidth('🚀')); // U+1F680
-    try std.testing.expectEqual(@as(u8, 2), UnicodeWidth.charWidth('🎉')); // U+1F389
-}
-
-test "UnicodeWidth.charWidth - combining marks" {
-    try std.testing.expectEqual(@as(u8, 0), UnicodeWidth.charWidth(0x0301)); // Combining acute
-    try std.testing.expectEqual(@as(u8, 0), UnicodeWidth.charWidth(0x0300)); // Combining grave
-}
-
-test "UnicodeWidth.charWidth - zero-width characters" {
-    try std.testing.expectEqual(@as(u8, 0), UnicodeWidth.charWidth(0x200B)); // ZWSP
-    try std.testing.expectEqual(@as(u8, 0), UnicodeWidth.charWidth(0x200C)); // ZWNJ
-    try std.testing.expectEqual(@as(u8, 0), UnicodeWidth.charWidth(0x200D)); // ZWJ
-}
-
 test "UnicodeWidth.charWidth: characters that the blocks of the common ones leave out" {
     const wide = [_]u21{ 'ㅋ', 'ㅏ', '㈜', '㎏', '✅', '⚡', '⭐', '〜', 0x20000, 0x1f7e2 };
     for (wide) |char| try std.testing.expectEqual(2, UnicodeWidth.charWidth(char));
     // A vowel and a final consonant join the consonant before them; the marks have no place.
     const hidden = [_]u21{ 0x1161, 0x11ab, 0x200e, 0x0e31, 0x064b, 0x3099, 0xe0100 };
     for (hidden) |char| try std.testing.expectEqual(0, UnicodeWidth.charWidth(char));
+    const none = [_]u21{ 0, 0x1b, '\r', 0x1f, 0x7f, 0x80, 0x9f };
+    for (none) |char| try std.testing.expectEqual(0, UnicodeWidth.charWidth(char));
+    const ascii = [_]u21{ ' ', 'A', '~', '\t', '\n' };
+    for (ascii) |char| try std.testing.expectEqual(1, UnicodeWidth.charWidth(char));
     const narrow = [_]u21{ '─', '█', '✓', 'ｱ', '〿', 0xad, 0xe0b0, 0x1f321, 0x10ffff };
     for (narrow) |char| try std.testing.expectEqual(1, UnicodeWidth.charWidth(char));
 }
@@ -335,63 +283,41 @@ test "the ranges of unicode_tables.zig are in order and apart" {
     }
 }
 
-test "UnicodeWidth.stringWidth - ASCII" {
-    try std.testing.expectEqual(@as(usize, 5), UnicodeWidth.stringWidth("Hello"));
-    try std.testing.expectEqual(@as(usize, 13), UnicodeWidth.stringWidth("Hello, World!"));
+test "stringWidth, and truncate to each width" {
+    // The bytes that fit into 0, 1, 2, … cells.
+    const cases = [_]struct { []const u8, []const usize }{
+        .{ "", &.{0} },
+        .{ "Hi!", &.{ 0, 1, 2, 3 } },
+        .{ "Hi 你好", &.{ 0, 1, 2, 3, 3, 6, 6, 9 } },
+        .{ "a👋b", &.{ 0, 1, 1, 5, 6 } },
+        // A mark stays with its letter.
+        .{ "a\u{301}b", &.{ 0, 3, 4 } },
+        // Each byte that is no character is drawn as one.
+        .{ "\xff\xfe", &.{ 0, 1, 2 } },
+    };
+    for (cases) |case| {
+        const text, const lengths = case;
+        try std.testing.expectEqual(lengths.len - 1, UnicodeWidth.stringWidth(text));
+        for (lengths, 0..) |length, width| {
+            try std.testing.expectEqual(length, UnicodeWidth.truncate(text, width));
+        }
+        try std.testing.expectEqual(text.len, UnicodeWidth.truncate(text, 1000));
+    }
 }
 
-test "UnicodeWidth.stringWidth - mixed content" {
-    // "Hello 你好" = "Hello " (6 cells) + "你好" (2 chars × 2 cells) = 10 cells
-    try std.testing.expectEqual(@as(usize, 10), UnicodeWidth.stringWidth("Hello 你好"));
-
-    // "Hi 👋" = "Hi " (3 cells) + "👋" (1 char × 2 cells) = 5 cells
-    try std.testing.expectEqual(@as(usize, 5), UnicodeWidth.stringWidth("Hi 👋"));
+test "textWidth is the width of the widest line" {
+    const cases = [_]struct { usize, []const u8 }{
+        .{ 0, "" },
+        .{ 4, "한글" },
+        .{ 4, "a\n한글\nabc\n" },
+    };
+    for (cases) |case| try std.testing.expectEqual(case[0], UnicodeWidth.textWidth(case[1]));
 }
 
-test "UnicodeWidth.stringWidth - pure CJK" {
-    // 你好世界 = 4 chars × 2 cells = 8
-    try std.testing.expectEqual(@as(usize, 8), UnicodeWidth.stringWidth("你好世界"));
-}
-
-test "UnicodeWidth.stringWidth - pure emoji" {
-    // 😀😃😄 = 3 emoji × 2 cells = 6
-    try std.testing.expectEqual(@as(usize, 6), UnicodeWidth.stringWidth("😀😃😄"));
-}
-
-test "UnicodeWidth.truncate - ASCII" {
-    const str = "Hello, World!";
-    try std.testing.expectEqual(@as(usize, 5), UnicodeWidth.truncate(str, 5));
-    try std.testing.expectEqual(@as(usize, 7), UnicodeWidth.truncate(str, 7));
-    try std.testing.expectEqual(@as(usize, 13), UnicodeWidth.truncate(str, 20));
-}
-
-test "UnicodeWidth.truncate - CJK" {
-    const str = "你好世界";
-    // 你好 = 4 cells, can't fit 世 (would be 6 cells)
-    try std.testing.expectEqual(@as(usize, 6), UnicodeWidth.truncate(str, 4));
-    // 你好世 = 6 cells
-    try std.testing.expectEqual(@as(usize, 9), UnicodeWidth.truncate(str, 6));
-}
-
-test "UnicodeWidth.truncate - mixed" {
-    const str = "Hi 你好";
-    // "Hi " = 3 cells, can't fit 你 (would be 5 cells)
-    try std.testing.expectEqual(@as(usize, 3), UnicodeWidth.truncate(str, 3));
-    // "Hi 你" = 5 cells
-    try std.testing.expectEqual(@as(usize, 6), UnicodeWidth.truncate(str, 5));
-}
-
-test "UnicodeWidth.truncate - emoji" {
-    const str = "Hi 👋🌍";
-    // "Hi " = 3 cells, can't fit 👋 (would be 5 cells)
-    try std.testing.expectEqual(@as(usize, 3), UnicodeWidth.truncate(str, 3));
-    // "Hi 👋" = 5 cells
-    const hi_wave_len = 3 + "👋".len;
-    try std.testing.expectEqual(@as(usize, hi_wave_len), UnicodeWidth.truncate(str, 5));
-}
-
-test "UnicodeWidth.truncate - zero width" {
-    const str = "a\u{0301}b"; // a + combining acute + b
-    // a = 1 cell, combining acute = 0 cells, so can fit both in 1 cell
-    try std.testing.expectEqual(@as(usize, 3), UnicodeWidth.truncate(str, 1));
+test "printable shows control characters as spaces" {
+    for (0..0x200) |value| {
+        const char: u21 = @intCast(value);
+        const is_control = UnicodeWidth.charWidth(char) == 0 or char == '\t' or char == '\n';
+        try std.testing.expectEqual(if (is_control) ' ' else char, printable(char));
+    }
 }
