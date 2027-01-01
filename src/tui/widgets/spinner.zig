@@ -3,13 +3,13 @@
 const Buffer = @import("../buffer.zig").Buffer;
 const Rect = @import("../layout.zig").Rect;
 const Style = @import("../../color.zig").Style;
-const symbols = @import("../symbols.zig");
+const spinners = @import("../../progress.zig").spinners;
 const Block = @import("block.zig").Block;
 const Row = @import("rows.zig").Row;
 
 pub const Spinner = struct {
-    /// `symbols.Spinner` has more of them.
-    frames: []const []const u8 = &symbols.Spinner.braille,
+    /// `sailor.progress.spinners` has more of them.
+    frames: []const []const u8 = spinners.braille,
     /// Count it up for each picture. After the last frame, the first one follows.
     frame: usize = 0,
     label: []const u8 = "",

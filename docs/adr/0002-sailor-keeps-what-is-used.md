@@ -44,7 +44,8 @@ What stays:
 - The next release is v5.0.0. A program that stays on v4.0.0 notices nothing.
 - To get a file back: `git show v4.0.0:src/PATH`. A widget needs only `buffer`, `layout`, `style` and
   `block`, which stay.
-- `viewport` went later too: `ScrollView` shows a part of a buffer.
+- `viewport` and `symbols` went later too: `ScrollView` shows a part of a buffer, and the characters are
+  where they are used, in `Block` and `progress`.
 - A widget comes back or in only together with the program that shows it.
 - `Paragraph` for text from right to left ([ADR 0001](0001-paragraph-wrap-and-bidi.md)) and what
   becomes of `repl`, which no program uses yet, are decisions of their own. Both are left alone here.

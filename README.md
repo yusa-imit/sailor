@@ -76,7 +76,7 @@ takes an `io: std.Io` argument, first after the receiver; libraries never constr
 | `color` | ANSI 16/256/truecolor styling, `NO_COLOR` support |
 | `arg` | Flag and subcommand parser, generated help, did-you-mean suggestions |
 | `repl` | Line editor, history, completion, multi-line validation |
-| `progress` | Progress bar, spinner, multi-progress |
+| `progress` | Progress bar, spinner, and several of them at once |
 | `fmt` | Table, JSON, CSV and plain-text result formatters |
 | `tui` | Buffer, layout solver, style, theming, widgets, event loop |
 

@@ -5,7 +5,6 @@ const Buffer = @import("../buffer.zig").Buffer;
 const Rect = @import("../layout.zig").Rect;
 const Style = @import("../../color.zig").Style;
 const LineIter = @import("../line_iter.zig").LineIter;
-const Braille = @import("../symbols.zig").Braille;
 
 pub const Canvas = struct {
     dots: []bool,
@@ -106,7 +105,7 @@ pub const Canvas = struct {
             buffer.set(
                 area.x +| @as(u16, @intCast(column)),
                 area.y +| @as(u16, @intCast(row)),
-                .{ .char = Braille.pattern(dots), .style = self.style },
+                .{ .char = @as(u21, '⠀') + dots, .style = self.style },
             );
         };
     }

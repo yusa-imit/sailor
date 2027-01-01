@@ -128,6 +128,12 @@ pub const Style = struct {
         if (self.strikethrough) try writer.writeAll("\x1b[9m");
     }
 
+    /// Ends what `write` began, which is nothing for a style without anything.
+    pub fn end(self: Style, writer: *Writer) Writer.Error!void {
+        if (!std.meta.eql(self, .{})) try reset(writer);
+    }
+
+    /// Ends all styles.
     pub fn reset(writer: *Writer) Writer.Error!void {
         try writer.writeAll("\x1b[0m");
     }
@@ -154,7 +160,7 @@ pub const semantic = struct {
     pub const muted: Style = .{ .fg = .bright_black };
 };
 
-/// Prints a text in a style, and ends the style.
+/// Prints a text in a style, and ends the style. With `.{}` it is plain text.
 pub fn printStyled(
     writer: *Writer,
     style: Style,
@@ -163,7 +169,7 @@ pub fn printStyled(
 ) Writer.Error!void {
     try style.write(writer);
     try writer.print(format, args);
-    try Style.reset(writer);
+    try style.end(writer);
 }
 
 test "ColorLevel" {
@@ -249,4 +255,8 @@ test "printStyled" {
     var writer: Writer = .fixed(&buffer);
     try printStyled(&writer, semantic.err, "error: {s}", .{"no file"});
     try std.testing.expectEqualStrings("\x1b[91m\x1b[1merror: no file\x1b[0m", writer.buffered());
+
+    writer = .fixed(&buffer);
+    try printStyled(&writer, .{}, "{d} files", .{2});
+    try std.testing.expectEqualStrings("2 files", writer.buffered());
 }
