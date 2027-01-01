@@ -18,11 +18,11 @@ const area: Rect = .{ .x = 0, .y = 0, .width = 80, .height = 24 };
 const frame: widgets.Block = .{ .title = "Title", .borders = .all };
 
 const spans = [_]Span{
-    Span.raw("This is a "),
-    Span.styled("test", .{ .fg = .red, .bold = true }),
-    Span.raw(" paragraph with 한글과 "),
-    Span.styled("several", .{ .fg = .blue }),
-    Span.raw(" styled spans that go on over the end of the line, so that it wraps."),
+    .{ .content = "This is a " },
+    .{ .content = "test", .style = .{ .fg = .red, .bold = true } },
+    .{ .content = " paragraph with 한글과 " },
+    .{ .content = "several", .style = .{ .fg = .blue } },
+    .{ .content = " styled spans that go on over the end of the line, so that it wraps." },
 };
 const long_text = "a text of more than seventy cells, 한글도 조금, and then the rest of it";
 const items = [_][]const u8{ "Item 1", "Item 2", "세 번째", "Item 4", "Item 5" };
@@ -108,9 +108,9 @@ fn drawTabs(buffer: *Buffer) void {
 
 fn drawStatusBar(buffer: *Buffer) void {
     const status_bar: widgets.StatusBar = .{
-        .left = &.{Span.raw("Ready")},
-        .center = &.{Span.raw("file.txt")},
-        .right = &.{Span.raw("Ln 10, Col 5")},
+        .left = &.{.{ .content = "Ready" }},
+        .center = &.{.{ .content = "file.txt" }},
+        .right = &.{.{ .content = "Ln 10, Col 5" }},
     };
     status_bar.render(buffer, .{ .x = 0, .y = 0, .width = 80, .height = 1 });
 }

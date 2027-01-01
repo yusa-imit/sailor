@@ -40,8 +40,8 @@ if (level == .none) {
 ```
 
 `semantic` has `err`, `warn`, `ok`, `info`, `highlight` and `muted`. A style of your own is
-`.{ .fg = .{ .basic = .cyan }, .attrs = .{ .bold = true } }`, or `.fg = .fromRgb(255, 128, 0)` if the level
-is `.truecolor`.
+`.{ .fg = .cyan, .bold = true }`, or `.{ .fg = .hex(0xff8800) }` if the level is `.truecolor`. The widgets
+take the same styles.
 
 ## Arguments
 
@@ -188,8 +188,8 @@ fn draw(self: *const App, frame: *tui.Frame) anyerror!void {
     const number = try std.fmt.bufPrint(&text, "{d}", .{self.count});
     const color: tui.Color = if (self.count < 0) .red else .green;
     const lines = [_]tui.Line{
-        .{ .spans = &.{tui.Span.styled(number, .{ .fg = color, .bold = true })} },
-        .{ .spans = &.{tui.Span.raw("Up and Down count, q leaves")} },
+        .{ .spans = &.{.{ .content = number, .style = .{ .fg = color, .bold = true } }} },
+        .{ .spans = &.{.{ .content = "Up and Down count, q leaves" }} },
     };
     const paragraph: tui.widgets.Paragraph = .{ .lines = &lines, .alignment = .center };
     paragraph.render(frame.buffer, block.inner(frame.area));
@@ -299,8 +299,8 @@ const theme = tui.theme.nord;
 
 ```zig
 const status: tui.widgets.StatusBar = .{
-    .left = &.{tui.Span.raw("2 files")},
-    .right = &.{tui.Span.styled("saved", theme.success_style())},
+    .left = &.{.{ .content = "2 files" }},
+    .right = &.{.{ .content = "saved", .style = theme.success_style() }},
 };
 status.render(&buffer, parts[2]);
 ```

@@ -1,8 +1,7 @@
 //! Color themes for common UI elements, with built-in dark/light/Nord presets.
 const std = @import("std");
-const style = @import("style.zig");
-const Color = style.Color;
-const Style = style.Style;
+const Color = @import("../color.zig").Color;
+const Style = @import("../color.zig").Style;
 
 /// Theme defines colors for common UI elements
 pub const Theme = struct {

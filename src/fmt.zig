@@ -25,7 +25,7 @@
 const std = @import("std");
 const stdx = @import("stdx.zig");
 const wrap = @import("tui/wrap.zig");
-const Span = @import("tui/style.zig").Span;
+const Span = @import("tui/text.zig").Span;
 const UnicodeWidth = @import("unicode.zig").UnicodeWidth;
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
@@ -317,7 +317,7 @@ pub const Table = struct {
         defer self.allocator.free(cells);
         for (row, cells) |text, *cell| {
             const mode: wrap.Wrap = if (self.config.max_width != null) .word else .none;
-            cell.* = .{ .text = text, .spans = .{Span.raw(text)}, .rows = undefined };
+            cell.* = .{ .text = text, .spans = .{.{ .content = text }}, .rows = undefined };
             cell.rows = wrap.rows(.{ .spans = &cell.spans }, mode);
         }
         try self.render_line(writer, cells);

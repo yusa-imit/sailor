@@ -16,9 +16,7 @@ src/tui/buffer.zig|debug_print|-|15
 src/tui/buffer.zig|line_length|-|8
 src/tui/flexbox.zig|line_length|-|6
 src/tui/mouse.zig|line_length|-|1
-src/tui/style.zig|line_length|-|3
 src/tui/symbols.zig|line_length|-|2
 src/tui/tui.zig|line_length|-|1
 src/tui/widgets/timeseries.zig|time_usage|-|1
-tests/color_theme_test.zig|assertion_free_test|-|7
 tests/env_config_test.zig|assertion_free_test|-|2

@@ -581,7 +581,7 @@ pub const Repl = struct {
         self.place = .{};
         self.place.advance(self.config.prompt, self.columns, "");
         if (self.use_color) {
-            const style = color.Style{ .fg = .{ .basic = .cyan }, .attrs = .{ .bold = true } };
+            const style = color.Style{ .fg = .cyan, .bold = true };
             try style.write(writer);
             try writer.writeAll(self.config.prompt);
             try color.Style.reset(writer);

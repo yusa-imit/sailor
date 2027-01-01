@@ -12,7 +12,6 @@ pub const input = @import("input.zig");
 pub const layout = @import("layout.zig");
 pub const line_iter = @import("line_iter.zig");
 pub const mouse = @import("mouse.zig");
-pub const style = @import("style.zig");
 pub const symbols = @import("symbols.zig");
 pub const theme = @import("theme.zig");
 pub const wrap = @import("wrap.zig");
@@ -57,12 +56,12 @@ pub const widgets = struct {
 pub const AsyncEventLoop = async_loop.AsyncEventLoop;
 pub const Buffer = buffer.Buffer;
 pub const Cell = buffer.Cell;
-pub const Color = style.Color;
+pub const Color = @import("../color.zig").Color;
 pub const Constraint = layout.Constraint;
-pub const Line = style.Line;
+pub const Line = @import("text.zig").Line;
 pub const Rect = layout.Rect;
-pub const Span = style.Span;
-pub const Style = style.Style;
+pub const Span = @import("text.zig").Span;
+pub const Style = @import("../color.zig").Style;
 
 /// The screen: what is on it, and the frame that comes next.
 pub const Terminal = struct {

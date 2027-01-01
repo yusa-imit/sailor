@@ -3,9 +3,8 @@ const std = @import("std");
 const assert = std.debug.assert;
 const maybe = @import("../stdx.zig").maybe;
 const Allocator = std.mem.Allocator;
-const style_mod = @import("style.zig");
-const Style = style_mod.Style;
-const Color = style_mod.Color;
+const Style = @import("../color.zig").Style;
+const Color = @import("../color.zig").Color;
 const layout_mod = @import("layout.zig");
 const Rect = layout_mod.Rect;
 const unicode_mod = @import("../unicode.zig");
@@ -370,7 +369,7 @@ pub fn renderDiff(diff_ops: []const DiffOp, writer: *std.Io.Writer) !void {
         if (has_style) {
             if (current_style == null or !std.meta.eql(current_style.?, op.cell.style)) {
                 try Style.reset(writer);
-                try op.cell.style.apply(writer);
+                try op.cell.style.write(writer);
                 current_style = op.cell.style;
             }
         } else {
@@ -421,7 +420,7 @@ test "Cell.init" {
 test "Cell.char_only" {
     const cell = Cell.char_only('X');
     try std.testing.expectEqual('X', cell.char);
-    try std.testing.expectEqual(Style.default, cell.style);
+    try std.testing.expectEqual(Style{}, cell.style);
 }
 
 test "Cell.eql" {
@@ -439,7 +438,7 @@ test "Cell.reset" {
     var cell = Cell.init('Z', .{ .fg = .red, .bold = true });
     cell.reset();
     try std.testing.expectEqual(' ', cell.char);
-    try std.testing.expectEqual(Style.default, cell.style);
+    try std.testing.expectEqual(Style{}, cell.style);
 }
 
 test "Buffer.init and deinit" {
@@ -552,7 +551,7 @@ test "Buffer.clear" {
 
     for (buffer.cells) |cell| {
         try std.testing.expectEqual(' ', cell.char);
-        try std.testing.expectEqual(Style.default, cell.style);
+        try std.testing.expectEqual(Style{}, cell.style);
     }
 }
 
@@ -1238,7 +1237,7 @@ test "Buffer.getStyle - out of bounds returns default style" {
     defer buffer.deinit();
 
     const style = buffer.getStyle(10, 5);
-    try std.testing.expectEqual(Style.default, style);
+    try std.testing.expectEqual(Style{}, style);
 }
 
 test "Buffer.getLine - full line" {

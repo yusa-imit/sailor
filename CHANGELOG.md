@@ -70,6 +70,10 @@ sailor gets smaller: what no program uses goes, see
   `symbols.radio` and `symbols.checkbox`.
 - What did not compile when a program called it: `term.windows` with its pseudo console,
   `GraphemeIterator.prev`, and `RenderHooks` of `tui`, which only `Terminal.draw` called.
+- `color.ColorTheme`, beside which `tui.theme` has the themes, with the question to the terminal for its
+  background that only it asked; `SpanBuilder` and `LineBuilder`; and the functions for what the fields say, such
+  as `Style.withForeground(.red).withBold()` for `.{ .fg = .red, .bold = true }` and `Span.raw("text")` for
+  `.{ .content = "text" }`.
 - `Viewport`, which showed a part of a larger buffer, as `ScrollView` does, and `tui.test_utils`. To test what is
   drawn, draw it into a `Buffer` and read the cells.
 - Six examples that drew one picture and ended, or only wrote the names of the widgets and code that did not
@@ -91,6 +95,10 @@ sailor gets smaller: what no program uses goes, see
   before. `scroll` counts the rows that are seen, and `rowCount` says how many there are.
 - **Breaking**: `tui.text_measure` is gone. `unicode.UnicodeWidth.textWidth` is the width of a text,
   and `Line.width` that of a line. A tab takes one cell, as it is drawn; it was measured as four.
+- **Breaking**: there is one `Color` and one `Style`, for lines and for widgets. `color.Style` had its own, with
+  `.{ .fg = .{ .basic = .red }, .attrs = .{ .bold = true } }` for `.{ .fg = .red, .bold = true }`. It also wrote
+  the codes for the colors that were not set. `Color.hex(0xff8800)` takes the place of `fromRgb` and `fromHex`,
+  `.{ .indexed = 208 }` that of `fromIndexed`, and `.bright_black` that of `.gray`, which was the same.
 - **Breaking**: each thing has one name. The widgets are in `tui.widgets`, and what belongs to one alone is in it:
   `Table.Row` and `Table.Column`, `Tree.Node`, `LogViewer.Entry`, `Menu.Item`, `Block.Borders`. They had names such
   as `widgets.Row`, `widgets.TreeNode` and `tui.Spinner` beside. `tui` has short names only for what nearly every

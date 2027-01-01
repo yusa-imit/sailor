@@ -3,9 +3,8 @@
 const std = @import("std");
 const Buffer = @import("../buffer.zig").Buffer;
 const Rect = @import("../layout.zig").Rect;
-const style_mod = @import("../style.zig");
-const Style = style_mod.Style;
-const Color = style_mod.Color;
+const Style = @import("../../color.zig").Style;
+const Color = @import("../../color.zig").Color;
 const Block = @import("block.zig").Block;
 const rows = @import("rows.zig");
 
