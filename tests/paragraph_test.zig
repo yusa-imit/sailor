@@ -440,7 +440,7 @@ test "Paragraph render preserves buffer state on zero-width inner area" {
     const spans = [_]Span{Span.raw("Text")};
     const line = Line{ .spans = &spans };
     const lines = [_]Line{line};
-    const blk = (Block{}).withBorders(.all);
+    const blk = Block{ .borders = .all };
     const para = Paragraph.fromLines(&lines).withBlock(blk);
 
     // Very small area - block border takes all space

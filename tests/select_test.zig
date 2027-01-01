@@ -419,7 +419,7 @@ test "Select withBlock sets block" {
     defer select.deinit(testing.allocator);
 
     try testing.expectEqual(null, select.block);
-    const block = (Block{}).withTitle("My Select", .top_left);
+    const block = Block{ .title = "My Select", .title_position = .top_left };
     select = select.withBlock(block);
     try testing.expect(select.block != null);
 }
@@ -707,7 +707,7 @@ test "Select render with block renders border corners and insets content" {
     var select = try Select.init(testing.allocator, &items, false);
     defer select.deinit(testing.allocator);
 
-    const block = (Block{}).withTitle("Title", .top_left);
+    const block = Block{ .title = "Title", .title_position = .top_left };
     select = select.withBlock(block);
 
     var buf = try Buffer.init(testing.allocator, 10, 5);

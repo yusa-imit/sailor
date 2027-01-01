@@ -155,7 +155,7 @@ test "TextArea renders with block border" {
     defer buffer.deinit();
 
     const lines = [_][]const u8{"Content"};
-    const block = (Block{}).withBorders(.all).withTitle("TextArea", .top_left);
+    const block = Block{ .borders = .all, .title = "TextArea", .title_position = .top_left };
 
     const textarea = TextArea.init(&lines).withBlock(block);
     const area = Rect{ .x = 0, .y = 0, .width = 50, .height = 20 };
@@ -510,9 +510,7 @@ test "TextArea with block and line numbers together" {
         "}",
     };
 
-    const block = (Block{})
-        .withBorders(.all)
-        .withTitle("editor.zig", .top_left);
+    const block = Block{ .borders = .all, .title = "editor.zig", .title_position = .top_left };
 
     const textarea = TextArea.init(&lines)
         .withBlock(block)

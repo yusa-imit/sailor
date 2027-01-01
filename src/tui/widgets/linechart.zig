@@ -9,7 +9,7 @@
 //! };
 //!
 //! const chart = LineChart.init(&series)
-//!     .withBlock((Block{}).withBorders(.all).withTitle("Metrics"))
+//!     .withBlock(Block{ .borders = .all, .title = "Metrics" })
 //!     .withXLabels(&[_][]const u8{ "00:00", "00:15", "00:30", "00:45", "01:00" })
 //!     .withYAxisLabel("Usage %");
 //!
@@ -433,7 +433,7 @@ test "LineChart.withBlock" {
     const series = [_]LineChart.Series{
         .{ .name = "Test", .data = &[_]f64{1.0} },
     };
-    const block = (Block{}).withTitle("Chart", .top_left);
+    const block = Block{ .title = "Chart", .title_position = .top_left };
     const chart = LineChart.init(&series).withBlock(block);
     try testing.expect(chart.block != null);
 }
@@ -724,7 +724,7 @@ test "LineChart.render draws inside a block" {
 
     const data = [_]f64{ 0.0, 10.0 };
     const series = [_]LineChart.Series{.{ .name = "B", .data = &data }};
-    const block = (Block{}).withBorders(.all).withTitle("Chart", .top_left);
+    const block = Block{ .borders = .all, .title = "Chart", .title_position = .top_left };
     const chart = LineChart.init(&series).withBlock(block).withShowAxes(false);
     chart.render(&buf, .{ .x = 0, .y = 0, .width = 30, .height = 12 });
 

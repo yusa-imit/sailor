@@ -584,7 +584,7 @@ test "radio: empty group renders only the help line" {
 test "radio: block draws border and title, items and help go inside" {
     const items = [_][]const u8{ "Option", "Other" };
     const group = RadioGroup.init(&items).withSelected(1)
-        .withBlock((Block{}).withTitle("Pick", .top_left));
+        .withBlock(Block{ .title = "Pick", .title_position = .top_left });
 
     var buf = try Buffer.init(testing.allocator, 30, 6);
     defer buf.deinit();

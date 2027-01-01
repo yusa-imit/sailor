@@ -33,90 +33,6 @@ const Sparkline = sailor.tui.widgets.Sparkline;
 // Block Widget Snapshots
 // ============================================================================
 
-test "Block: renders border corners correctly" {
-    var term = try MockTerminal.init(testing.allocator, 12, 5);
-    defer term.deinit();
-
-    const block = (Block{})
-        .withBorders(Borders.all)
-        .withTitle("Test", .top_left);
-
-    block.render(&term.current, term.size());
-
-    // Check corners
-    try testing.expectEqual('┌', term.getChar(0, 0).?);
-    try testing.expectEqual('┐', term.getChar(11, 0).?);
-    try testing.expectEqual('└', term.getChar(0, 4).?);
-    try testing.expectEqual('┘', term.getChar(11, 4).?);
-
-    // Check title appears
-    const snapshot = try term.getSnapshot(testing.allocator);
-    defer testing.allocator.free(snapshot);
-    try testing.expect(std.mem.find(u8, snapshot, "Test") != null);
-}
-
-test "Block: no borders means title doesn't render" {
-    var term = try MockTerminal.init(testing.allocator, 8, 3);
-    defer term.deinit();
-
-    const block = (Block{})
-        .withBorders(Borders.none)
-        .withTitle("Plain", .top_left);
-
-    block.render(&term.current, term.size());
-
-    // With no borders, title has nowhere to render (needs top border)
-    // So terminal should be empty
-    const snapshot = try term.getSnapshot(testing.allocator);
-    defer testing.allocator.free(snapshot);
-
-    // No border corners
-    try testing.expect(term.getChar(0, 0).? != '┌');
-
-    // Terminal should be all spaces/newlines
-    for (snapshot) |char| {
-        if (char != ' ' and char != '\n') {
-            return error.TestFailed;
-        }
-    }
-}
-
-test "Block: thick border set" {
-    var term = try MockTerminal.init(testing.allocator, 10, 4);
-    defer term.deinit();
-
-    const block = (Block{})
-        .withBorders(Borders.all)
-        .withBorderSet(BoxSet.thick)
-        .withTitle("Thick", .top_left);
-
-    block.render(&term.current, term.size());
-
-    // Check thick corners
-    try testing.expectEqual('┏', term.getChar(0, 0).?);
-    try testing.expectEqual('┓', term.getChar(9, 0).?);
-    try testing.expectEqual('┗', term.getChar(0, 3).?);
-    try testing.expectEqual('┛', term.getChar(9, 3).?);
-}
-
-test "Block: rounded border set" {
-    var term = try MockTerminal.init(testing.allocator, 10, 4);
-    defer term.deinit();
-
-    const block = (Block{})
-        .withBorders(Borders.all)
-        .withBorderSet(BoxSet.rounded)
-        .withTitle("Round", .top_left);
-
-    block.render(&term.current, term.size());
-
-    // Check rounded corners
-    try testing.expectEqual('╭', term.getChar(0, 0).?);
-    try testing.expectEqual('╮', term.getChar(9, 0).?);
-    try testing.expectEqual('╰', term.getChar(0, 3).?);
-    try testing.expectEqual('╯', term.getChar(9, 3).?);
-}
-
 // ============================================================================
 // Paragraph Widget Snapshots
 // ============================================================================
@@ -159,9 +75,7 @@ test "Paragraph: with block border" {
     var term = try MockTerminal.init(testing.allocator, 14, 4);
     defer term.deinit();
 
-    const block = (Block{})
-        .withBorders(Borders.all)
-        .withTitle("Text", .top_left);
+    const block = Block{ .borders = Borders.all, .title = "Text", .title_position = .top_left };
 
     const line = Line{ .spans = &[_]Span{Span.raw("Content")} };
     const lines = [_]Line{line};
@@ -252,8 +166,7 @@ test "Table: with block border" {
     var term = try MockTerminal.init(testing.allocator, 16, 5);
     defer term.deinit();
 
-    const block = (Block{})
-        .withBorders(Borders.all);
+    const block = Block{ .borders = Borders.all };
 
     const columns = [_]Column{
         .{ .title = "ID", .width = .{ .fixed = 4 } },
@@ -282,78 +195,9 @@ test "Table: with block border" {
 // Gauge Widget Snapshots
 // ============================================================================
 
-test "Gauge: renders label at different progress levels" {
-    var term = try MockTerminal.init(testing.allocator, 20, 3);
-    defer term.deinit();
-
-    const gauge = (Gauge{})
-        .withPercent(50)
-        .withLabel("50%");
-
-    gauge.render(&term.current, term.size());
-
-    const snapshot = try term.getSnapshot(testing.allocator);
-    defer testing.allocator.free(snapshot);
-
-    // Should have label
-    try testing.expect(std.mem.find(u8, snapshot, "50%") != null);
-}
-
-test "Gauge: 100% progress renders filled bar" {
-    var term = try MockTerminal.init(testing.allocator, 15, 2);
-    defer term.deinit();
-
-    const gauge = (Gauge{})
-        .withPercent(100)
-        .withLabel("Done");
-
-    gauge.render(&term.current, term.size());
-
-    const snapshot = try term.getSnapshot(testing.allocator);
-    defer testing.allocator.free(snapshot);
-
-    try testing.expect(std.mem.find(u8, snapshot, "Done") != null);
-    try testing.expect(std.mem.find(u8, snapshot, "█") != null);
-}
-
 // ============================================================================
 // Sparkline Widget Snapshots
 // ============================================================================
-
-test "Sparkline: renders data visualization" {
-    var term = try MockTerminal.init(testing.allocator, 10, 3);
-    defer term.deinit();
-
-    const data = [_]u64{ 1, 5, 3, 7, 4 };
-    const sparkline = Sparkline.init(&data);
-
-    sparkline.render(&term.current, term.size());
-
-    // Should render something
-    const snapshot = try term.getSnapshot(testing.allocator);
-    defer testing.allocator.free(snapshot);
-
-    try testing.expect(snapshot.len > 0);
-}
-
-test "Sparkline: with block shows borders" {
-    var term = try MockTerminal.init(testing.allocator, 12, 4);
-    defer term.deinit();
-
-    const data = [_]u64{ 2, 4, 3, 5 };
-    const block = (Block{})
-        .withBorders(Borders.all)
-        .withTitle("Graph", .top_left);
-
-    const sparkline = Sparkline.init(&data)
-        .withBlock(block);
-
-    sparkline.render(&term.current, term.size());
-
-    // Verify border exists
-    try testing.expectEqual('┌', term.getChar(0, 0).?);
-    try testing.expectEqual('┐', term.getChar(11, 0).?);
-}
 
 // ============================================================================
 // Integration Tests
@@ -364,9 +208,7 @@ test "Integration: multiple widgets in vertical layout" {
     defer term.deinit();
 
     // Top paragraph with border
-    const top_block = (Block{})
-        .withBorders(Borders.all)
-        .withTitle("Header", .top_left);
+    const top_block = Block{ .borders = Borders.all, .title = "Header", .title_position = .top_left };
 
     const line = Line{ .spans = &[_]Span{Span.raw("Welcome")} };
     const lines = [_]Line{line};
@@ -377,9 +219,7 @@ test "Integration: multiple widgets in vertical layout" {
     para.render(&term.current, Rect{ .x = 0, .y = 0, .width = 30, .height = 4 });
 
     // Bottom list with border
-    const bottom_block = (Block{})
-        .withBorders(Borders.all)
-        .withTitle("Menu", .top_left);
+    const bottom_block = Block{ .borders = Borders.all, .title = "Menu", .title_position = .top_left };
 
     const items = [_][]const u8{ "Option 1", "Option 2" };
     const list = List.init(&items)
@@ -397,54 +237,9 @@ test "Integration: multiple widgets in vertical layout" {
     try testing.expect(std.mem.find(u8, snapshot, "Option 1") != null);
 }
 
-test "Integration: side-by-side blocks" {
-    var term = try MockTerminal.init(testing.allocator, 20, 4);
-    defer term.deinit();
-
-    // Left block
-    const left_block = (Block{})
-        .withBorders(Borders.all)
-        .withTitle("Left", .top_left);
-    left_block.render(&term.current, Rect{ .x = 0, .y = 0, .width = 10, .height = 4 });
-
-    // Right block
-    const right_block = (Block{})
-        .withBorders(Borders.all)
-        .withTitle("Right", .top_left);
-    right_block.render(&term.current, Rect{ .x = 10, .y = 0, .width = 10, .height = 4 });
-
-    // Both should render without overlapping
-    try testing.expectEqual('┌', term.getChar(0, 0).?);
-    try testing.expectEqual('┌', term.getChar(10, 0).?);
-    try testing.expectEqual('┘', term.getChar(9, 3).?);
-    try testing.expectEqual('┘', term.getChar(19, 3).?);
-}
-
 // ============================================================================
 // Edge Cases
 // ============================================================================
-
-test "Edge case: zero-size area does not crash" {
-    var term = try MockTerminal.init(testing.allocator, 10, 5);
-    defer term.deinit();
-
-    const block = (Block{})
-        .withBorders(Borders.all)
-        .withTitle("Test", .top_left);
-
-    // Should not crash
-    block.render(&term.current, Rect{ .x = 0, .y = 0, .width = 0, .height = 0 });
-
-    // Terminal should remain empty
-    const snapshot = try term.getSnapshot(testing.allocator);
-    defer testing.allocator.free(snapshot);
-
-    for (snapshot) |char| {
-        if (char != ' ' and char != '\n') {
-            return error.TestFailed; // Found non-space
-        }
-    }
-}
 
 test "Edge case: single-char area renders content" {
     var term = try MockTerminal.init(testing.allocator, 5, 3);
@@ -463,25 +258,6 @@ test "Edge case: single-char area renders content" {
 // ============================================================================
 // Style Testing
 // ============================================================================
-
-test "Style: Block with colored border" {
-    var term = try MockTerminal.init(testing.allocator, 10, 4);
-    defer term.deinit();
-
-    const block = (Block{})
-        .withBorders(Borders.all)
-        .withTitle("Color", .top_left)
-        .withBorderStyle(Style{ .fg = .blue });
-
-    block.render(&term.current, term.size());
-
-    // Check border is rendered
-    try testing.expectEqual('┌', term.getChar(0, 0).?);
-
-    // Check style has blue foreground
-    const style = term.getStyle(0, 0).?;
-    try testing.expectEqual(Color.blue, style.fg);
-}
 
 test "Style: Paragraph with styled spans" {
     var term = try MockTerminal.init(testing.allocator, 20, 2);

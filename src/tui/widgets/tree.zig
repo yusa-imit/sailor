@@ -352,7 +352,7 @@ test "Tree: with offset" {
 
 test "Tree: with block" {
     const nodes = [_]TreeNode{TreeNode.leaf("Node")};
-    const blk = (Block{});
+    const blk = Block{};
     const tree = Tree.init(&nodes).withBlock(blk);
     try std.testing.expect(tree.block != null);
 }
@@ -485,7 +485,7 @@ test "Tree: render with block" {
     defer buf.deinit();
 
     const nodes = [_]TreeNode{TreeNode.leaf("File")};
-    const blk = (Block{});
+    const blk = Block{};
     const tree = Tree.init(&nodes).withBlock(blk);
 
     tree.render(&buf, Rect{ .x = 0, .y = 0, .width = 20, .height = 5 });

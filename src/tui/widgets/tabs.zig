@@ -318,7 +318,7 @@ test "tabs: render inside a block draws border, title, and tabs in the inner row
     defer buf.deinit();
 
     const titles = [_][]const u8{ "Tab1", "Tab2" };
-    const blk = (Block{}).withBorders(.all).withTitle("Nav", .top_left);
+    const blk = Block{ .borders = .all, .title = "Nav", .title_position = .top_left };
     const tabs = Tabs.init(&titles).withBlock(blk);
     tabs.render(&buf, .{ .x = 0, .y = 0, .width = 20, .height = 5 });
 

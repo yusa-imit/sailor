@@ -246,7 +246,8 @@ pub const Tooltip = struct {
         // Render block wrapper if present
         var inner_area = tooltip_area;
         if (self.block) |blk| {
-            const faded_block = blk.withBorderStyle(border_style);
+            var faded_block = blk;
+            faded_block.border_style = border_style;
             faded_block.render(buf, tooltip_area);
             inner_area = faded_block.inner(tooltip_area);
             if (inner_area.width == 0 or inner_area.height == 0) return;
@@ -491,7 +492,7 @@ test "Tooltip.withArrow toggles arrow display false" {
 }
 
 test "Tooltip.withBlock sets border" {
-    const block = (Block{}).withBorders(.all);
+    const block = Block{ .borders = .all };
     const tooltip = Tooltip.init("Test").withBlock(block);
 
     try std.testing.expect(tooltip.block != null);
@@ -867,7 +868,7 @@ test "Tooltip.render style applies to content" {
 
 test "Tooltip.render border renders when block is set" {
     var tooltip = Tooltip.init("Bordered")
-        .withBlock((Block{}))
+        .withBlock(Block{})
         .withPosition(.below);
     const target = Rect{ .x = 10, .y = 10, .width = 5, .height = 2 };
 

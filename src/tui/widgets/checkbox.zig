@@ -477,7 +477,7 @@ test "checkbox group: init focuses the first item with help enabled" {
 test "checkbox group: builders replace only their own field" {
     var items = [_]Checkbox{Checkbox.init("a")};
     const base = CheckboxGroup.init(&items);
-    const blk = (Block{}).withTitle("T", .top_left);
+    const blk = Block{ .title = "T", .title_position = .top_left };
 
     const with_block = base.withBlock(blk);
     try testing.expect(with_block.block != null);
@@ -717,7 +717,7 @@ test "checkbox group: area larger than the buffer is clipped without writing out
 test "checkbox group: block draws border and title, items and help go inside" {
     var items = [_]Checkbox{ Checkbox.init("One"), Checkbox.init("Two").withChecked(true) };
     const group = CheckboxGroup.init(&items)
-        .withBlock((Block{}).withTitle("Pick", .top_left));
+        .withBlock(Block{ .title = "Pick", .title_position = .top_left });
 
     var buf = try Buffer.init(testing.allocator, 30, 6);
     defer buf.deinit();
