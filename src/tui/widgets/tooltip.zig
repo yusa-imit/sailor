@@ -7,10 +7,10 @@ const Style = @import("../style.zig").Style;
 const Block = @import("block.zig").Block;
 const Box = @import("overlay.zig").Box;
 
-pub const Position = enum { above, below, left, right };
-
 /// Draw it as long as it is to be seen.
 pub const Tooltip = struct {
+    pub const Position = enum { above, below, left, right };
+
     text: []const u8,
     /// What it is about.
     target: Rect,

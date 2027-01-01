@@ -19,7 +19,6 @@ comptime {
     _ = @import("platform_edge_cases_test.zig");
     _ = @import("public_api_test.zig");
     _ = @import("smoke_test.zig");
-    _ = @import("snapshot_assertions_test.zig");
     _ = @import("span_builder_test.zig");
     _ = @import("symbols_test.zig");
     _ = @import("texts_test.zig");

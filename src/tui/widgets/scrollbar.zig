@@ -4,9 +4,9 @@ const Buffer = @import("../buffer.zig").Buffer;
 const Rect = @import("../layout.zig").Rect;
 const Style = @import("../style.zig").Style;
 
-pub const Orientation = enum { vertical, horizontal };
-
 pub const Scrollbar = struct {
+    pub const Orientation = enum { vertical, horizontal };
+
     /// How many rows or columns there are.
     total: usize,
     /// How many of them are shown.

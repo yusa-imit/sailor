@@ -6,7 +6,7 @@ const sailor = @import("sailor");
 
 test "everything public compiles" {
     const count = comptime use(sailor, &.{});
-    try std.testing.expect(count > 500);
+    try std.testing.expect(count > 200);
 }
 
 /// Uses each function in `T`, and in the types that are in it, and returns how many there are.

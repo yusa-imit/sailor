@@ -756,7 +756,7 @@ test "input: styles" {
 }
 
 test "log viewer" {
-    const entries: []const widgets.LogEntry = &.{
+    const entries: []const widgets.LogViewer.Entry = &.{
         .{ .level = .trace, .message = "enter" },
         .{ .level = .debug, .message = "a = 1" },
         .{ .level = .info, .message = "started" },

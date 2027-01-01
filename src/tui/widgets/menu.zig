@@ -9,15 +9,15 @@ const Block = @import("block.zig").Block;
 const rows = @import("rows.zig");
 
 pub const Menu = struct {
-    pub const MenuItem = struct {
+    pub const Item = struct {
         label: []const u8,
         /// The first letter of the label that is this one, or the other case of it, has the
         /// `hotkey_style`.
         hotkey: ?u8 = null,
-        submenu: []const MenuItem = &.{},
+        submenu: []const Item = &.{},
     };
 
-    items: []const MenuItem,
+    items: []const Item,
     /// The number of the selected item, then that of the one in its submenu, and so on. The
     /// submenus of all but the last one are open: `&.{ 2, 0 }` is the first item in that of the
     /// third one.
@@ -55,7 +55,7 @@ pub const Menu = struct {
         }
     }
 
-    fn widthOf(self: Menu, items: []const MenuItem) usize {
+    fn widthOf(self: Menu, items: []const Item) usize {
         var widest: usize = 0;
         for (items) |item| {
             var width = UnicodeWidth.stringWidth(item.label);
@@ -65,7 +65,7 @@ pub const Menu = struct {
         return widest;
     }
 
-    fn drawItem(self: Menu, all: rows.Row, item: MenuItem, is_selected: bool) void {
+    fn drawItem(self: Menu, all: rows.Row, item: Item, is_selected: bool) void {
         var row = all;
         const style = if (is_selected) self.selected_style else self.item_style;
         const letter = for (item.label, 0..) |byte, index| {

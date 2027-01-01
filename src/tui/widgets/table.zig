@@ -8,27 +8,27 @@ const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
 const Block = @import("block.zig").Block;
 const rows = @import("rows.zig");
 
-pub const Alignment = enum { left, center, right };
-
-/// How many cells a column gets. Each takes them from what the ones before it have left.
-pub const ColumnWidth = union(enum) {
-    fixed: u16,
-    /// Of all cells of the table.
-    percentage: u8,
-    /// At least that many. All of these share what is left in the end.
-    min: u16,
-};
-
-pub const Column = struct {
-    title: []const u8,
-    width: ColumnWidth = .{ .min = 1 },
-    alignment: Alignment = .left,
-};
-
-/// One text for each column. Without one, the cell stays empty.
-pub const Row = []const []const u8;
-
 pub const Table = struct {
+    pub const Alignment = enum { left, center, right };
+
+    /// How many cells a column gets. Each takes them from what the ones before it have left.
+    pub const Width = union(enum) {
+        fixed: u16,
+        /// Of all cells of the table.
+        percentage: u8,
+        /// At least that many. All of these share what is left in the end.
+        min: u16,
+    };
+
+    pub const Column = struct {
+        title: []const u8,
+        width: Width = .{ .min = 1 },
+        alignment: Alignment = .left,
+    };
+
+    /// One text for each column. Without one, the cell stays empty.
+    pub const Row = []const []const u8;
+
     /// Those after the first 64 are not shown.
     columns: []const Column,
     rows: []const Row,

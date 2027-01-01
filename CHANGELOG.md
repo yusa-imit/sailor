@@ -70,6 +70,8 @@ sailor gets smaller: what no program uses goes, see
   `symbols.radio` and `symbols.checkbox`.
 - What did not compile when a program called it: `term.windows` with its pseudo console,
   `GraphemeIterator.prev`, and `RenderHooks` of `tui`, which only `Terminal.draw` called.
+- `Viewport`, which showed a part of a larger buffer, as `ScrollView` does, and `tui.test_utils`. To test what is
+  drawn, draw it into a `Buffer` and read the cells.
 - Six examples that drew one picture and ended, or only wrote the names of the widgets and code that did not
   compile. `examples/gallery.zig` takes their place.
 - The documents for v1 to v3: 56 of the 130 names that they used are in no file of `src`. One guide
@@ -89,6 +91,11 @@ sailor gets smaller: what no program uses goes, see
   before. `scroll` counts the rows that are seen, and `rowCount` says how many there are.
 - **Breaking**: `tui.text_measure` is gone. `unicode.UnicodeWidth.textWidth` is the width of a text,
   and `Line.width` that of a line. A tab takes one cell, as it is drawn; it was measured as four.
+- **Breaking**: each thing has one name. The widgets are in `tui.widgets`, and what belongs to one alone is in it:
+  `Table.Row` and `Table.Column`, `Tree.Node`, `LogViewer.Entry`, `Menu.Item`, `Block.Borders`. They had names such
+  as `widgets.Row`, `widgets.TreeNode` and `tui.Spinner` beside. `tui` has short names only for what nearly every
+  program needs, and `sailor` has the modules: `sailor.Style` is `sailor.tui.Style`, and `tui.MouseEvent` is
+  `tui.mouse.MouseEvent`.
 - **Breaking**: all widgets are drawn in the same way. `render` of `Popup`, `Notification` and
   `Canvas` returned an error that never came, and `Tooltip` took the buffer by value.
 - `Popup`, `Dialog`, `Notification` and `Tooltip` draw the same box: a `.text` with an empty cell on both of its

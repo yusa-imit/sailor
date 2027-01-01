@@ -9,41 +9,41 @@ const Color = style_mod.Color;
 const Block = @import("block.zig").Block;
 const rows = @import("rows.zig");
 
-pub const LogLevel = enum {
-    trace,
-    debug,
-    info,
-    warn,
-    err,
-    fatal,
-
-    fn color(self: LogLevel) Color {
-        return switch (self) {
-            .trace => .bright_black,
-            .debug => .cyan,
-            .info => .green,
-            .warn => .yellow,
-            .err => .red,
-            .fatal => .magenta,
-        };
-    }
-
-    fn tag(self: LogLevel) []const u8 {
-        return switch (self) {
-            .trace => "[TRACE] ",
-            .debug => "[DEBUG] ",
-            .info => "[INFO]  ",
-            .warn => "[WARN]  ",
-            .err => "[ERR]   ",
-            .fatal => "[FATAL] ",
-        };
-    }
-};
-
-pub const LogEntry = struct { level: LogLevel, message: []const u8 };
-
 pub const LogViewer = struct {
-    entries: []const LogEntry,
+    pub const Level = enum {
+        trace,
+        debug,
+        info,
+        warn,
+        err,
+        fatal,
+
+        fn color(self: Level) Color {
+            return switch (self) {
+                .trace => .bright_black,
+                .debug => .cyan,
+                .info => .green,
+                .warn => .yellow,
+                .err => .red,
+                .fatal => .magenta,
+            };
+        }
+
+        fn tag(self: Level) []const u8 {
+            return switch (self) {
+                .trace => "[TRACE] ",
+                .debug => "[DEBUG] ",
+                .info => "[INFO]  ",
+                .warn => "[WARN]  ",
+                .err => "[ERR]   ",
+                .fatal => "[FATAL] ",
+            };
+        }
+    };
+
+    pub const Entry = struct { level: Level, message: []const u8 };
+
+    entries: []const Entry,
     /// The first entry that is shown.
     offset: usize = 0,
     /// Shows the last ones, wherever `offset` is.

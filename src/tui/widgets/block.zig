@@ -8,29 +8,29 @@ const BoxSet = @import("../symbols.zig").BoxSet;
 const unicode = @import("../../unicode.zig");
 const UnicodeWidth = unicode.UnicodeWidth;
 
-/// The sides of a frame.
-pub const Borders = packed struct {
-    top: bool = false,
-    right: bool = false,
-    bottom: bool = false,
-    left: bool = false,
-
-    pub const all: Borders = .{ .top = true, .right = true, .bottom = true, .left = true };
-    pub const none: Borders = .{};
-    pub const horizontal: Borders = .{ .top = true, .bottom = true };
-    pub const vertical: Borders = .{ .left = true, .right = true };
-};
-
-pub const TitlePosition = enum {
-    top_left,
-    top_center,
-    top_right,
-    bottom_left,
-    bottom_center,
-    bottom_right,
-};
-
 pub const Block = struct {
+    /// The sides of a frame.
+    pub const Borders = packed struct {
+        top: bool = false,
+        right: bool = false,
+        bottom: bool = false,
+        left: bool = false,
+
+        pub const all: Borders = .{ .top = true, .right = true, .bottom = true, .left = true };
+        pub const none: Borders = .{};
+        pub const horizontal: Borders = .{ .top = true, .bottom = true };
+        pub const vertical: Borders = .{ .left = true, .right = true };
+    };
+
+    pub const TitlePosition = enum {
+        top_left,
+        top_center,
+        top_right,
+        bottom_left,
+        bottom_center,
+        bottom_right,
+    };
+
     borders: Borders = .all,
     border_style: Style = .{},
     border_set: BoxSet = .single,

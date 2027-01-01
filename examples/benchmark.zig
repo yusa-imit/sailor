@@ -26,7 +26,7 @@ const spans = [_]Span{
 };
 const long_text = "a text of more than seventy cells, 한글도 조금, and then the rest of it";
 const items = [_][]const u8{ "Item 1", "Item 2", "세 번째", "Item 4", "Item 5" };
-const rows: [16]widgets.Row = @splat(&.{ "first", "두 번째", "a longer text for the third" });
+const rows: [16]widgets.Table.Row = @splat(&.{ "first", "두 번째", "a longer text for the third" });
 
 /// A frame that differs from the one before in every row.
 const Frames = struct {

@@ -7,42 +7,42 @@ const Block = @import("block.zig").Block;
 const Box = @import("overlay.zig").Box;
 const Row = @import("rows.zig").Row;
 
-pub const Level = enum {
-    info,
-    success,
-    warning,
-    err,
-
-    fn icon(self: Level) []const u8 {
-        return switch (self) {
-            .info => "ℹ",
-            .success => "✓",
-            .warning => "⚠",
-            .err => "✗",
-        };
-    }
-
-    fn style(self: Level) Style {
-        return .{ .fg = switch (self) {
-            .info => .bright_blue,
-            .success => .bright_green,
-            .warning => .bright_yellow,
-            .err => .bright_red,
-        } };
-    }
-};
-
-pub const Position = enum {
-    top_left,
-    top_center,
-    top_right,
-    bottom_left,
-    bottom_center,
-    bottom_right,
-};
-
 /// Draw it as long as it is to be seen.
 pub const Notification = struct {
+    pub const Level = enum {
+        info,
+        success,
+        warning,
+        err,
+
+        fn icon(self: Level) []const u8 {
+            return switch (self) {
+                .info => "ℹ",
+                .success => "✓",
+                .warning => "⚠",
+                .err => "✗",
+            };
+        }
+
+        fn style(self: Level) Style {
+            return .{ .fg = switch (self) {
+                .info => .bright_blue,
+                .success => .bright_green,
+                .warning => .bright_yellow,
+                .err => .bright_red,
+            } };
+        }
+    };
+
+    pub const Position = enum {
+        top_left,
+        top_center,
+        top_right,
+        bottom_left,
+        bottom_center,
+        bottom_right,
+    };
+
     text: []const u8,
     level: Level = .info,
     position: Position = .top_right,
