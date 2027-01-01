@@ -42,7 +42,6 @@ fn add_tests(
             .root_source_file = b.path("src/sailor.zig"),
             .target = target,
             .optimize = optimize,
-            .link_libc = true, // Required for env.zig tests (setenv/unsetenv)
         }),
     });
 
