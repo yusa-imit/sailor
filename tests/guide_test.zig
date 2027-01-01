@@ -141,9 +141,7 @@ test "a screen without a terminal" {
     const list: tui.widgets.List = .{ .items = &.{ "one", "둘" }, .selected = 1 };
     list.render(&buffer, .{ .x = 0, .y = 0, .width = 12, .height = 3 });
 
-    const line = buffer.getLine(1, 0, 12);
-    defer gpa.free(line);
-    try std.testing.expectEqualStrings("> 둘", std.mem.trimEnd(u8, line, " "));
+    try std.testing.expectFmt("  one\n> 둘\n\n", "{f}", .{buffer});
 }
 
 test "layout and widgets" {
@@ -184,13 +182,15 @@ test "layout and widgets" {
     };
     status.render(&buffer, parts[2]);
 
-    const expected = [_]Text{ "Files │ Log", "name", "a.zig", "b.zig", "", "2 files" };
-    for (expected, 0..) |text, y| {
-        const line = buffer.getLine(@intCast(y), 0, 24);
-        defer gpa.free(line);
-        errdefer std.debug.print("{d}: {s}\n", .{ y, line });
-        try std.testing.expect(std.mem.startsWith(u8, std.mem.trimStart(u8, line, " "), text));
-    }
+    try std.testing.expectFmt(
+        \\Files │ Log
+        \\name                size
+        \\a.zig                120
+        \\b.zig                 80
+        \\
+        \\2 files            saved
+        \\
+    , "{f}", .{buffer});
 }
 
 fn complete(text: Text, allocator: std.mem.Allocator) anyerror![]const Text {

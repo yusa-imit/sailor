@@ -26,7 +26,7 @@ test "a cell never holds what moves a terminal" {
     defer buffer.deinit();
     for ([_]u21{ '\t', 0x1b, 0x7f, 0x9b }, 0..) |char, x| {
         buffer.set(@intCast(x), 0, .{ .char = char });
-        try std.testing.expectEqual(' ', buffer.getChar(@intCast(x), 0));
+        try std.testing.expectEqual(' ', buffer.get(@intCast(x), 0).?.char);
     }
 }
 
@@ -40,5 +40,5 @@ test "Buffer.drawText returns the cells that it takes" {
     try std.testing.expectEqual(0, buffer.drawText(7, 0, "a", .{}, 9));
     // What is no UTF-8 shows as that, one for each byte.
     try std.testing.expectEqual(3, buffer.drawText(0, 0, "\xff\xed\x95", .{}, 9));
-    try std.testing.expectEqual(0xfffd, buffer.getChar(0, 0));
+    try std.testing.expectEqual(0xfffd, buffer.get(0, 0).?.char);
 }

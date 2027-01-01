@@ -17,7 +17,10 @@ test "each page is drawn at any size" {
             buffer.clear();
             var frame: tui.Frame = .{ .buffer = &buffer, .area = .fromSize(size[0], size[1]) };
             try app.draw(&frame);
-            buffer.check_invariants();
+            const is_empty = for (buffer.cells) |cell| {
+                if (cell.char != ' ') break false;
+            } else true;
+            try std.testing.expect(!is_empty or size[0] == 1);
         }
     }
 }

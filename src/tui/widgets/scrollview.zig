@@ -40,7 +40,7 @@ pub const ScrollView = struct {
             const y: u16 = @intCast(row);
             var x: u16 = 0;
             while (x < @min(inside.width, self.content.width)) {
-                var cell = self.content.getConst(left + x, top + y).?;
+                var cell = self.content.get(left + x, top + y).?;
                 const width = @max(1, UnicodeWidth.charWidth(cell.char));
                 // No half of a character of two cells.
                 if (x + width > inside.width) cell.char = ' ';

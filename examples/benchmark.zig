@@ -33,7 +33,6 @@ const Frames = struct {
     before: Buffer,
     after: Buffer,
     output: []u8,
-    allocator: std.mem.Allocator,
 };
 
 /// What is measured. Each draws into a buffer that exists already, since making one takes longer
@@ -55,7 +54,7 @@ const benchmarks = [_]struct { []const u8, Benchmark }{
     .{ "StatusBar.render", .{ .draw = drawStatusBar } },
     .{ "Gauge.render", .{ .draw = drawGauge } },
     .{ "Sparkline.render", .{ .draw = drawSparkline } },
-    .{ "diff and renderDiff", .{ .send = sendFrame } },
+    .{ "Buffer.writeChanges", .{ .send = sendFrame } },
 };
 
 fn drawFill(buffer: *Buffer) void {
@@ -127,10 +126,8 @@ fn drawSparkline(buffer: *Buffer) void {
 }
 
 fn sendFrame(frames: Frames) !void {
-    const ops = try sailor.tui.buffer.diff(frames.allocator, frames.before, frames.after);
-    defer frames.allocator.free(ops);
     var writer: std.Io.Writer = .fixed(frames.output);
-    try sailor.tui.buffer.renderDiff(ops, &writer);
+    try frames.after.writeChanges(frames.before, &writer);
     std.mem.doNotOptimizeAway(writer.end);
 }
 
@@ -142,7 +139,6 @@ pub fn main(init: std.process.Init) !void {
         .before = try Buffer.init(gpa, area.width, area.height),
         .after = try Buffer.init(gpa, area.width, area.height),
         .output = try gpa.alloc(u8, 1 << 20),
-        .allocator = gpa,
     };
     defer {
         frames.before.deinit();
