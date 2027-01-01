@@ -3,9 +3,7 @@
 const std = @import("std");
 const sailor = @import("sailor");
 const wrap = sailor.tui.wrap;
-const Buffer = sailor.tui.Buffer;
 const Line = sailor.tui.style.Line;
-const Rect = sailor.tui.Rect;
 const Span = sailor.tui.style.Span;
 const UnicodeWidth = sailor.unicode.UnicodeWidth;
 
@@ -98,37 +96,4 @@ test "wrap: rows hold all characters but the spaces between them, for any text" 
         }
         for (text.items[end..]) |rest| try std.testing.expect(rest == ' ');
     }
-}
-
-test "Popup and Dialog wrap their text, and grow with it" {
-    var buffer = try Buffer.init(gpa, 16, 9);
-    defer buffer.deinit();
-    const area: Rect = .{ .x = 0, .y = 0, .width = 16, .height = 9 };
-    const popup = sailor.tui.widgets.Popup.init("한글은 두칸이다\nand more");
-    popup.render(&buffer, area);
-    try expectShown(buffer, &.{ "한글은", "두칸이다", "and more", "┘" });
-    buffer.clear();
-    var dialog = sailor.tui.widgets.Dialog.init("제목", "한글은 두 칸이다", &.{"예"});
-    dialog.width = 12;
-    dialog.render(&buffer, area);
-    try expectShown(buffer, &.{ "제목", "한글은 두", "칸이다", "[예]" });
-}
-
-/// Expects texts from the top to the bottom, each in a row of its own.
-fn expectShown(buffer: Buffer, texts: []const []const u8) !void {
-    var found: usize = 0;
-    for (0..buffer.height) |y| {
-        var shown: std.ArrayList(u8) = .empty;
-        defer shown.deinit(gpa);
-        var x: u16 = 0;
-        while (x < buffer.width) {
-            const char = buffer.getChar(x, @intCast(y));
-            var bytes: [4]u8 = undefined;
-            try shown.appendSlice(gpa, bytes[0..try std.unicode.utf8Encode(char, &bytes)]);
-            x += @max(1, UnicodeWidth.charWidth(char));
-        }
-        if (found < texts.len and std.mem.find(u8, shown.items, texts[found]) != null) found += 1;
-    }
-    errdefer if (found < texts.len) std.log.err("not shown: {s}", .{texts[found]});
-    try std.testing.expectEqual(texts.len, found);
 }

@@ -97,7 +97,6 @@ pub const widgets = struct {
     // v1.33.0+ widgets (Specialized Widgets & Components)
     pub const Tooltip = @import("widgets/tooltip.zig").Tooltip;
     pub const TooltipPosition = @import("widgets/tooltip.zig").Position;
-    pub const TooltipTrigger = @import("widgets/tooltip.zig").Trigger;
 
     // v2.19.0 — Scrollbar & Breadcrumb (Simple API)
     pub const Scrollbar = @import("widgets/scrollbar.zig").Scrollbar;

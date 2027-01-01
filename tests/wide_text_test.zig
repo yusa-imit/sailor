@@ -1,61 +1,24 @@
-//! Widgets draw text of characters with several bytes, of which some take two cells.
+//! Text of characters with several bytes, of which some take two cells. The pictures of the widgets
+//! have more of it.
 
 const std = @import("std");
 const sailor = @import("sailor");
 const Buffer = sailor.tui.Buffer;
-const Rect = sailor.tui.Rect;
-const Span = sailor.tui.style.Span;
 const Line = sailor.tui.style.Line;
 const UnicodeWidth = sailor.unicode.UnicodeWidth;
-const widgets = sailor.tui.widgets;
 
 const gpa = std.testing.allocator;
 
-/// Expects that a terminal shows `expected`, a text for each row.
-fn expectRows(buffer: Buffer, expected: []const []const u8) !void {
-    for (expected, 0..) |text, y| {
-        var shown: std.ArrayList(u8) = .empty;
-        defer shown.deinit(gpa);
-        var x: u16 = 0;
-        while (x < buffer.width) {
-            const char = buffer.getChar(x, @intCast(y));
-            var bytes: [4]u8 = undefined;
-            try shown.appendSlice(gpa, bytes[0..try std.unicode.utf8Encode(char, &bytes)]);
-            x += @max(1, UnicodeWidth.charWidth(char));
-        }
-        try std.testing.expectEqualStrings(text, shown.items);
-    }
-}
-
-fn expectDrawn(widget: anytype, width: u16, expected: []const []const u8) !void {
-    var buffer = try Buffer.init(gpa, width, @intCast(expected.len));
-    defer buffer.deinit();
-    // So that a cell that nobody writes is seen.
-    buffer.fill(.{ .x = 0, .y = 0, .width = width, .height = buffer.height }, '.', .{});
-    const area: Rect = .{ .x = 0, .y = 0, .width = width, .height = buffer.height };
-    var drawn = widget;
-    const result = drawn.render(&buffer, area);
-    if (@TypeOf(result) != void) try result;
-    try expectRows(buffer, expected);
-}
-
-test "wide text: letters and their marks, as macOS writes the names of files" {
+test "letters and their marks, as macOS writes the names of files" {
     const korean = "\u{1112}\u{1161}\u{11ab}\u{1100}\u{1173}\u{11af}.txt";
     try std.testing.expectEqual(8, UnicodeWidth.stringWidth(korean));
     // A cut does not part them.
     try std.testing.expectEqualStrings(korean[0..9], korean[0..UnicodeWidth.truncate(korean, 3)]);
 }
 
-test "a tab and a line end in a row are a space" {
-    // The popup is as wide as it is drawn.
-    var popup = widgets.Popup.init("a\tb\ncd");
-    popup.setPosition(0, 0);
-    popup.borders = .none;
-    var buffer = try Buffer.init(gpa, 20, 8);
-    defer buffer.deinit();
-    buffer.fill(.{ .x = 0, .y = 0, .width = 20, .height = 8 }, '.', .{});
-    popup.render(&buffer, .{ .x = 0, .y = 0, .width = 20, .height = 8 });
-    try expectRows(buffer, &.{ "a b    .............", "cd     ............." });
+test "the width of a line" {
+    const line: Line = .{ .spans = &.{ .{ .content = "한글" }, .{ .content = "é" } } };
+    try std.testing.expectEqual(5, line.width());
 }
 
 test "a cell never holds what moves a terminal" {
@@ -63,82 +26,8 @@ test "a cell never holds what moves a terminal" {
     defer buffer.deinit();
     for ([_]u21{ '\t', 0x1b, 0x7f, 0x9b }, 0..) |char, x| {
         buffer.set(@intCast(x), 0, .{ .char = char });
+        try std.testing.expectEqual(' ', buffer.getChar(@intCast(x), 0));
     }
-    try expectRows(buffer, &.{"    "});
-}
-
-test "wide text: gauge" {
-    const gauge: widgets.Gauge = .{ .ratio = 0, .label = "반쯤", .empty_char = '-' };
-    try expectDrawn(gauge, 10, &.{"---반쯤---"});
-}
-
-test "wide text: notification" {
-    var notification = widgets.Notification.init("저장했다", .info);
-    notification.position = .top_left;
-    notification.title = "알림";
-    const icon = notification.level.icon();
-    var bytes: [4]u8 = undefined;
-    const length = try std.unicode.utf8Encode(icon, &bytes);
-    const row = try std.mem.concat(gpa, u8, &.{ "│", bytes[0..length], " 저장했다  │" });
-    defer gpa.free(row);
-    try expectDrawn(notification, 14, &.{ "┌─알림───────┐", row, "└────────────┘" });
-}
-
-test "wide text: the title of a block" {
-    const block: widgets.Block = .{ .title = "제목이 길다", .borders = .all };
-    try expectDrawn(block, 16, &.{ "┌─제목이 길다──┐", "└──────────────┘" });
-    // Half of a character is not drawn.
-    try expectDrawn(block, 9, &.{ "┌─제목──┐", "└───────┘" });
-    const right: widgets.Block = .{ .title = "é글", .borders = .all, .title_position = .top_right };
-    try expectDrawn(right, 9, &.{ "┌───é글─┐", "└───────┘" });
-}
-
-test "wide text: the buttons of a dialog" {
-    var dialog = widgets.Dialog.init("제목", "", &.{ "예", "아니오" });
-    dialog.width = 24;
-    dialog.height = 6;
-    var buffer = try Buffer.init(gpa, 24, 6);
-    defer buffer.deinit();
-    dialog.render(&buffer, .{ .x = 0, .y = 0, .width = 24, .height = 6 });
-    var shown: std.ArrayList(u8) = .empty;
-    defer shown.deinit(gpa);
-    for (0..6) |y| {
-        var x: u16 = 0;
-        while (x < 24) {
-            const char = buffer.getChar(x, @intCast(y));
-            var bytes: [4]u8 = undefined;
-            try shown.appendSlice(gpa, bytes[0..try std.unicode.utf8Encode(char, &bytes)]);
-            x += @max(1, UnicodeWidth.charWidth(char));
-        }
-    }
-    try std.testing.expect(std.mem.find(u8, shown.items, "[예]  [아니오]") != null);
-}
-
-test "wide text: tooltip" {
-    var tooltip = widgets.Tooltip.init("설명");
-    tooltip.visible = true;
-    tooltip.show_arrow = false;
-    tooltip.position = .below;
-    tooltip.target_area = .{ .x = 0, .y = 0, .width = 1, .height = 1 };
-    var buffer = try Buffer.init(gpa, 8, 2);
-    defer buffer.deinit();
-    tooltip.render(&buffer, .{ .x = 0, .y = 0, .width = 8, .height = 2 });
-    try expectRows(buffer, &.{ "        ", "설명    " });
-}
-
-test "wide text: popup" {
-    var popup = widgets.Popup.init("가나다\n라");
-    popup.setSize(100, 100);
-    try expectDrawn(popup, 9, &.{ "┌───────┐", "│가나다 │", "│라     │", "└───────┘" });
-    var small = widgets.Popup.init("가나다 라");
-    small.borders = .none;
-    small.setSize(100, 100);
-    try expectDrawn(small, 5, &.{ "가나 ", "다 라" });
-}
-
-test "wide text: the width of a line" {
-    const line: Line = .{ .spans = &.{ Span.raw("한글"), Span.raw("é") } };
-    try std.testing.expectEqual(5, line.width());
 }
 
 test "Buffer.drawText returns the cells that it takes" {
