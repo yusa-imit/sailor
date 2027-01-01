@@ -211,29 +211,6 @@ test "wide text: popup" {
     try expectDrawn(small, 5, &.{ "가나 ", "다 라" });
 }
 
-test "wide text: the names in a line chart" {
-    var chart: widgets.LineChart = .{ .series = &.{
-        .{ .name = "가격", .data = &.{ 1, 2 } },
-        .{ .name = "양", .data = &.{ 2, 1 } },
-    } };
-    chart.show_legend = true;
-    var buffer = try Buffer.init(gpa, 24, 10);
-    defer buffer.deinit();
-    chart.render(&buffer, .{ .x = 0, .y = 0, .width = 24, .height = 10 });
-    var found: usize = 0;
-    for (0..10) |y| for (0..24) |x| {
-        const char = buffer.getChar(@intCast(x), @intCast(y));
-        if (char == '격') {
-            // Two blank cells, and the marker of the next.
-            try std.testing.expectEqual(' ', buffer.getChar(@intCast(x + 2), @intCast(y)));
-            try std.testing.expectEqual(' ', buffer.getChar(@intCast(x + 3), @intCast(y)));
-            try std.testing.expectEqual('양', buffer.getChar(@intCast(x + 5), @intCast(y)));
-            found += 1;
-        }
-    };
-    try std.testing.expectEqual(1, found);
-}
-
 test "wide text: the width of a line" {
     const line: Line = .{ .spans = &.{ Span.raw("한글"), Span.raw("é") } };
     try std.testing.expectEqual(5, line.width());

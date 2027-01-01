@@ -2,9 +2,9 @@
 //! took a minute. The tests inside `src/` are another program. A new file has to be named here.
 
 comptime {
+    _ = @import("charts_test.zig");
     _ = @import("bars_test.zig");
     _ = @import("advanced_profiler_test.zig");
-    _ = @import("advanced_widgets_test.zig");
     _ = @import("arg_groups_test.zig");
     _ = @import("build_verification_test.zig");
     _ = @import("color_theme_test.zig");
