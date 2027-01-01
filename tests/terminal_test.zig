@@ -200,10 +200,8 @@ test "terminal: closed while a program waits for a key" {
 }
 
 fn echoLines(writer: *std.Io.Writer) anyerror!void {
-    var environ_map = std.process.Environ.Map.init(std.heap.page_allocator);
-    defer environ_map.deinit();
     const io = std.testing.io;
-    var repl = try sailor.repl.Repl.init(std.heap.page_allocator, &environ_map, io, .{});
+    var repl: sailor.repl.Repl = try .init(std.heap.page_allocator, io, .{});
     defer repl.deinit();
     while (try repl.readLine(writer)) |line| {
         // The program that runs a line has the terminal as it was, so that its output is in order

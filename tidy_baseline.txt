@@ -6,5 +6,5 @@ src/bidi.zig|line_length|-|4
 src/color.zig|line_length|-|1
 src/profiler.zig|line_length|-|4
 src/progress.zig|line_length|-|1
-src/repl.zig|line_length|-|8
+src/repl.zig|line_length|-|1
 src/tui/widgets/timeseries.zig|time_usage|-|1
