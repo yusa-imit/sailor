@@ -339,7 +339,7 @@ needs no terminal.
 
 | What you see | Why |
 |---|---|
-| `error.NotATty` from `RawMode.enter` | stdin is a pipe or a file. Look with `sailor.term.isatty` first |
+| `error.NotATty` from `RawMode.enter` | stdin is a pipe or a file. Look with `std.Io.File.stdin().isTty(io)` first |
 | The shell shows nothing that you type after a crash | Raw mode is still on. `reset` or `stty sane` ends it |
 | Lines go down like stairs | In raw mode `\n` only goes down. Write `\r\n`, or draw with widgets |
 | Ctrl+C does nothing | In raw mode it is a key: `.char = 'c'` with `modifiers.ctrl` |

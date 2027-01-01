@@ -10,8 +10,6 @@ src/grapheme.zig|line_length|-|1
 src/profiler.zig|line_length|-|4
 src/progress.zig|line_length|-|1
 src/repl.zig|line_length|-|8
-src/term.zig|line_length|-|8
-src/term.zig|time_usage|-|1
 src/tui/buffer.zig|debug_print|-|15
 src/tui/buffer.zig|line_length|-|8
 src/tui/flexbox.zig|line_length|-|6

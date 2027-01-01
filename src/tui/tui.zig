@@ -3,7 +3,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
-const term_mod = @import("../term.zig");
+const getSize = @import("../term.zig").getSize;
 
 pub const async_loop = @import("async_loop.zig");
 pub const buffer = @import("buffer.zig");
@@ -72,10 +72,8 @@ pub const Terminal = struct {
 
     /// Initialize terminal
     pub fn init(allocator: Allocator) !Terminal {
-        const term_size = try term_mod.getSize();
-        const width = @min(term_size.cols, std.math.maxInt(u16));
-        const height = @min(term_size.rows, std.math.maxInt(u16));
-        return initSize(allocator, @intCast(width), @intCast(height));
+        const now = try getSize();
+        return initSize(allocator, now.cols, now.rows);
     }
 
     /// For a part of the terminal, or without one.
@@ -100,11 +98,8 @@ pub const Terminal = struct {
 
     /// Takes the size that the screen has now. Call it before `draw`.
     pub fn fit(self: *Terminal, writer: *std.Io.Writer) !void {
-        const term_size = try term_mod.getSize();
-        const limit = std.math.maxInt(u16);
-        const width: u16 = @intCast(@min(term_size.cols, limit));
-        const height: u16 = @intCast(@min(term_size.rows, limit));
-        try self.resize(writer, width, height);
+        const now = try getSize();
+        try self.resize(writer, now.cols, now.rows);
     }
 
     /// Clears the screen, so that the next `draw` writes all of it, unless the size is the same.
@@ -211,7 +206,7 @@ pub const Event = union(enum) {
 // ============================================================================
 
 test "Terminal init and size" {
-    if (!try term_mod.isatty(std.testing.io, std.Io.File.stdout())) return error.SkipZigTest;
+    if (!try std.Io.File.stdout().isTty(std.testing.io)) return error.SkipZigTest;
 
     var term = try Terminal.init(std.testing.allocator);
     defer term.deinit();
@@ -222,7 +217,7 @@ test "Terminal init and size" {
 }
 
 test "Terminal clear" {
-    if (!try term_mod.isatty(std.testing.io, std.Io.File.stdout())) return error.SkipZigTest;
+    if (!try std.Io.File.stdout().isTty(std.testing.io)) return error.SkipZigTest;
 
     var term = try Terminal.init(std.testing.allocator);
     defer term.deinit();
