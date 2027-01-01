@@ -135,6 +135,28 @@ test "terminal: the event loop, until the terminal is closed" {
     try typist.expectOutput("ready a 한 press(4,2) down esc [ EndOfStream");
 }
 
+test "terminal: closed while a program waits for a key" {
+    if (!is_linux) return error.SkipZigTest;
+    // For a short time, a read from a closed terminal fails. After that it finds the end.
+    for (0..40) |_| {
+        var typist = try Typist.start(printKeys);
+        defer typist.deinit();
+        try typist.waitFor("ready ");
+        typist.hangUp();
+        try typist.expectOutput("ready EndOfStream");
+    }
+    for (0..40) |_| {
+        var typist = try Typist.start(echoLines);
+        defer typist.deinit();
+        try typist.waitFor("> ");
+        typist.hangUp();
+        while (try typist.readMore()) {}
+        if (!std.mem.endsWith(u8, typist.seen.items, "[end]")) {
+            try std.testing.expectEqualStrings("[end]", typist.seen.items);
+        }
+    }
+}
+
 fn echoLines(writer: *std.Io.Writer) anyerror!void {
     var environ_map = std.process.Environ.Map.init(std.heap.page_allocator);
     defer environ_map.deinit();

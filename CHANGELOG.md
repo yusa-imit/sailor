@@ -145,6 +145,8 @@ sailor gets smaller: what no program uses goes, see
   place, so that words ran together. In `fmt.Table` they moved what stands behind them.
 - `Histogram` measures its labels in cells and cuts them between characters.
 - `Buffer.fill` puts a character of two cells into every second cell. It put one into each.
+- A terminal that is closed ends `term.readByte`, the event loop and the line editor. At times they
+  failed with `InputOutput`.
 - `Buffer` keeps no control character, which would move the terminal or change its colors.
 - Letters with their marks, and Korean syllables in parts, are drawn as one character. Names of files
   on macOS are written so: `한글` showed as `ㅎㄱ`, and `café` as `cafe`.

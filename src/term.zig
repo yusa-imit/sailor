@@ -464,7 +464,11 @@ fn readByteUnix(timeout_ms: u32) !?u8 {
     }
 
     var buf: [1]u8 = undefined;
-    const n = try posix.read(posix.STDIN_FILENO, &buf);
+    const n = posix.read(posix.STDIN_FILENO, &buf) catch |err| switch (err) {
+        // A terminal that closes fails for a short time, until a read finds the end.
+        error.InputOutput => 0,
+        else => return err,
+    };
     return if (n == 0) error.EndOfStream else buf[0];
 }
 
