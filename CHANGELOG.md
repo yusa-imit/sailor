@@ -222,6 +222,8 @@ sailor gets smaller: what no program uses goes, see
 
 - `term.getSize` says that there is no terminal, also in a small build without libc. Such a program took a size out
   of nowhere, such as 4801x8424, when its output went into a file.
+- `color.ColorLevel.detect` finds the colors of a console of Windows, which has no `TERM`, and turns
+  them on. It said that there are none.
 - In raw mode on Windows, Ctrl+C is a key as on other systems. It ended the program.
 - Several bars at once, `progress.Multi`, no longer write over the lines that stood above them.
 - `high_contrast_light` had two colors with less than the contrast of 7 to 1 that it promised.

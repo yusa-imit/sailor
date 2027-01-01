@@ -4,6 +4,7 @@
 //! `ColorLevel.detect`, and writes plain text when the answer is `.none`.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const Writer = std.Io.Writer;
 
 /// How many colors the terminal shows.
@@ -17,14 +18,19 @@ pub const ColorLevel = enum {
     truecolor,
 
     /// What the environment says of stdout: `NO_COLOR`, `COLORTERM` and `TERM`. It is `.none` when
-    /// stdout is no terminal.
+    /// stdout is no terminal. A console of Windows understands the colors from then on.
     pub fn detect(
         environ_map: *const std.process.Environ.Map,
         io: std.Io,
     ) std.Io.Cancelable!ColorLevel {
-        if (!try std.Io.File.stdout().isTty(io)) return .none;
+        std.Io.File.stdout().enableAnsiEscapeCodes(io) catch |err| switch (err) {
+            error.Canceled => |e| return e,
+            error.NotTerminalDevice, error.Unexpected => return .none,
+        };
         return ofTerminal(environ_map);
     }
+
+    const unnamed: ColorLevel = if (builtin.os.tag == .windows) .truecolor else .none;
 
     fn ofTerminal(environ_map: *const std.process.Environ.Map) ColorLevel {
         // https://no-color.org
@@ -33,7 +39,8 @@ pub const ColorLevel = enum {
         for ([_][]const u8{ "truecolor", "24bit" }) |name| {
             if (std.mem.eql(u8, colorterm, name)) return .truecolor;
         }
-        const kind: []const u8 = environ_map.get("TERM") orelse "dumb";
+        // Windows does not name its console, which shows all colors.
+        const kind = environ_map.get("TERM") orelse return unnamed;
         for ([_][]const u8{ "dumb", "unknown" }) |name| {
             if (std.mem.eql(u8, kind, name)) return .none;
         }
@@ -194,7 +201,8 @@ test "ColorLevel" {
 
     var map: std.process.Environ.Map = .init(std.testing.allocator);
     defer map.deinit();
-    try std.testing.expectEqual(.none, ColorLevel.ofTerminal(&map));
+    const expected: ColorLevel = if (builtin.os.tag == .windows) .truecolor else .none;
+    try std.testing.expectEqual(expected, ColorLevel.ofTerminal(&map));
     try std.testing.expectEqual(.none, try ColorLevel.detect(&map, std.testing.io));
 }
 
