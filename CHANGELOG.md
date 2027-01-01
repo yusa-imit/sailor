@@ -99,6 +99,9 @@ sailor gets smaller: what no program uses goes, see
   `.{ .fg = .{ .basic = .red }, .attrs = .{ .bold = true } }` for `.{ .fg = .red, .bold = true }`. It also wrote
   the codes for the colors that were not set. `Color.hex(0xff8800)` takes the place of `fromRgb` and `fromHex`,
   `.{ .indexed = 208 }` that of `fromIndexed`, and `.bright_black` that of `.gray`, which was the same.
+- **Breaking**: a `tui.Theme` has styles and not colors: `theme.success` for `theme.success_style()`. The themes are
+  in it, `.nord` for `tui.theme.nord`, and `Theme.named("nord")` finds one. `muted` is no longer dim as well, which
+  hid it on many terminals.
 - **Breaking**: each thing has one name. The widgets are in `tui.widgets`, and what belongs to one alone is in it:
   `Table.Row` and `Table.Column`, `Tree.Node`, `LogViewer.Entry`, `Menu.Item`, `Block.Borders`. They had names such
   as `widgets.Row`, `widgets.TreeNode` and `tui.Spinner` beside. `tui` has short names only for what nearly every
@@ -168,6 +171,7 @@ sailor gets smaller: what no program uses goes, see
 
 ### Fixed
 
+- `high_contrast_light` had two colors with less than the contrast of 7 to 1 that it promised.
 - `Terminal.draw` works. It begins each frame with an empty buffer, so what is not drawn again goes
   away.
 - A character of two cells, as Korean, Chinese and Japanese ones are, no longer moves what stands

@@ -266,7 +266,7 @@ const table: tui.widgets.Table = .{
     },
     .rows = &.{ &.{ "a.zig", "120" }, &.{ "b.zig", "80" } },
     .selected = 0,
-    .selected_style = theme.selection_style(),
+    .selected_style = theme.selection,
 };
 table.render(&buffer, parts[1]);
 ```
@@ -291,22 +291,22 @@ for another widget above something, call `buffer.clearArea(area)` before it. [AD
 
 ## Themes
 
-A `Theme` names colors by what they are for. Take one, or write your own, and give its styles to the widgets:
+A `Theme` has styles by what they are for. Take one, change it if you like, and give its styles to the widgets:
 
 ```zig
-const theme = tui.theme.nord;
+const theme: tui.Theme = .nord;
 ```
 
 ```zig
 const status: tui.widgets.StatusBar = .{
     .left = &.{.{ .content = "2 files" }},
-    .right = &.{.{ .content = "saved", .style = theme.success_style() }},
+    .right = &.{.{ .content = "saved", .style = theme.success }},
 };
 status.render(&buffer, parts[2]);
 ```
 
-There are `default_dark`, `light`, `nord`, `dracula`, `gruvbox`, `solarized_dark` and four with a high contrast.
-`tui.theme.getTheme` finds one by its name, for a setting.
+There are `dark`, `light`, `nord`, `dracula`, `gruvbox`, `solarized_dark` and four with a high contrast:
+`high_contrast_dark`, `_light`, `_amber` and `_green`. `Theme.named` finds one by its name, for a setting.
 
 ## The mouse
 

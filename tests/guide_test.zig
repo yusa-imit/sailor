@@ -143,7 +143,7 @@ test "layout and widgets" {
     });
     defer gpa.free(parts);
 
-    const theme = tui.theme.nord;
+    const theme: tui.Theme = .nord;
     const tabs: tui.widgets.Tabs = .{ .titles = &.{ "Files", "Log" } };
     tabs.render(&buffer, parts[0]);
 
@@ -154,13 +154,13 @@ test "layout and widgets" {
         },
         .rows = &.{ &.{ "a.zig", "120" }, &.{ "b.zig", "80" } },
         .selected = 0,
-        .selected_style = theme.selection_style(),
+        .selected_style = theme.selection,
     };
     table.render(&buffer, parts[1]);
 
     const status: tui.widgets.StatusBar = .{
         .left = &.{.{ .content = "2 files" }},
-        .right = &.{.{ .content = "saved", .style = theme.success_style() }},
+        .right = &.{.{ .content = "saved", .style = theme.success }},
     };
     status.render(&buffer, parts[2]);
 
