@@ -1,11 +1,10 @@
 //! Programs that fill the screen: `layout` divides it, `widgets` draw into a `Buffer`, `Terminal`
-//! writes what has changed, and `AsyncEventLoop` gives the keys.
+//! writes what has changed, and `Events` gives the keys.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const getSize = @import("../term.zig").getSize;
 
-pub const async_loop = @import("async_loop.zig");
 pub const buffer = @import("buffer.zig");
 pub const flexbox = @import("flexbox.zig");
 pub const input = @import("input.zig");
@@ -51,11 +50,11 @@ pub const widgets = struct {
 };
 
 // What nearly every program needs has a short name.
-pub const AsyncEventLoop = async_loop.AsyncEventLoop;
 pub const Buffer = buffer.Buffer;
 pub const Cell = buffer.Cell;
 pub const Color = @import("../color.zig").Color;
 pub const Constraint = layout.Constraint;
+pub const Events = @import("events.zig").Events;
 pub const Line = @import("text.zig").Line;
 pub const Rect = layout.Rect;
 pub const Span = @import("text.zig").Span;

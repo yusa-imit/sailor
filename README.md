@@ -13,8 +13,8 @@ without them: see [ADR 0002](docs/adr/0002-sailor-keeps-what-is-used.md).
 
 - **CLI layer**: `term`, `color`, `arg` (flags, subcommands, did-you-mean), `repl` (line editor,
   history, completion), `progress` (bar, spinner), `fmt` (table, CSV).
-- **TUI core**: double-buffered diffing renderer, constraint layout, flexbox, theming, async event
-  loop, mouse input.
+- **TUI core**: double-buffered diffing renderer, constraint layout, flexbox, theming, keys, the
+  mouse, and a new size of the terminal.
 - **Widgets**: Block, Paragraph, List, Table, Tree, Input, TextArea, Tabs, Menu, Select, Checkbox,
   Dialog, Popup, Notification, StatusBar, Scrollbar, Gauge, Spinner, and the plain charts: Sparkline,
   BarChart, LineChart, Histogram, ScatterPlot and TimeSeriesChart.
@@ -78,7 +78,7 @@ takes an `io: std.Io` argument, first after the receiver; libraries never constr
 | `repl` | Line editor, history, completion, multi-line validation |
 | `progress` | Progress bar, spinner, and several of them at once |
 | `fmt` | Results as a table or as CSV |
-| `tui` | Buffer, layout solver, style, theming, widgets, event loop |
+| `tui` | Buffer, layout, flexbox, themes, widgets, keys and the mouse |
 
 Modules are layered `term → color → arg → repl → progress → fmt → tui`; lower layers never
 import higher ones, so `sailor.color` can be used without pulling in `sailor.tui`.

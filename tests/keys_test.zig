@@ -100,8 +100,8 @@ test "input: the mouse" {
 }
 
 test "input: the mouse with keys held, and without a button" {
-    const ctrl: sailor.tui.mouse.Modifiers = .{ .ctrl = true };
-    const shift: sailor.tui.mouse.Modifiers = .{ .shift = true };
+    const ctrl: Modifiers = .{ .ctrl = true };
+    const shift: Modifiers = .{ .shift = true };
     try expectEvents(&.{
         .{ .mouse = .{ .event_type = .drag, .button = .left, .x = 1, .y = 2, .modifiers = ctrl } },
         .{ .mouse = .{ .event_type = .move, .button = .none, .x = 1, .y = 2 } },

@@ -183,11 +183,11 @@ fn readLines(environ_map: *std.process.Environ.Map, out: *std.Io.Writer) !void {
     }
 }
 
-fn click(out: *std.Io.Writer, loop: *tui.AsyncEventLoop, list_area: tui.Rect) !?usize {
+fn click(out: *std.Io.Writer, events: *tui.Events, list_area: tui.Rect) !?usize {
     try tui.mouse.enableTracking(out, .click);
     defer tui.mouse.disableTracking(out) catch {};
     try out.flush();
-    const event = try loop.pollEvent(.timeout, 250) orelse return null;
+    const event = try events.next(250) orelse return null;
     if (event != .mouse or event.mouse.event_type != .press) return null;
     if (!list_area.contains(event.mouse.x, event.mouse.y)) return null;
     return event.mouse.y - list_area.y;
