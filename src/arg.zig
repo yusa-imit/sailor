@@ -71,7 +71,8 @@ pub const Problem = union(enum) {
                     .float => "a number",
                     .string => "a text",
                 };
-                try writer.print("--{s} needs {s}, not \"{s}\"", .{ it.flag.name, expected, it.value });
+                try writer.print("--{s} needs {s}", .{ it.flag.name, expected });
+                try writer.print(", not \"{s}\"", .{it.value});
             },
         }
     }
@@ -129,7 +130,7 @@ pub fn Parser(comptime flags: []const FlagDef) type {
         /// True if a switch is given, or the value of another flag. Without a default, that is null
         /// if it is not given. The last one counts.
         pub fn get(self: *const ThisParser, comptime name: []const u8) Result(name) {
-            const index = comptime indexOf(name);
+            const index = comptime indexOf(flags, name);
             var count = self.given.items.len;
             while (count > 0) : (count -= 1) {
                 const one = self.given.items[count - 1];
@@ -139,11 +140,12 @@ pub fn Parser(comptime flags: []const FlagDef) type {
         }
 
         /// Each value of a flag that can be given several times.
-        pub fn all(self: *const ThisParser, comptime name: []const u8) Values(indexOf(name)) {
+        pub fn all(self: *const ThisParser, comptime name: []const u8) Values(name) {
             return .{ .rest = self.given.items };
         }
 
-        fn Values(comptime index: usize) type {
+        fn Values(comptime name: []const u8) type {
+            const index = indexOf(flags, name);
             const field = @tagName(flags[index].type);
             return struct {
                 rest: []const Given,
@@ -160,12 +162,7 @@ pub fn Parser(comptime flags: []const FlagDef) type {
         }
 
         fn Result(comptime name: []const u8) type {
-            return @TypeOf(defaultOf(flags[indexOf(name)]));
-        }
-
-        fn indexOf(comptime name: []const u8) usize {
-            @setEvalBranchQuota(1_000 + flags.len * 100);
-            return find(name) orelse @compileError("there is no flag " ++ name);
+            return @TypeOf(defaultOf(flags[indexOf(flags, name)]));
         }
 
         fn find(name: []const u8) ?usize {
@@ -262,8 +259,17 @@ pub fn Parser(comptime flags: []const FlagDef) type {
     };
 }
 
+fn indexOf(comptime flags: []const FlagDef, comptime name: []const u8) usize {
+    // For a function that asks for all of them, one by one
+    @setEvalBranchQuota(1_000 + flags.len * flags.len * 100);
+    return for (flags, 0..) |flag, index| {
+        if (std.mem.eql(u8, flag.name, name)) break index;
+    } else @compileError("there is no flag " ++ name);
+}
+
 fn writeFlag(writer: *std.Io.Writer, flag: FlagDef) std.Io.Writer.Error!void {
-    if (flag.short) |letter| try writer.print("  -{c}, ", .{letter}) else try writer.writeAll("      ");
+    try writer.writeAll("  ");
+    if (flag.short) |letter| try writer.print("-{c}, ", .{letter}) else try writer.writeAll("    ");
     try writer.print("--{s}", .{flag.name});
     if (flag.type != .bool) try writer.print(" <{t}>", .{flag.type});
     if (flag.help.len > 0) try writer.print("\n      {s}", .{flag.help});
@@ -411,20 +417,23 @@ test "Parser" {
     for (cases) |case| try expectParsed(case[0], case[1]);
 }
 
+const many_flags = many: {
+    @setEvalBranchQuota(100_000);
+    var flags: [100]FlagDef = undefined;
+    for (&flags, 0..) |*flag, index| {
+        const name = std.fmt.comptimePrint("one-of-many-{d}", .{index});
+        flag.* = .{ .name = name, .type = .int };
+    }
+    break :many flags;
+};
+
 test "Parser: a program can have many flags" {
-    const many = comptime many: {
-        var flags: [100]FlagDef = undefined;
-        for (&flags, 0..) |*flag, index| {
-            const name = std.fmt.comptimePrint("the-option-with-number-{d}", .{index});
-            flag.* = .{ .name = name, .type = .int };
-        }
-        break :many flags;
-    };
-    var parser: Parser(&many) = .init(testing.allocator);
+    var parser: Parser(&many_flags) = .init(testing.allocator);
     defer parser.deinit();
-    try parser.parse(&.{"--the-option-with-number-99=7"});
-    try testing.expectEqual(7, parser.get("the-option-with-number-99"));
-    try testing.expectEqual(null, parser.get("the-option-with-number-98"));
+    try parser.parse(&.{"--one-of-many-99=7"});
+    inline for (many_flags, 0..) |flag, index| {
+        try testing.expectEqual(if (index == 99) 7 else null, parser.get(flag.name));
+    }
 }
 
 test "Parser.parseFlags" {
@@ -447,7 +456,8 @@ test "Parser.parseFlags" {
 }
 
 test "Parser: a digit can be a flag" {
-    var parser: Parser(&.{.{ .name = "one", .short = '1', .type = .bool }}) = .init(testing.allocator);
+    const flags = [_]FlagDef{.{ .name = "one", .short = '1', .type = .bool }};
+    var parser: Parser(&flags) = .init(testing.allocator);
     defer parser.deinit();
     try parser.parse(&.{ "-1", "-2" });
     try testing.expect(parser.get("one"));
