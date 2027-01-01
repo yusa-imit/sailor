@@ -79,6 +79,7 @@ sailor gets smaller: what no program uses goes, see
   background that only it asked; `SpanBuilder` and `LineBuilder`; and the functions for what the fields say, such
   as `Style.withForeground(.red).withBold()` for `.{ .fg = .red, .bold = true }` and `Span.raw("text")` for
   `.{ .content = "text" }`.
+- `env.get`, which copied a text for `environ_map.get(key) orelse default`.
 - `arg.Commands`, which no program used. `parseFlags` reads the flags before a command, and another parser those
   behind it. `arg.closest` finds the name that was meant.
 - Of the event loop: `spawnTask` with its threads, for which `std.Io` has `async`, and `pushEvent`, `requestQuit`
@@ -99,6 +100,8 @@ sailor gets smaller: what no program uses goes, see
 - **Breaking**: `term.readByte` returns `error.EndOfStream` when the terminal is closed. It returned
   null, as for a time without a byte, so that a loop around it never ended.
 - `tui.input.Decoder` takes the place of `async_loop.decodeEventBytes`.
+- **Breaking**: `env.getBool` is the default when the variable has neither yes nor no in it, as `getInt` is when there
+  is no number. It was false, also with a default of true.
 - **Breaking**: the parser of `arg` returns each value with the type of its flag: `parser.get("jobs")` is an `i64` if the
   flag has a default, and a `?i64` if not. It takes the place of `getInt("jobs", 1)` and the like, which returned the
   default when the flag was of another type. `all` gives each value of a flag that is given several times.
