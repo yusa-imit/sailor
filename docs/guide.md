@@ -8,7 +8,7 @@ All code here is a part of [`tests/guide_test.zig`](../tests/guide_test.zig) or 
 
 - [What every call needs](#what-every-call-needs)
 - Lines: [colors](#colors), [arguments](#arguments), [a line editor](#a-line-editor),
-  [progress](#progress), [tables, JSON and CSV](#tables-json-and-csv)
+  [progress](#progress), [tables and CSV](#tables-and-csv)
 - The screen: [a whole program](#a-program-that-fills-the-screen), [layout](#layout), [text](#text),
   [widgets](#widgets), [themes](#themes), [the mouse](#the-mouse), [tests](#tests-without-a-terminal)
 - [When something looks wrong](#when-something-looks-wrong)
@@ -118,35 +118,28 @@ for (0..3) |done| {
 without a known end. Give a bar the time since the start as `.elapsed`, and it says how long the rest takes.
 When stdout is no terminal, write the last state once with `bar.write(out)`.
 
-## Tables, JSON and CSV
+## Tables and CSV
 
 ```zig
-var table: sailor.fmt.Table = try .init(gpa, &.{ "name", "size" }, .{
-    .alignments = &.{ .left, .right },
-});
-defer table.deinit();
-try table.addRow(&.{ "서울", "605" });
-try table.addRow(&.{ "Busan", "770" });
-try table.render(out);
+const table: sailor.fmt.Table = .{
+    .columns = &.{ .{ .title = "name" }, .{ .title = "size", .alignment = .right } },
+    .rows = &.{ &.{ "서울", "605" }, &.{ "Busan", "770" } },
+};
+try table.write(gpa, out);
 ```
 
-A table keeps its rows to find the widths. The other formats write at once, so they are for any number of rows:
+A table needs all its rows to find the widths. With a `.max_width`, a longer text of a column goes on in the next
+line, and `.borders = false` leaves only the spaces between the columns. `Csv` writes at once, so it is for any
+number of rows:
 
 ```zig
-var array: sailor.fmt.JsonArray(*std.Io.Writer) = try .init(out);
-var object = try array.beginObject();
-try object.addString("name", "서울");
-try object.addNumber("size", 605);
-try object.end();
-try array.end();
-```
-
-```zig
-var csv: sailor.fmt.Csv(*std.Io.Writer) = .init(out, .{});
+var csv: sailor.fmt.Csv = .{ .writer = out };
 try csv.writeField("Seoul, Korea");
 try csv.writeField("605");
 try csv.endRow();
 ```
+
+For JSON, take `std.json.Stringify`.
 
 ## A program that fills the screen
 

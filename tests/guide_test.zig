@@ -82,26 +82,17 @@ test "results" {
     var output: Output = .init();
     const out = &output.writer.writer;
 
-    var table: sailor.fmt.Table = try .init(gpa, &.{ "name", "size" }, .{
-        .alignments = &.{ .left, .right },
-    });
-    defer table.deinit();
-    try table.addRow(&.{ "서울", "605" });
-    try table.addRow(&.{ "Busan", "770" });
-    try table.render(out);
+    const table: sailor.fmt.Table = .{
+        .columns = &.{ .{ .title = "name" }, .{ .title = "size", .alignment = .right } },
+        .rows = &.{ &.{ "서울", "605" }, &.{ "Busan", "770" } },
+    };
+    try table.write(gpa, out);
 
-    var array: sailor.fmt.JsonArray(*std.Io.Writer) = try .init(out);
-    var object = try array.beginObject();
-    try object.addString("name", "서울");
-    try object.addNumber("size", 605);
-    try object.end();
-    try array.end();
-    try out.writeByte('\n');
-
-    var csv: sailor.fmt.Csv(*std.Io.Writer) = .init(out, .{});
+    var csv: sailor.fmt.Csv = .{ .writer = out };
     try csv.writeField("Seoul, Korea");
     try csv.writeField("605");
     try csv.endRow();
+
     try output.expect(
         \\┌───────┬──────┐
         \\│ name  │ size │
@@ -109,7 +100,6 @@ test "results" {
         \\│ 서울  │  605 │
         \\│ Busan │  770 │
         \\└───────┴──────┘
-        \\[{"name":"서울","size":605}]
         \\"Seoul, Korea",605
         \\
     );

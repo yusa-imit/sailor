@@ -70,6 +70,8 @@ sailor gets smaller: what no program uses goes, see
   `symbols.radio` and `symbols.checkbox`.
 - What did not compile when a program called it: `term.windows` with its pseudo console,
   `GraphemeIterator.prev`, and `RenderHooks` of `tui`, which only `Terminal.draw` called.
+- Of `fmt`: `JsonArray` and `JsonObject`, which could do less than `std.json.Stringify`, `Plain`, which was
+  `print("{s}: {s}\n", …)`, `Mode`, and the least width and the padding of a table.
 - `color.ColorTheme`, beside which `tui.theme` has the themes, with the question to the terminal for its
   background that only it asked; `SpanBuilder` and `LineBuilder`; and the functions for what the fields say, such
   as `Style.withForeground(.red).withBold()` for `.{ .fg = .red, .bold = true }` and `Span.raw("text")` for
@@ -99,6 +101,11 @@ sailor gets smaller: what no program uses goes, see
   `.{ .fg = .{ .basic = .red }, .attrs = .{ .bold = true } }` for `.{ .fg = .red, .bold = true }`. It also wrote
   the codes for the colors that were not set. `Color.hex(0xff8800)` takes the place of `fromRgb` and `fromHex`,
   `.{ .indexed = 208 }` that of `fromIndexed`, and `.bright_black` that of `.gray`, which was the same.
+- **Breaking**: a `fmt.Table` has `.columns` and `.rows`, as the widget has, and a `write`. Each column has its own
+  `.max_width`, which also holds for the title. Without borders there is a line below each title, and nothing
+  behind the last text. `fmt.Csv` is a struct with a writer, without a type as argument.
+- Control characters in a text do not reach the terminal through a `fmt.Table`, so a result cannot clear the screen.
+- A row of CSV with one empty field is `""` and not an empty line, which many programs skip.
 - **Breaking**: a `progress.Bar` and a `Spinner` are what they show, as the widgets are, and keep no state:
   `.{ .done = 1, .total = 3 }`, with `write` for `render`. They ask neither the environment nor the clock: give them
   a `.style` and `.elapsed`. `progress.Lines` writes some of them over the time before, as `renderLine` and `Multi`

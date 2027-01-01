@@ -12,7 +12,7 @@ without them: see [ADR 0002](docs/adr/0002-sailor-keeps-what-is-used.md).
 **What is there:**
 
 - **CLI layer**: `term`, `color`, `arg` (flags, subcommands, did-you-mean), `repl` (line editor,
-  history, completion), `progress` (bar, spinner), `fmt` (table, JSON, CSV, plain).
+  history, completion), `progress` (bar, spinner), `fmt` (table, CSV).
 - **TUI core**: double-buffered diffing renderer, constraint layout, flexbox, theming, async event
   loop, mouse input.
 - **Widgets**: Block, Paragraph, List, Table, Tree, Input, TextArea, Tabs, Menu, Select, Checkbox,
@@ -77,7 +77,7 @@ takes an `io: std.Io` argument, first after the receiver; libraries never constr
 | `arg` | Flag and subcommand parser, generated help, did-you-mean suggestions |
 | `repl` | Line editor, history, completion, multi-line validation |
 | `progress` | Progress bar, spinner, and several of them at once |
-| `fmt` | Table, JSON, CSV and plain-text result formatters |
+| `fmt` | Results as a table or as CSV |
 | `tui` | Buffer, layout solver, style, theming, widgets, event loop |
 
 Modules are layered `term → color → arg → repl → progress → fmt → tui`; lower layers never
