@@ -36,8 +36,8 @@ const App = struct {
         const number = try std.fmt.bufPrint(&text, "{d}", .{self.count});
         const color: tui.Color = if (self.count < 0) .red else .green;
         const lines = [_]tui.Line{
-            .{ .spans = &.{tui.Span.styled(number, .{ .fg = color, .bold = true })} },
-            .{ .spans = &.{tui.Span.raw("Up and Down count, q leaves")} },
+            .{ .spans = &.{.{ .content = number, .style = .{ .fg = color, .bold = true } }} },
+            .{ .spans = &.{.{ .content = "Up and Down count, q leaves" }} },
         };
         const paragraph: tui.widgets.Paragraph = .{ .lines = &lines, .alignment = .center };
         paragraph.render(frame.buffer, block.inner(frame.area));

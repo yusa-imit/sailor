@@ -2,7 +2,7 @@
 
 const Buffer = @import("../buffer.zig").Buffer;
 const Rect = @import("../layout.zig").Rect;
-const Style = @import("../style.zig").Style;
+const Style = @import("../../color.zig").Style;
 const Block = @import("block.zig").Block;
 const TextArea = @import("textarea.zig").TextArea;
 

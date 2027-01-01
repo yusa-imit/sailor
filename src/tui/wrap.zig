@@ -2,9 +2,8 @@
 
 const std = @import("std");
 const assert = std.debug.assert;
-const style_mod = @import("style.zig");
-const Line = style_mod.Line;
-const Style = style_mod.Style;
+const Line = @import("text.zig").Line;
+const Style = @import("../color.zig").Style;
 const unicode = @import("../unicode.zig");
 
 /// Where a text goes on in the next row. A line end in the text does it always.

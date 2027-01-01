@@ -4,7 +4,7 @@
 const std = @import("std");
 const sailor = @import("sailor");
 const Buffer = sailor.tui.Buffer;
-const Line = sailor.tui.style.Line;
+const Line = sailor.tui.Line;
 const UnicodeWidth = sailor.unicode.UnicodeWidth;
 
 const gpa = std.testing.allocator;

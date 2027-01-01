@@ -197,7 +197,7 @@ pub const Bar = struct {
         try writer.writeAll("[");
 
         if (self.use_color) {
-            const s = color.Style{ .fg = .{ .basic = .green }, .attrs = .{ .bold = true } };
+            const s = color.Style{ .fg = .green, .bold = true };
             try s.write(writer);
         }
 
@@ -288,7 +288,7 @@ pub const Spinner = struct {
         const frame = frames_list[self.frame_index];
 
         if (self.use_color) {
-            const s = color.Style{ .fg = .{ .basic = .cyan }, .attrs = .{ .bold = true } };
+            const s = color.Style{ .fg = .cyan, .bold = true };
             try s.write(writer);
         }
 

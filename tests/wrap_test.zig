@@ -3,14 +3,14 @@
 const std = @import("std");
 const sailor = @import("sailor");
 const wrap = sailor.tui.wrap;
-const Line = sailor.tui.style.Line;
-const Span = sailor.tui.style.Span;
+const Line = sailor.tui.Line;
+const Span = sailor.tui.Span;
 const UnicodeWidth = sailor.unicode.UnicodeWidth;
 
 const gpa = std.testing.allocator;
 
 fn expectRows(expected: []const []const u8, text: []const u8, width: usize, mode: wrap.Wrap) !void {
-    const line: Line = .{ .spans = &.{Span.raw(text)} };
+    const line: Line = .{ .spans = &.{.{ .content = text }} };
     var rows = wrap.rows(line, mode);
     for (expected) |row_expected| {
         const row = rows.next(width).?;
@@ -47,7 +47,7 @@ test "wrap: characters of two cells stay whole" {
     try expectRows(&.{ "한글은", "두 칸" }, "한글은 두 칸", 6, .word);
     try expectRows(&.{ "한", "글" }, "한글", 3, .word);
     // None of them has a place, and the rows come to an end all the same.
-    const line: Line = .{ .spans = &.{Span.raw("한a")} };
+    const line: Line = .{ .spans = &.{.{ .content = "한a" }} };
     var rows = wrap.rows(line, .word);
     try std.testing.expectEqual(0, rows.next(1).?.cells);
     try std.testing.expectEqual(1, rows.next(1).?.cells);
@@ -61,7 +61,7 @@ test "wrap: none, and the end of a line in the text" {
 }
 
 test "wrap: a word goes over several spans" {
-    const line: Line = .{ .spans = &.{ Span.raw("one tw"), Span.raw(""), Span.raw("o thr"), Span.raw("ee") } };
+    const line: Line = .{ .spans = &.{ .{ .content = "one tw" }, .{ .content = "" }, .{ .content = "o thr" }, .{ .content = "ee" } } };
     var rows = wrap.rows(line, .word);
     const first = rows.next(6).?;
     try std.testing.expectEqual(wrap.Cursor{ .span = 0, .byte = 3 }, first.end);
@@ -81,7 +81,7 @@ test "wrap: rows hold all characters but the spaces between them, for any text" 
         for (0..random.random().uintAtMost(usize, 20)) |_| {
             try text.appendSlice(gpa, chars[random.random().uintLessThan(usize, chars.len)]);
         }
-        const line: Line = .{ .spans = &.{Span.raw(text.items)} };
+        const line: Line = .{ .spans = &.{.{ .content = text.items }} };
         const mode: wrap.Wrap = if (random.random().boolean()) .word else .char;
         const width = random.random().intRangeAtMost(usize, 2, 9);
         var rows = wrap.rows(line, mode);

@@ -3,7 +3,7 @@
 const std = @import("std");
 const Buffer = @import("../buffer.zig").Buffer;
 const Rect = @import("../layout.zig").Rect;
-const Style = @import("../style.zig").Style;
+const Style = @import("../../color.zig").Style;
 const LineIter = @import("../line_iter.zig").LineIter;
 const Braille = @import("../symbols.zig").Braille;
 

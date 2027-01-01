@@ -159,8 +159,8 @@ test "layout and widgets" {
     table.render(&buffer, parts[1]);
 
     const status: tui.widgets.StatusBar = .{
-        .left = &.{tui.Span.raw("2 files")},
-        .right = &.{tui.Span.styled("saved", theme.success_style())},
+        .left = &.{.{ .content = "2 files" }},
+        .right = &.{.{ .content = "saved", .style = theme.success_style() }},
     };
     status.render(&buffer, parts[2]);
 

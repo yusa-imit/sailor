@@ -2,9 +2,8 @@
 
 const Buffer = @import("../buffer.zig").Buffer;
 const Rect = @import("../layout.zig").Rect;
-const style_mod = @import("../style.zig");
-const Style = style_mod.Style;
-const Span = style_mod.Span;
+const Style = @import("../../color.zig").Style;
+const Span = @import("../text.zig").Span;
 const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
 const Row = @import("rows.zig").Row;
 

@@ -2,7 +2,7 @@
 
 const Buffer = @import("../buffer.zig").Buffer;
 const Rect = @import("../layout.zig").Rect;
-const Style = @import("../style.zig").Style;
+const Style = @import("../../color.zig").Style;
 
 pub const Scrollbar = struct {
     pub const Orientation = enum { vertical, horizontal };
