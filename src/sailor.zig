@@ -20,7 +20,6 @@ pub const bidi = @import("bidi.zig");
 pub const color = @import("color.zig");
 pub const env = @import("env.zig");
 pub const fmt = @import("fmt.zig");
-pub const grapheme = @import("grapheme.zig");
 pub const profiler = @import("profiler.zig");
 pub const progress = @import("progress.zig");
 pub const repl = @import("repl.zig");

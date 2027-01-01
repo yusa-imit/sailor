@@ -4,7 +4,6 @@ build.zig|line_length|-|3
 src/arg.zig|function_length|Parser|175
 src/bidi.zig|line_length|-|4
 src/color.zig|line_length|-|1
-src/grapheme.zig|line_length|-|1
 src/profiler.zig|line_length|-|4
 src/progress.zig|line_length|-|1
 src/repl.zig|line_length|-|8
