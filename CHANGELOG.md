@@ -79,6 +79,9 @@ sailor gets smaller: what no program uses goes, see
   background that only it asked; `SpanBuilder` and `LineBuilder`; and the functions for what the fields say, such
   as `Style.withForeground(.red).withBold()` for `.{ .fg = .red, .bold = true }` and `Span.raw("text")` for
   `.{ .content = "text" }`.
+- Of `Buffer`: `getConst`, `getChar`, `getStyle`, `getLine`, `clearArea`, `clone`, `resize` and `check_invariants`, and of
+  `Cell` all functions. `get` gives a cell with its character and style. `Terminal.clear` too, which `draw` does, and
+  `Frame.setString` and `Frame.fill`, which `frame.buffer` has.
 - `grapheme`, which no program used. It counted a family of emoji as two cells, while everything that sailor draws
   counts each character. Use `unicode`, which the widgets and the line editor do as well.
 - `env.get`, which copied a text for `environ_map.get(key) orelse default`.
@@ -102,6 +105,9 @@ sailor gets smaller: what no program uses goes, see
 - **Breaking**: `term.readByte` returns `error.EndOfStream` when the terminal is closed. It returned
   null, as for a time without a byte, so that a loop around it never ended.
 - `tui.input.Decoder` takes the place of `async_loop.decodeEventBytes`.
+- **Breaking**: `after.writeChanges(before, writer)` takes the place of `buffer.diff` and `buffer.renderDiff`, and
+  needs no memory. It does not end a style that it has not begun.
+- `{f}` prints what is in a `Buffer` as text, for a test. `Buffer.get` returns the cell and not a pointer to it.
 - **Breaking**: `env.getBool` is the default when the variable has neither yes nor no in it, as `getInt` is when there
   is no number. It was false, also with a default of true.
 - **Breaking**: the parser of `arg` returns each value with the type of its flag: `parser.get("jobs")` is an `i64` if the

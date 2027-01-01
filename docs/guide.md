@@ -350,7 +350,7 @@ return event.mouse.y - list_area.y;
 
 ## Tests without a terminal
 
-A widget draws into a `Buffer`, and a test can read it:
+A widget draws into a `Buffer`, and `{f}` prints that as text:
 
 ```zig
 var buffer: tui.Buffer = try .init(gpa, 12, 3);
@@ -358,10 +358,10 @@ defer buffer.deinit();
 const list: tui.widgets.List = .{ .items = &.{ "one", "둘" }, .selected = 1 };
 list.render(&buffer, .{ .x = 0, .y = 0, .width = 12, .height = 3 });
 
-const line = buffer.getLine(1, 0, 12);
-defer gpa.free(line);
-try std.testing.expectEqualStrings("> 둘", std.mem.trimEnd(u8, line, " "));
+try std.testing.expectFmt("  one\n> 둘\n\n", "{f}", .{buffer});
 ```
+
+`buffer.get(x, y)` has the style of a cell too.
 
 For the state, call `handle` with events. For a whole program, `Terminal.initSize` is a screen of any size that
 needs no terminal.

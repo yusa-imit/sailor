@@ -115,11 +115,6 @@ pub const Terminal = struct {
         return Rect{ .x = 0, .y = 0, .width = self.width, .height = self.height };
     }
 
-    /// Clear terminal
-    pub fn clear(self: *Terminal) void {
-        self.current.clear();
-    }
-
     /// Lets `render` draw a whole frame, and writes to `writer` what is not on the screen yet. The
     /// first frame expects an empty screen.
     pub fn draw(
@@ -132,31 +127,16 @@ pub const Terminal = struct {
         var frame: Frame = .{ .buffer = &self.current, .area = self.size() };
         try render(context, &frame);
 
-        const ops = try buffer.diff(self.allocator, self.previous, self.current);
-        defer self.allocator.free(ops);
-        try buffer.renderDiff(ops, writer);
+        try self.current.writeChanges(self.previous, writer);
         try writer.flush();
         std.mem.swap(Buffer, &self.current, &self.previous);
     }
 };
 
-/// Frame represents a drawing context
+/// Where a frame is drawn: all of `area`.
 pub const Frame = struct {
     buffer: *Buffer,
     area: Rect,
-
-    /// Set string at position within frame area
-    pub fn setString(self: *Frame, x: u16, y: u16, str: []const u8, style_val: Style) void {
-        const abs_x = self.area.x + x;
-        const abs_y = self.area.y + y;
-        self.buffer.setString(abs_x, abs_y, str, style_val);
-    }
-
-    /// Fill area with character and style
-    pub fn fill(self: *Frame, area: Rect, char: u21, style_val: Style) void {
-        const abs_area = Rect{ .x = self.area.x + area.x, .y = self.area.y + area.y, .width = area.width, .height = area.height };
-        self.buffer.fill(abs_area, char, style_val);
-    }
 };
 
 /// Keyboard event
@@ -215,25 +195,12 @@ test "Terminal init and size" {
     try std.testing.expect(rect.height > 0);
 }
 
-test "Terminal clear" {
-    if (!try std.Io.File.stdout().isTty(std.testing.io)) return error.SkipZigTest;
-
-    var term = try Terminal.init(std.testing.allocator);
-    defer term.deinit();
-
-    term.current.set(5, 5, .{ .char = 'X', .style = .{} });
-    term.clear();
-
-    const cell = term.current.getConst(5, 5).?;
-    try std.testing.expectEqual(' ', cell.char);
-}
-
 test "Terminal.draw writes what has changed" {
     var terminal = try Terminal.initSize(std.testing.allocator, 10, 2);
     defer terminal.deinit();
     const render = struct {
         fn render(text: []const u8, frame: *Frame) anyerror!void {
-            frame.setString(1, 1, text, .{});
+            frame.buffer.setString(1, 1, text, .{});
         }
     }.render;
 
@@ -258,7 +225,7 @@ test "Terminal.resize clears the screen once" {
     defer terminal.deinit();
     const render = struct {
         fn render(text: []const u8, frame: *Frame) anyerror!void {
-            frame.setString(frame.area.width - 1, 0, text, .{});
+            frame.buffer.setString(frame.area.width - 1, 0, text, .{});
         }
     }.render;
 
@@ -277,55 +244,6 @@ test "Terminal.resize clears the screen once" {
         try terminal.draw(&writer, @as([]const u8, "x"), render);
         try std.testing.expectEqualStrings(expected, writer.buffered());
     }
-}
-
-test "Frame setString" {
-    var buf = try Buffer.init(std.testing.allocator, 20, 10);
-    defer buf.deinit();
-
-    var frame = Frame{
-        .buffer = &buf,
-        .area = Rect{ .x = 2, .y = 2, .width = 15, .height = 8 },
-    };
-
-    frame.setString(0, 0, "Test", .{});
-
-    try std.testing.expectEqual('T', buf.get(2, 2).?.char);
-    try std.testing.expectEqual('e', buf.get(3, 2).?.char);
-}
-
-test "Frame fill" {
-    var buf = try Buffer.init(std.testing.allocator, 20, 10);
-    defer buf.deinit();
-
-    var frame = Frame{
-        .buffer = &buf,
-        .area = Rect{ .x = 5, .y = 5, .width = 10, .height = 5 },
-    };
-
-    frame.fill(Rect{ .x = 0, .y = 0, .width = 3, .height = 2 }, 'X', .{});
-
-    try std.testing.expectEqual('X', buf.get(5, 5).?.char);
-    try std.testing.expectEqual('X', buf.get(7, 6).?.char);
-    try std.testing.expectEqual(' ', buf.get(10, 5).?.char);
-}
-
-test "KeyCode enum" {
-    const key1: KeyCode = .{ .char = 'a' };
-    const key2: KeyCode = .enter;
-    const key3: KeyCode = .{ .f = 1 };
-
-    try std.testing.expectEqual('a', key1.char);
-    try std.testing.expectEqual(KeyCode.enter, key2);
-    try std.testing.expectEqual(1, key3.f);
-}
-
-test "Event union" {
-    const ev1 = Event{ .key = .{ .code = .{ .char = 'x' } } };
-    const ev2 = Event{ .resize = .{ .width = 80, .height = 24 } };
-
-    try std.testing.expectEqual('x', ev1.key.code.char);
-    try std.testing.expectEqual(80, ev2.resize.width);
 }
 
 test {
