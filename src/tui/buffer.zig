@@ -179,7 +179,11 @@ pub const Buffer = struct {
             if (area.x >= col_end) break;
             const cells = self.cells[@as(usize, row) * self.width ..][0..self.width];
             if (area.x > 0 and isWide(cells[area.x - 1])) cells[area.x - 1].char = ' ';
-            @memset(cells[area.x..col_end], cell);
+            if (isWide(cell)) {
+                fillWide(cells[area.x..col_end], cell);
+            } else {
+                @memset(cells[area.x..col_end], cell);
+            }
         }
     }
 
@@ -250,6 +254,14 @@ pub const Buffer = struct {
         return result.toOwnedSlice(self.allocator) catch &[_]u8{};
     }
 };
+
+/// As many of a character that takes two cells as there is room for, and a space in a last cell.
+fn fillWide(cells: []Cell, cell: Cell) void {
+    for (cells, 0..) |*one, index| {
+        const has_place = index % 2 == 0 and index + 1 < cells.len;
+        one.* = .{ .char = if (has_place) cell.char else ' ', .style = cell.style };
+    }
+}
 
 /// Whether `cell` hides the one to its right.
 fn isWide(cell: Cell) bool {
@@ -703,6 +715,16 @@ test "Cell.eql - unicode comparison" {
 
     try std.testing.expect(c1.eql(c2));
     try std.testing.expect(!c1.eql(c3));
+}
+
+test "Buffer.fill - a character of two cells" {
+    var buffer: Buffer = try .init(std.testing.allocator, 6, 1);
+    defer buffer.deinit();
+    buffer.fill(.fromSize(5, 1), '가', .{});
+    const wanted = [_]u21{ '가', ' ', '가', ' ', ' ', ' ' };
+    for (wanted, 0..) |char, x| {
+        try std.testing.expectEqual(char, buffer.getChar(@intCast(x), 0));
+    }
 }
 
 test "Buffer.fill - boundary validation" {

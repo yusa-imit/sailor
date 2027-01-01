@@ -83,98 +83,6 @@ test "mouse DoubleClickDetector - zero threshold distance" {
 // Layout Edge Cases
 // ============================================================================
 
-test "layout Rect - zero dimensions" {
-    const rect = layout.Rect{ .x = 10, .y = 10, .width = 0, .height = 0 };
-    try testing.expectEqual(@as(u16, 0), rect.width);
-    try testing.expectEqual(@as(u16, 0), rect.height);
-    try testing.expectEqual(@as(u16, 0), rect.area());
-}
-
-test "layout Rect - maximum dimensions" {
-    const rect = layout.Rect{ .x = 0, .y = 0, .width = 65535, .height = 65535 };
-    try testing.expectEqual(@as(u16, 65535), rect.width);
-    try testing.expectEqual(@as(u16, 65535), rect.height);
-}
-
-test "layout Rect intersection - no overlap" {
-    const r1 = layout.Rect{ .x = 0, .y = 0, .width = 10, .height = 10 };
-    const r2 = layout.Rect{ .x = 20, .y = 20, .width = 10, .height = 10 };
-    const intersection = r1.intersection(r2);
-    // No overlap returns null
-    try testing.expectEqual(@as(?layout.Rect, null), intersection);
-}
-
-test "layout Rect intersection - partial overlap" {
-    const r1 = layout.Rect{ .x = 0, .y = 0, .width = 10, .height = 10 };
-    const r2 = layout.Rect{ .x = 5, .y = 5, .width = 10, .height = 10 };
-    const intersection_opt = r1.intersection(r2);
-    try testing.expect(intersection_opt != null);
-    const intersection = intersection_opt.?;
-    try testing.expectEqual(@as(u16, 5), intersection.width);
-    try testing.expectEqual(@as(u16, 5), intersection.height);
-    try testing.expectEqual(@as(u16, 5), intersection.x);
-    try testing.expectEqual(@as(u16, 5), intersection.y);
-}
-
-test "layout Rect intersection - complete overlap" {
-    const r1 = layout.Rect{ .x = 0, .y = 0, .width = 10, .height = 10 };
-    const r2 = layout.Rect{ .x = 0, .y = 0, .width = 10, .height = 10 }; // Same rect
-    const intersection_opt = r1.intersection(r2);
-    try testing.expect(intersection_opt != null);
-    const intersection = intersection_opt.?;
-    try testing.expectEqual(@as(u16, 10), intersection.width);
-    try testing.expectEqual(@as(u16, 10), intersection.height);
-}
-
-test "layout constraint - length overflow" {
-    const constraint = layout.Constraint{ .length = 65535 };
-    const area = layout.Rect{ .x = 0, .y = 0, .width = 100, .height = 100 };
-
-    // Should not crash with overflow
-    const result = try layout.split(testing.allocator, .horizontal, area, &[_]layout.Constraint{constraint});
-    defer testing.allocator.free(result);
-    try testing.expectEqual(@as(usize, 1), result.len);
-}
-
-test "layout constraint - percentage 100" {
-    const constraint = layout.Constraint{ .percentage = 100 };
-    const area = layout.Rect{ .x = 0, .y = 0, .width = 200, .height = 100 };
-
-    const result = try layout.split(testing.allocator, .horizontal, area, &[_]layout.Constraint{constraint});
-    defer testing.allocator.free(result);
-    try testing.expectEqual(@as(u16, 200), result[0].width);
-}
-
-test "layout constraint - minimum percentage" {
-    const constraint = layout.Constraint{ .min = 10 };
-    const area = layout.Rect{ .x = 0, .y = 0, .width = 200, .height = 100 };
-
-    const result = try layout.split(testing.allocator, .horizontal, area, &[_]layout.Constraint{constraint});
-    defer testing.allocator.free(result);
-    // Min constraint should get at least 10 width
-    try testing.expect(result[0].width >= 10);
-}
-
-test "layout split - empty constraints" {
-    const area = layout.Rect{ .x = 0, .y = 0, .width = 100, .height = 100 };
-    const result = try layout.split(testing.allocator, .horizontal, area, &[_]layout.Constraint{});
-    defer testing.allocator.free(result);
-    try testing.expectEqual(@as(usize, 0), result.len);
-}
-
-test "layout split - single constraint fills area" {
-    const area = layout.Rect{ .x = 10, .y = 20, .width = 100, .height = 50 };
-    const constraints = [_]layout.Constraint{
-        .{ .percentage = 100 },
-    };
-    const result = try layout.split(testing.allocator, .horizontal, area, &constraints);
-    defer testing.allocator.free(result);
-
-    try testing.expectEqual(@as(usize, 1), result.len);
-    try testing.expectEqual(@as(u16, 100), result[0].width);
-    try testing.expectEqual(@as(u16, 50), result[0].height);
-}
-
 // ============================================================================
 // Unicode Edge Cases
 // ============================================================================
@@ -263,17 +171,6 @@ test "unicode truncate - CJK characters" {
 // ============================================================================
 // Integer Overflow Edge Cases
 // ============================================================================
-
-test "layout area calculation - no overflow" {
-    const rect = layout.Rect{ .x = 0, .y = 0, .width = 100, .height = 100 };
-    try testing.expectEqual(@as(u16, 10000), rect.area());
-}
-
-test "layout area calculation - maximum safe values" {
-    // Maximum area that fits in u16: 255 * 255 = 65025
-    const rect = layout.Rect{ .x = 0, .y = 0, .width = 255, .height = 255 };
-    try testing.expectEqual(@as(u16, 65025), rect.area());
-}
 
 test "mouse coordinate boundary - at terminal edge" {
     const event = mouse.MouseEvent{

@@ -299,7 +299,7 @@ test "menu withSelected sets selected index" {
 
 test "menu withBlock sets block" {
     const items = [_]Menu.MenuItem{.{ .label = "File" }};
-    const blk = (Block{}).withTitle("Menu", .top_left);
+    const blk = Block{ .title = "Menu", .title_position = .top_left };
 
     const menu = Menu.init(&items).withBlock(blk);
     try std.testing.expectEqualStrings("Menu", menu.block.?.title.?);
@@ -730,7 +730,7 @@ test "menu render with block consumes space" {
     const allocator = std.testing.allocator;
     const items = [_]Menu.MenuItem{.{ .label = "File" }};
 
-    const blk = (Block{}).withBorders(.{ .top = true, .left = true });
+    const blk = Block{ .borders = .{ .top = true, .left = true } };
     const menu = Menu.init(&items).withBlock(blk);
 
     var buf = try Buffer.init(allocator, 10, 10);

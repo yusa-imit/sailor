@@ -332,7 +332,7 @@ test "Spinner render with block border" {
     var buf = try Buffer.init(allocator, 20, 3);
     defer buf.deinit();
 
-    const blk = (Block{}).withBorders(.all);
+    const blk = Block{ .borders = .all };
     const spinner = (Spinner{}).withBlock(blk);
     const area = Rect{ .x = 0, .y = 0, .width = 20, .height = 3 };
     spinner.render(&buf, area);

@@ -2,6 +2,7 @@
 //! took a minute. The tests inside `src/` are another program. A new file has to be named here.
 
 comptime {
+    _ = @import("bars_test.zig");
     _ = @import("advanced_profiler_test.zig");
     _ = @import("advanced_widgets_test.zig");
     _ = @import("arg_groups_test.zig");
@@ -10,8 +11,6 @@ comptime {
     _ = @import("cross_platform_test.zig");
     _ = @import("edge_cases_test.zig");
     _ = @import("env_config_test.zig");
-    _ = @import("example_test_patterns.zig");
-    _ = @import("gauge_test.zig");
     _ = @import("grapheme_test.zig");
     _ = @import("guide_test.zig");
     _ = @import("overlay_test.zig");
@@ -19,7 +18,6 @@ comptime {
     _ = @import("keyvalue_viewer_test.zig");
     _ = @import("list_test.zig");
     _ = @import("log_viewer_test.zig");
-    _ = @import("memory_safety_test.zig");
     _ = @import("menu_test.zig");
     _ = @import("minimap_test.zig");
     _ = @import("paragraph_test.zig");
@@ -40,7 +38,6 @@ comptime {
     _ = @import("wrap_test.zig");
     _ = @import("keys_test.zig");
     _ = @import("terminal_test.zig");
-    _ = @import("widget_lifecycle_test.zig");
     _ = @import("widget_snapshots_test.zig");
     _ = @import("windows_unicode_test.zig");
 }

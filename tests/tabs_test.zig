@@ -185,7 +185,7 @@ test "Tabs render with block border" {
     defer buf.deinit();
 
     const titles = [_][]const u8{ "Tab1", "Tab2" };
-    const blk = (Block{}).withBorders(.all).withTitle("Navigation", .top_left);
+    const blk = Block{ .borders = .all, .title = "Navigation", .title_position = .top_left };
     const tabs = Tabs.init(&titles).withBlock(blk);
 
     const area = Rect{ .x = 0, .y = 0, .width = 20, .height = 5 };

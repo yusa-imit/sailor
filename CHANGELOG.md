@@ -57,6 +57,8 @@ sailor gets smaller: what no program uses goes, see
   `withAspectRatio` of `Rect`, `.aspect_ratio`, which was the same as `.percentage = 100`, and the second
   names of the constraints, such as `Constraint.len(3)` for `.{ .length = 3 }`. `examples/dashboard_advanced.zig`
   showed them; `examples/dashboard.zig` stays.
+- The functions of `Block`, `Gauge`, `Sparkline`, `BarChart` and `Histogram` that set one field, such as
+  `withTitle` and `init`. Write the fields: `.{ .ratio = 0.5, .block = .{ .title = "CPU" } }`.
 - What did not compile when a program called it: `term.windows` with its pseudo console,
   `GraphemeIterator.prev`, and `RenderHooks` of `tui`, which only `Terminal.draw` called.
 - The documents for v1 to v3: 56 of the 130 names that they used are in no file of `src`. One guide
@@ -84,6 +86,9 @@ sailor gets smaller: what no program uses goes, see
   then each `.length`, and then the others. Up to now it depended on what stood together: a `.min` of 5
   beside a `.length` of 5 got 3 of 8 cells, and one that was larger than the area got more cells than there are.
   With room for all, nothing changes.
+- A `Histogram` leaves out a count that is wider than its bar. The next bar hid a part of it, so that it
+  showed another number.
+- `Sparkline.bars` is a list of characters, `&.{ ' ', '.', ':', '#' }`. It was a text that each bar read anew.
 - A byte that is no UTF-8 shows as `U+FFFD`. It showed as a character of Latin-1, or as a space.
 
 ### Added
@@ -138,6 +143,8 @@ sailor gets smaller: what no program uses goes, see
   color. What stood behind them showed between their words and in their empty rows.
 - A tab and a line end within a row, as in an item of a `List`, are drawn as a space. They took no
   place, so that words ran together. In `fmt.Table` they moved what stands behind them.
+- `Histogram` measures its labels in cells and cuts them between characters.
+- `Buffer.fill` puts a character of two cells into every second cell. It put one into each.
 - `Buffer` keeps no control character, which would move the terminal or change its colors.
 - Letters with their marks, and Korean syllables in parts, are drawn as one character. Names of files
   on macOS are written so: `한글` showed as `ㅎㄱ`, and `café` as `cafe`.

@@ -17,7 +17,7 @@
 //! };
 //!
 //! const chart = ScatterPlot.init(&series)
-//!     .withBlock((Block{}).withBorders(.all).withTitle("Scatter"))
+//!     .withBlock(Block{ .borders = .all, .title = "Scatter" })
 //!     .withXAxisLabel("Time (s)")
 //!     .withYAxisLabel("Value");
 //!
@@ -393,7 +393,7 @@ test "ScatterPlot.withBlock" {
     const series = [_]ScatterPlot.Series{
         .{ .name = "A", .points = &[_]ScatterPlot.Point{} },
     };
-    const plot = ScatterPlot.init(&series).withBlock((Block{}));
+    const plot = ScatterPlot.init(&series).withBlock(Block{});
     try std.testing.expect(plot.block != null);
 }
 
@@ -569,7 +569,7 @@ test "ScatterPlot.render with block" {
         },
     };
     const plot = ScatterPlot.init(&series)
-        .withBlock((Block{}).withBorders(.all).withTitle("Scatter", .top_left));
+        .withBlock(Block{ .borders = .all, .title = "Scatter", .title_position = .top_left });
 
     var buf = try Buffer.init(std.testing.allocator, 30, 15);
     defer buf.deinit();

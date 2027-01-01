@@ -547,7 +547,7 @@ test "TextArea: with offset" {
 
 test "TextArea: with block" {
     const lines = [_][]const u8{"Line"};
-    const blk = (Block{});
+    const blk = Block{};
     const textarea = TextArea.init(&lines).withBlock(blk);
     try std.testing.expect(textarea.block != null);
 }
@@ -736,7 +736,7 @@ test "TextArea: render with block" {
     defer buf.deinit();
 
     const lines = [_][]const u8{"Text"};
-    const blk = (Block{});
+    const blk = Block{};
     const textarea = TextArea.init(&lines).withBlock(blk);
     textarea.render(&buf, rect(0, 0, 20, 5));
 

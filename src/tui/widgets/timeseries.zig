@@ -8,7 +8,7 @@
 //! const data = [_]f64{ 10.5, 15.2, 12.8 };
 //!
 //! const chart = try TimeSeriesChart.init(allocator, &timestamps, &data)
-//!     .withBlock((Block{}).withBorders(.all).withTitle("CPU Usage"))
+//!     .withBlock(Block{ .borders = .all, .title = "CPU Usage" })
 //!     .withYAxisLabel("Percent")
 //!     .withTimeFormat(.hour_minute);
 //!
@@ -416,7 +416,7 @@ test "TimeSeriesChart.withBlock" {
     var chart = try TimeSeriesChart.init(std.testing.allocator, &timestamps, &values);
     defer chart.deinit();
 
-    const with_block = chart.withBlock((Block{}));
+    const with_block = chart.withBlock(Block{});
     try std.testing.expect(with_block.block != null);
 }
 
@@ -573,7 +573,7 @@ test "TimeSeriesChart.render with block" {
     var chart = try TimeSeriesChart.init(std.testing.allocator, &timestamps, &values);
     defer chart.deinit();
 
-    const block = (Block{}).withBorders(.all).withTitle("TimeSeries", .top_left);
+    const block = Block{ .borders = .all, .title = "TimeSeries", .title_position = .top_left };
     const with_block = chart.withBlock(block);
 
     var buffer = try Buffer.init(std.testing.allocator, 40, 20);

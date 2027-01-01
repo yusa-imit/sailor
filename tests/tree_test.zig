@@ -138,7 +138,7 @@ test "Tree renders with block border" {
     defer buffer.deinit();
 
     const nodes = [_]TreeNode{TreeNode.leaf("item")};
-    const block = (Block{}).withBorders(.all).withTitle("Tree", .top_left);
+    const block = Block{ .borders = .all, .title = "Tree", .title_position = .top_left };
     const tree = Tree.init(&nodes).withBlock(block);
 
     const area = Rect{ .x = 0, .y = 0, .width = 30, .height = 15 };
