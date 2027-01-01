@@ -1,525 +1,370 @@
-//! FlexBox layout system — CSS flexbox-inspired layout engine
-//!
-//! Provides a flexible layout system with justify-content and align-items support.
-//! Based on CSS flexbox principles adapted for terminal UI.
-//!
-//! Example usage:
-//!
-//! ```zig
-//! const flex = FlexBox.init(.horizontal)
-//!     .withJustifyContent(.space_between)
-//!     .withAlignItems(.center)
-//!     .withGap(2);
-//!
-//! const rects = try flex.layout(allocator, area, &items);
-//! defer allocator.free(rects);
-//! ```
+//! `FlexBox` places items as CSS does. They grow into the room that is left, shrink if there is too
+//! little, and can go on in a second line. For parts that fill an area, `layout.split` is simpler.
 
 const std = @import("std");
-const Rect = @import("layout.zig").Rect;
+const Allocator = std.mem.Allocator;
+const layout = @import("layout.zig");
+const Rect = layout.Rect;
 
-/// FlexBox layout engine
 pub const FlexBox = struct {
-    /// Layout direction
-    direction: Direction = .horizontal,
-    /// Justify content along main axis
-    justify_content: JustifyContent = .flex_start,
-    /// Align items along cross axis
-    align_items: AlignItems = .stretch,
-    /// Gap between items (in cells)
+    direction: layout.Direction = .horizontal,
+    /// Where the cells of a line go that no item takes.
+    justify_content: Justify = .start,
+    /// Where an item lies in its line when it is lower than that.
+    align_items: enum { start, center, end } = .start,
+    /// Empty cells between two items, and between two lines.
     gap: u16 = 0,
-    /// Wrap behavior
-    wrap: Wrap = .no_wrap,
+    /// An item without room begins a new line. Otherwise all are in one.
+    wrap: bool = false,
 
-    pub const Direction = enum {
-        horizontal, // left to right
-        vertical, // top to bottom
-    };
-
-    pub const JustifyContent = enum {
-        flex_start, // pack to start
-        flex_end, // pack to end
-        center, // center items
-        space_between, // even spacing with items at edges
-        space_around, // even spacing with half-space at edges
-        space_evenly, // even spacing including edges
-    };
-
-    pub const AlignItems = enum {
-        flex_start, // align to start of cross axis
-        flex_end, // align to end of cross axis
-        center, // center on cross axis
-        stretch, // stretch to fill cross axis
-    };
-
-    pub const Wrap = enum {
-        no_wrap, // single line
-        wrap, // multiple lines if needed
-    };
+    pub const Justify = enum { start, center, end, space_between, space_around, space_evenly };
 
     pub const Item = struct {
-        /// Flex grow factor (0 = fixed, >0 = proportional growth)
-        flex_grow: u32 = 0,
-        /// Flex shrink factor (0 = no shrink, >0 = proportional shrink)
-        flex_shrink: u32 = 1,
-        /// Base size before flex (0 = auto from content)
-        flex_basis: u16 = 0,
-        /// Minimum size constraint
-        min_size: u16 = 0,
-        /// Maximum size constraint (0 = no max)
-        max_size: u16 = 0,
+        /// How many cells it wants.
+        basis: u16 = 0,
+        /// Its part of the cells that are left, compared with that of the others.
+        grow: u16 = 0,
+        /// Its part of the cells that are missing. That also counts more for a longer item.
+        shrink: u16 = 1,
+        min: u16 = 0,
+        max: u16 = std.math.maxInt(u16),
+        /// The cells on the other side: the height in a row. Without it, all that the line has.
+        across: ?u16 = null,
+
+        fn clamp(self: Item, cells: i64) u16 {
+            return @intCast(@max(self.min, @min(self.max, cells)));
+        }
     };
 
-    /// Create a new FlexBox with default settings
-    pub fn init(direction: Direction) FlexBox {
-        return .{ .direction = direction };
-    }
-
-    /// Set justify-content property
-    pub fn withJustifyContent(self: FlexBox, justify: JustifyContent) FlexBox {
-        var result = self;
-        result.justify_content = justify;
-        return result;
-    }
-
-    /// Set align-items property
-    pub fn withAlignItems(self: FlexBox, align_mode: AlignItems) FlexBox {
-        var result = self;
-        result.align_items = align_mode;
-        return result;
-    }
-
-    /// Set gap between items
-    pub fn withGap(self: FlexBox, gap_size: u16) FlexBox {
-        var result = self;
-        result.gap = gap_size;
-        return result;
-    }
-
-    /// Set wrap behavior
-    pub fn withWrap(self: FlexBox, wrap_mode: Wrap) FlexBox {
-        var result = self;
-        result.wrap = wrap_mode;
-        return result;
-    }
-
-    /// Calculate layout for items
-    /// Caller owns returned memory
-    pub fn layout(
+    /// One place for each of `items`, all within `area`. What has no room there is cut off. The
+    /// caller frees them.
+    pub fn place(
         self: FlexBox,
-        allocator: std.mem.Allocator,
-        container: Rect,
+        gpa: Allocator,
+        area: Rect,
         items: []const Item,
-    ) ![]Rect {
-        if (items.len == 0) return &.{};
+    ) Allocator.Error![]Rect {
+        const places = try gpa.alloc(Rect, items.len);
+        errdefer gpa.free(places);
+        const sizes = try gpa.alloc(Size, items.len);
+        defer gpa.free(sizes);
 
-        const rects = try allocator.alloc(Rect, items.len);
-        errdefer allocator.free(rects);
-
-        // Calculate available space
-        const main_size = self.getMainSize(container);
-        const cross_size = self.getCrossSize(container);
-
-        // Calculate total gap space
-        const total_gap = if (items.len > 1) self.gap * @as(u16, @intCast(items.len - 1)) else 0;
-        const available_main = if (main_size > total_gap) main_size - total_gap else 0;
-
-        // Calculate base sizes and totals
-        var total_flex_grow: u32 = 0;
-        var total_flex_shrink: u32 = 0;
-        var total_basis: u16 = 0;
-
-        for (items) |item| {
-            total_flex_grow += item.flex_grow;
-            total_flex_shrink += item.flex_shrink;
-            total_basis += item.flex_basis;
+        // A column is a row that lies on its side.
+        const room = self.turn(area);
+        var line_count: u64 = 0;
+        var needed: u64 = 0;
+        var rest = items;
+        while (rest.len > 0) : (line_count += 1) {
+            const line = self.firstLine(room.width, rest);
+            needed += highest(line);
+            rest = rest[line.len..];
         }
+        const free = room.height -| needed -| self.gap * (line_count -| 1);
 
-        // Determine if we need to grow or shrink
-        const need_grow = total_basis < available_main;
-        const need_shrink = total_basis > available_main;
-
-        // Calculate final sizes
-        var sizes = try allocator.alloc(u16, items.len);
-        defer allocator.free(sizes);
-
-        for (items, 0..) |item, i| {
-            if (need_grow and total_flex_grow > 0) {
-                // Distribute extra space
-                const extra_space = available_main - total_basis;
-                const grow_ratio = @as(f64, @floatFromInt(item.flex_grow)) / @as(f64, @floatFromInt(total_flex_grow));
-                const additional = @as(u16, @intFromFloat(grow_ratio * @as(f64, @floatFromInt(extra_space))));
-                sizes[i] = item.flex_basis + additional;
-            } else if (need_shrink and total_flex_shrink > 0) {
-                // Reduce to fit
-                const deficit = total_basis - available_main;
-                const shrink_ratio = @as(f64, @floatFromInt(item.flex_shrink)) / @as(f64, @floatFromInt(total_flex_shrink));
-                const reduction = @as(u16, @intFromFloat(shrink_ratio * @as(f64, @floatFromInt(deficit))));
-                sizes[i] = if (item.flex_basis > reduction) item.flex_basis - reduction else 0;
-            } else {
-                sizes[i] = item.flex_basis;
-            }
-
-            // Apply min/max constraints
-            if (item.min_size > 0 and sizes[i] < item.min_size) {
-                sizes[i] = item.min_size;
-            }
-            if (item.max_size > 0 and sizes[i] > item.max_size) {
-                sizes[i] = item.max_size;
-            }
+        var index: usize = 0;
+        var y: u64 = 0;
+        for (0..line_count) |number| {
+            const line = self.firstLine(room.width, items[index..]);
+            // The lines share the cells that none of them needs.
+            const given = free * number / line_count;
+            const height = highest(line) + free * (number + 1) / line_count - given;
+            const line_sizes = sizes[index..][0..line.len];
+            fit(line, line_sizes, room.width -| self.gap * (line.len - 1));
+            self.placeLine(room, y, height, line, line_sizes, places[index..][0..line.len]);
+            index += line.len;
+            y += height + self.gap;
         }
-
-        // Calculate positions along main axis
-        var positions = try allocator.alloc(u16, items.len);
-        defer allocator.free(positions);
-
-        switch (self.justify_content) {
-            .flex_start => {
-                var pos: u16 = 0;
-                for (items, 0..) |_, i| {
-                    positions[i] = pos;
-                    pos += sizes[i] + self.gap;
-                }
-            },
-            .flex_end => {
-                const total_used = blk: {
-                    var sum: u16 = 0;
-                    for (sizes) |size| sum += size;
-                    break :blk sum + total_gap;
-                };
-                var pos: u16 = if (main_size > total_used) main_size - total_used else 0;
-                for (items, 0..) |_, i| {
-                    positions[i] = pos;
-                    pos += sizes[i] + self.gap;
-                }
-            },
-            .center => {
-                const total_used = blk: {
-                    var sum: u16 = 0;
-                    for (sizes) |size| sum += size;
-                    break :blk sum + total_gap;
-                };
-                var pos: u16 = if (main_size > total_used) @divTrunc(main_size - total_used, 2) else 0;
-                for (items, 0..) |_, i| {
-                    positions[i] = pos;
-                    pos += sizes[i] + self.gap;
-                }
-            },
-            .space_between => {
-                if (items.len == 1) {
-                    positions[0] = 0;
-                } else {
-                    const total_size = blk: {
-                        var sum: u16 = 0;
-                        for (sizes) |size| sum += size;
-                        break :blk sum;
-                    };
-                    const remaining = if (main_size > total_size) main_size - total_size else 0;
-                    const gap_size = @divTrunc(remaining, @as(u16, @intCast(items.len - 1)));
-                    var pos: u16 = 0;
-                    for (items, 0..) |_, i| {
-                        positions[i] = pos;
-                        pos += sizes[i] + gap_size;
-                    }
-                }
-            },
-            .space_around => {
-                const total_size = blk: {
-                    var sum: u16 = 0;
-                    for (sizes) |size| sum += size;
-                    break :blk sum;
-                };
-                const remaining = if (main_size > total_size) main_size - total_size else 0;
-                const gap_size = @divTrunc(remaining, @as(u16, @intCast(items.len * 2)));
-                var pos: u16 = gap_size;
-                for (items, 0..) |_, i| {
-                    positions[i] = pos;
-                    pos += sizes[i] + gap_size * 2;
-                }
-            },
-            .space_evenly => {
-                const total_size = blk: {
-                    var sum: u16 = 0;
-                    for (sizes) |size| sum += size;
-                    break :blk sum;
-                };
-                const remaining = if (main_size > total_size) main_size - total_size else 0;
-                const gap_size = @divTrunc(remaining, @as(u16, @intCast(items.len + 1)));
-                var pos: u16 = gap_size;
-                for (items, 0..) |_, i| {
-                    positions[i] = pos;
-                    pos += sizes[i] + gap_size;
-                }
-            },
-        }
-
-        // Build final rectangles
-        for (items, 0..) |_, i| {
-            const main_pos = positions[i];
-            const main_size_final = sizes[i];
-
-            // Calculate cross axis position and size
-            const cross_pos: u16 = switch (self.align_items) {
-                .flex_start => 0,
-                .flex_end => if (cross_size > main_size_final) cross_size - main_size_final else 0,
-                .center => if (cross_size > main_size_final) @divTrunc(cross_size - main_size_final, 2) else 0,
-                .stretch => 0,
-            };
-
-            const cross_size_final: u16 = switch (self.align_items) {
-                .stretch => cross_size,
-                else => main_size_final,
-            };
-
-            // Convert to Rect based on direction
-            rects[i] = switch (self.direction) {
-                .horizontal => Rect{
-                    .x = container.x + main_pos,
-                    .y = container.y + cross_pos,
-                    .width = main_size_final,
-                    .height = cross_size_final,
-                },
-                .vertical => Rect{
-                    .x = container.x + cross_pos,
-                    .y = container.y + main_pos,
-                    .width = cross_size_final,
-                    .height = main_size_final,
-                },
-            };
-        }
-
-        return rects;
+        return places;
     }
 
-    fn getMainSize(self: FlexBox, rect: Rect) u16 {
+    fn turn(self: FlexBox, rect: Rect) Rect {
         return switch (self.direction) {
-            .horizontal => rect.width,
-            .vertical => rect.height,
+            .horizontal => rect,
+            .vertical => .{ .x = rect.y, .y = rect.x, .width = rect.height, .height = rect.width },
         };
     }
 
-    fn getCrossSize(self: FlexBox, rect: Rect) u16 {
-        return switch (self.direction) {
-            .horizontal => rect.height,
-            .vertical => rect.width,
+    fn placeLine(
+        self: FlexBox,
+        room: Rect,
+        y: u64,
+        height: u64,
+        line: []const Item,
+        sizes: []const Size,
+        places: []Rect,
+    ) void {
+        var used: u64 = self.gap * (line.len - 1);
+        for (sizes) |size| used += size.cells;
+        const free = room.width -| used;
+        var before: u64 = 0;
+        for (line, sizes, places, 0..) |item, size, *rect, index| {
+            const own_height = @min(item.across orelse height, height);
+            const above = switch (self.align_items) {
+                .start => 0,
+                .center => (height - own_height) / 2,
+                .end => height - own_height,
+            };
+            const x = before + self.emptyBefore(free, index, line.len);
+            const column, const width = cut(x, size.cells, room.width);
+            const row, const rows = cut(y + above, own_height, room.height);
+            rect.* = self.turn(.{
+                .x = room.x +| column,
+                .y = room.y +| row,
+                .width = width,
+                .height = rows,
+            });
+            before += @as(u64, size.cells) + self.gap;
+        }
+    }
+
+    /// The items that are in one line, at least one.
+    fn firstLine(self: FlexBox, width: u16, items: []const Item) []const Item {
+        if (!self.wrap) return items;
+        var cells: u64 = items[0].clamp(items[0].basis);
+        for (items[1..], 1..) |item, count| {
+            cells += @as(u64, self.gap) + item.clamp(item.basis);
+            if (cells > width) return items[0..count];
+        }
+        return items;
+    }
+
+    fn highest(line: []const Item) u64 {
+        var cells: u16 = 0;
+        for (line) |item| cells = @max(cells, item.across orelse 0);
+        return cells;
+    }
+
+    fn cut(offset: u64, cells: u64, available: u16) struct { u16, u16 } {
+        const first = @min(offset, available);
+        return .{ @intCast(first), @intCast(@min(offset + cells, available) - first) };
+    }
+
+    /// How many of the cells that no item takes are before the item at `index`.
+    fn emptyBefore(self: FlexBox, free: u64, index: u64, count: u64) u64 {
+        return switch (self.justify_content) {
+            .start => 0,
+            .center => free / 2,
+            .end => free,
+            .space_between => if (count == 1) 0 else free * index / (count - 1),
+            .space_around => free * (2 * index + 1) / (2 * count),
+            .space_evenly => free * (index + 1) / (count + 1),
         };
+    }
+
+    const Size = struct {
+        cells: u16,
+        /// It takes no part in growing and shrinking any more.
+        is_fixed: bool = false,
+        /// Before the item's `min` and `max`.
+        wish: i64 = 0,
+    };
+
+    /// Lets the items of a line grow or shrink until they fill `room`, as far as they can. What one
+    /// of them can't take because of its `min` or `max`, the others share.
+    fn fit(items: []const Item, sizes: []Size, room: u64) void {
+        var wanted: u64 = 0;
+        for (items, sizes) |item, *size| {
+            size.* = .{ .cells = item.clamp(item.basis) };
+            wanted += size.cells;
+        }
+        const is_growing = wanted < room;
+        for (items, sizes) |item, *size| {
+            size.is_fixed = weight(item, is_growing) == 0 or
+                if (is_growing) item.basis > size.cells else item.basis < size.cells;
+        }
+        // Each time at least one of them is fixed.
+        for (items) |_| {
+            var left: i64 = @intCast(room);
+            var weights: u64 = 0;
+            for (items, sizes) |item, size| {
+                left -= if (size.is_fixed) size.cells else item.basis;
+                if (!size.is_fixed) weights += weight(item, is_growing);
+            }
+            if (weights == 0) return;
+            const shared: u64 = @intCast(@max(0, if (is_growing) left else -left));
+            var before: u64 = 0;
+            var too_many: i64 = 0;
+            for (items, sizes) |item, *size| if (!size.is_fixed) {
+                const first = share(shared, before, weights);
+                before += weight(item, is_growing);
+                const part = share(shared, before, weights) - first;
+                size.wish = if (is_growing) item.basis + part else item.basis - part;
+                size.cells = item.clamp(size.wish);
+                too_many += size.cells - size.wish;
+            };
+            for (sizes) |*size| {
+                if (too_many == 0 or
+                    (too_many > 0 and size.cells > size.wish) or
+                    (too_many < 0 and size.cells < size.wish)) size.is_fixed = true;
+            }
+        }
+    }
+
+    fn weight(item: Item, is_growing: bool) u64 {
+        return if (is_growing) item.grow else @as(u64, item.shrink) * item.basis;
+    }
+
+    fn share(cells: u64, part: u64, whole: u64) i64 {
+        return @intCast(@as(u128, cells) * part / whole);
     }
 };
 
-// ============================================================================
-// Tests
-// ============================================================================
+const testing = std.testing;
 
-test "FlexBox.init" {
-    const flex = FlexBox.init(.horizontal);
-    try std.testing.expectEqual(FlexBox.Direction.horizontal, flex.direction);
-    try std.testing.expectEqual(FlexBox.JustifyContent.flex_start, flex.justify_content);
-    try std.testing.expectEqual(FlexBox.AlignItems.stretch, flex.align_items);
-    try std.testing.expectEqual(@as(u16, 0), flex.gap);
+/// Draws the items as `a`, `b` and so on, and compares that with the lines of a picture. The same
+/// has to come out when rows are columns.
+fn expectPlaces(picture: []const []const u8, box: FlexBox, items: []const FlexBox.Item) !void {
+    const width = picture[0].len;
+    for ([_]layout.Direction{ .horizontal, .vertical }) |direction| {
+        var turned = box;
+        turned.direction = direction;
+        const size: [2]usize = switch (direction) {
+            .horizontal => .{ width, picture.len },
+            .vertical => .{ picture.len, width },
+        };
+        const area: Rect = .{
+            .x = 2,
+            .y = 3,
+            .width = @intCast(size[0]),
+            .height = @intCast(size[1]),
+        };
+        const places = try turned.place(testing.allocator, area, items);
+        defer testing.allocator.free(places);
+        for (picture, 0..) |expected, y| {
+            var line: [32]u8 = @splat('.');
+            for (0..width) |x| for (places, 'a'..) |rect, letter| {
+                const is_in = switch (direction) {
+                    .horizontal => rect.contains(@intCast(x + 2), @intCast(y + 3)),
+                    .vertical => rect.contains(@intCast(y + 2), @intCast(x + 3)),
+                };
+                if (is_in) line[x] = @intCast(letter);
+            };
+            try testing.expectEqualStrings(expected, line[0..width]);
+        }
+    }
 }
 
-test "FlexBox.withJustifyContent" {
-    const flex = FlexBox.init(.horizontal).withJustifyContent(.center);
-    try std.testing.expectEqual(FlexBox.JustifyContent.center, flex.justify_content);
-}
-
-test "FlexBox.withAlignItems" {
-    const flex = FlexBox.init(.horizontal).withAlignItems(.center);
-    try std.testing.expectEqual(FlexBox.AlignItems.center, flex.align_items);
-}
-
-test "FlexBox.withGap" {
-    const flex = FlexBox.init(.horizontal).withGap(4);
-    try std.testing.expectEqual(@as(u16, 4), flex.gap);
-}
-
-test "FlexBox.layout empty items" {
-    const flex = FlexBox.init(.horizontal);
-    const container = Rect{ .x = 0, .y = 0, .width = 100, .height = 20 };
-    const items: []const FlexBox.Item = &.{};
-
-    const rects = try flex.layout(std.testing.allocator, container, items);
-    defer std.testing.allocator.free(rects);
-
-    try std.testing.expectEqual(@as(usize, 0), rects.len);
-}
-
-test "FlexBox.layout single item flex_start" {
-    const flex = FlexBox.init(.horizontal).withJustifyContent(.flex_start);
-    const container = Rect{ .x = 0, .y = 0, .width = 100, .height = 20 };
-    const items = [_]FlexBox.Item{
-        .{ .flex_basis = 30 },
+test "FlexBox: growing and shrinking" {
+    const cases = [_]struct { []const u8, u16, []const FlexBox.Item }{
+        .{ "...", 0, &.{} },
+        .{ "aabbb...", 0, &.{ .{ .basis = 2 }, .{ .basis = 3 } } },
+        .{ "aa.bbb..", 1, &.{ .{ .basis = 2 }, .{ .basis = 3 } } },
+        // What is left goes to those that grow. No cell is lost.
+        .{ "aaabbbbb", 0, &.{ .{ .basis = 1, .grow = 1 }, .{ .basis = 1, .grow = 2 } } },
+        .{ "aaabbbcccc", 0, &.{ .{ .grow = 1 }, .{ .grow = 1 }, .{ .grow = 1 } } },
+        .{ "a.bbbb.c", 1, &.{ .{ .basis = 1 }, .{ .grow = 1 }, .{ .basis = 1 } } },
+        // What is missing is taken from those that shrink, more from the longer one.
+        .{ "aaaabb", 0, &.{ .{ .basis = 6 }, .{ .basis = 3 } } },
+        .{ "aaabbb", 0, &.{ .{ .basis = 6, .shrink = 2 }, .{ .basis = 4, .shrink = 1 } } },
+        .{ "aaaaab", 0, &.{ .{ .basis = 5, .shrink = 0 }, .{ .basis = 5 } } },
+        .{ "aaaaaa", 0, &.{ .{ .basis = 9, .shrink = 0 }, .{ .basis = 5, .shrink = 0 } } },
+        // What one can't take or give, the others do.
+        .{ "aabbbbbb", 0, &.{ .{ .grow = 1, .max = 2 }, .{ .grow = 1 } } },
+        .{ "aabb....", 0, &.{ .{ .grow = 1, .max = 2 }, .{ .grow = 1, .max = 2 } } },
+        .{ "aaaaabbb", 0, &.{ .{ .grow = 1, .min = 5 }, .{ .grow = 1 } } },
+        .{ "aaaabbbb", 0, &.{ .{ .grow = 1, .min = 3 }, .{ .grow = 1 } } },
+        .{ "aaaabb", 0, &.{ .{ .basis = 5, .min = 4 }, .{ .basis = 5 } } },
+        .{ "aabbbb", 0, &.{ .{ .basis = 9, .max = 2, .grow = 1 }, .{ .grow = 1 } } },
+        .{ "aaabcc", 0, &.{ .{ .min = 3 }, .{ .basis = 2 }, .{ .basis = 4 } } },
+        // Some want more than their part and others less: first those of whom there is more.
+        .{ "aaaaac", 0, &.{ .{ .grow = 1, .min = 5 }, .{ .grow = 1, .max = 1 }, .{ .grow = 1 } } },
+        .{ "aaaaabc", 0, &.{ .{ .grow = 1, .min = 5 }, .{ .grow = 1, .max = 1 }, .{ .grow = 1 } } },
+        .{ "aaaaaaabccccccc", 0, &.{
+            .{ .grow = 1, .min = 6 }, .{ .grow = 1, .max = 1 }, .{ .grow = 1 },
+        } },
+        // `min` counts more than `max`, as in CSS.
+        .{ "aaaa..", 0, &.{.{ .min = 4, .max = 2 }} },
+        .{ "aaaaaa", 0, &.{.{ .min = 9 }} },
+        .{ "aa", 5, &.{ .{ .min = 2 }, .{ .min = 2 } } },
     };
-
-    const rects = try flex.layout(std.testing.allocator, container, &items);
-    defer std.testing.allocator.free(rects);
-
-    try std.testing.expectEqual(@as(usize, 1), rects.len);
-    try std.testing.expectEqual(@as(i32, 0), rects[0].x);
-    try std.testing.expectEqual(@as(u16, 30), rects[0].width);
+    for (cases) |case| try expectPlaces(&.{case[0]}, .{ .gap = case[1] }, case[2]);
 }
 
-test "FlexBox.layout flex_end" {
-    const flex = FlexBox.init(.horizontal).withJustifyContent(.flex_end);
-    const container = Rect{ .x = 0, .y = 0, .width = 100, .height = 20 };
-    const items = [_]FlexBox.Item{
-        .{ .flex_basis = 30 },
+test "FlexBox: where the empty cells go" {
+    const two: FlexBox.Item = .{ .basis = 2 };
+    const cases = [_]struct { FlexBox.Justify, []const u8, []const u8 }{
+        .{ .start, "aa.bb.cc...", "aa......" },
+        .{ .center, ".aa.bb.cc..", "...aa..." },
+        .{ .end, "...aa.bb.cc", "......aa" },
+        .{ .space_between, "aa..bb...cc", "aa......" },
+        .{ .space_around, "aa..bb..cc.", "...aa..." },
+        .{ .space_evenly, "aa..bb..cc.", "...aa..." },
     };
-
-    const rects = try flex.layout(std.testing.allocator, container, &items);
-    defer std.testing.allocator.free(rects);
-
-    try std.testing.expectEqual(@as(usize, 1), rects.len);
-    try std.testing.expectEqual(@as(i32, 70), rects[0].x);
+    for (cases) |case| {
+        const box: FlexBox = .{ .gap = 1, .justify_content = case[0] };
+        try expectPlaces(&.{case[1]}, box, &.{ two, two, two });
+        try expectPlaces(&.{case[2]}, box, &.{two});
+        // With too little room there are none.
+        try expectPlaces(&.{"aa.b"}, box, &.{ .{ .min = 2 }, .{ .min = 2 } });
+    }
+    const around: FlexBox = .{ .justify_content = .space_around };
+    try expectPlaces(&.{"..aa....bb.."}, around, &.{ two, two });
+    const evenly: FlexBox = .{ .justify_content = .space_evenly };
+    try expectPlaces(&.{"..aa..bb.."}, evenly, &.{ two, two });
 }
 
-test "FlexBox.layout center" {
-    const flex = FlexBox.init(.horizontal).withJustifyContent(.center);
-    const container = Rect{ .x = 0, .y = 0, .width = 100, .height = 20 };
+test "FlexBox: the other side, and lines" {
     const items = [_]FlexBox.Item{
-        .{ .flex_basis = 30 },
+        .{ .basis = 2 }, .{ .basis = 2, .across = 1 }, .{ .basis = 1, .across = 2 },
     };
+    try expectPlaces(&.{ "aabbc.", "aa..c.", "aa...." }, .{}, &items);
+    try expectPlaces(&.{ "aa..c.", "aabbc.", "aa...." }, .{ .align_items = .center }, &items);
+    try expectPlaces(&.{ "aa....", "aa..c.", "aabbc." }, .{ .align_items = .end }, &items);
 
-    const rects = try flex.layout(std.testing.allocator, container, &items);
-    defer std.testing.allocator.free(rects);
-
-    try std.testing.expectEqual(@as(usize, 1), rects.len);
-    try std.testing.expectEqual(@as(i32, 35), rects[0].x);
+    // Each line is as high as its highest item, and gets its part of the other cells.
+    const wrap: FlexBox = .{ .wrap = true };
+    try expectPlaces(&.{ "aa.", "bbc", "..c", "..." }, wrap, &items);
+    try expectPlaces(&.{ "aabb", "cccc", "cccc" }, wrap, &.{
+        items[0], items[0], .{ .grow = 1, .min = 3 },
+    });
+    try expectPlaces(&.{ "aa.b", "aa.b", "....", "cccc" }, .{ .wrap = true, .gap = 1 }, &.{
+        .{ .basis = 2, .across = 2 }, .{ .basis = 1 }, .{ .basis = 9, .across = 1 },
+    });
+    try expectPlaces(&.{ "aa", "bb", "cc", "cc" }, wrap, &.{ items[0], items[0], items[0] });
+    // Lines below the area are not seen.
+    const low: FlexBox.Item = .{ .basis = 2, .across = 1 };
+    try expectPlaces(&.{"aa"}, wrap, &.{ low, low });
 }
 
-test "FlexBox.layout space_between" {
-    const flex = FlexBox.init(.horizontal).withJustifyContent(.space_between);
-    const container = Rect{ .x = 0, .y = 0, .width = 100, .height = 20 };
-    const items = [_]FlexBox.Item{
-        .{ .flex_basis = 20 },
-        .{ .flex_basis = 20 },
-        .{ .flex_basis = 20 },
-    };
-
-    const rects = try flex.layout(std.testing.allocator, container, &items);
-    defer std.testing.allocator.free(rects);
-
-    try std.testing.expectEqual(@as(usize, 3), rects.len);
-    try std.testing.expectEqual(@as(i32, 0), rects[0].x);
-    // Middle item should be centered
-    try std.testing.expect(rects[1].x > 20);
-    try std.testing.expect(rects[1].x < 60);
-    // Last item should be at end
-    try std.testing.expectEqual(@as(i32, 80), rects[2].x);
-}
-
-test "FlexBox.layout with gap" {
-    const flex = FlexBox.init(.horizontal).withGap(5);
-    const container = Rect{ .x = 0, .y = 0, .width = 100, .height = 20 };
-    const items = [_]FlexBox.Item{
-        .{ .flex_basis = 20 },
-        .{ .flex_basis = 20 },
-    };
-
-    const rects = try flex.layout(std.testing.allocator, container, &items);
-    defer std.testing.allocator.free(rects);
-
-    try std.testing.expectEqual(@as(usize, 2), rects.len);
-    try std.testing.expectEqual(@as(i32, 0), rects[0].x);
-    try std.testing.expectEqual(@as(i32, 25), rects[1].x); // 20 + 5 gap
-}
-
-test "FlexBox.layout flex_grow" {
-    const flex = FlexBox.init(.horizontal);
-    const container = Rect{ .x = 0, .y = 0, .width = 100, .height = 20 };
-    const items = [_]FlexBox.Item{
-        .{ .flex_basis = 20, .flex_grow = 1 },
-        .{ .flex_basis = 20, .flex_grow = 2 },
-    };
-
-    const rects = try flex.layout(std.testing.allocator, container, &items);
-    defer std.testing.allocator.free(rects);
-
-    try std.testing.expectEqual(@as(usize, 2), rects.len);
-    // First item gets 1/3 of extra space (60 / 3 = 20)
-    try std.testing.expectEqual(@as(u16, 40), rects[0].width);
-    // Second item gets 2/3 of extra space (60 * 2 / 3 = 40)
-    try std.testing.expectEqual(@as(u16, 60), rects[1].width);
-}
-
-test "FlexBox.layout flex_shrink" {
-    const flex = FlexBox.init(.horizontal);
-    const container = Rect{ .x = 0, .y = 0, .width = 50, .height = 20 };
-    const items = [_]FlexBox.Item{
-        .{ .flex_basis = 40, .flex_shrink = 1 },
-        .{ .flex_basis = 40, .flex_shrink = 2 },
-    };
-
-    const rects = try flex.layout(std.testing.allocator, container, &items);
-    defer std.testing.allocator.free(rects);
-
-    try std.testing.expectEqual(@as(usize, 2), rects.len);
-    // Total basis = 80, available = 50, deficit = 30
-    // First item shrinks 1/3 * 30 = 10
-    try std.testing.expectEqual(@as(u16, 30), rects[0].width);
-    // Second item shrinks 2/3 * 30 = 20
-    try std.testing.expectEqual(@as(u16, 20), rects[1].width);
-}
-
-test "FlexBox.layout min/max constraints" {
-    const flex = FlexBox.init(.horizontal);
-    const container = Rect{ .x = 0, .y = 0, .width = 200, .height = 20 };
-    const items = [_]FlexBox.Item{
-        .{ .flex_basis = 20, .flex_grow = 1, .min_size = 50, .max_size = 80 },
-        .{ .flex_basis = 20, .flex_grow = 1 },
-    };
-
-    const rects = try flex.layout(std.testing.allocator, container, &items);
-    defer std.testing.allocator.free(rects);
-
-    try std.testing.expectEqual(@as(usize, 2), rects.len);
-    // First item should be clamped by max
-    try std.testing.expectEqual(@as(u16, 80), rects[0].width);
-}
-
-test "FlexBox.layout vertical direction" {
-    const flex = FlexBox.init(.vertical);
-    const container = Rect{ .x = 0, .y = 0, .width = 20, .height = 100 };
-    const items = [_]FlexBox.Item{
-        .{ .flex_basis = 30 },
-        .{ .flex_basis = 30 },
-    };
-
-    const rects = try flex.layout(std.testing.allocator, container, &items);
-    defer std.testing.allocator.free(rects);
-
-    try std.testing.expectEqual(@as(usize, 2), rects.len);
-    try std.testing.expectEqual(@as(i32, 0), rects[0].y);
-    try std.testing.expectEqual(@as(u16, 30), rects[0].height);
-    try std.testing.expectEqual(@as(i32, 30), rects[1].y);
-}
-
-test "FlexBox.layout align_items center" {
-    const flex = FlexBox.init(.horizontal).withAlignItems(.center);
-    const container = Rect{ .x = 0, .y = 0, .width = 100, .height = 40 };
-    const items = [_]FlexBox.Item{
-        .{ .flex_basis = 20 },
-    };
-
-    const rects = try flex.layout(std.testing.allocator, container, &items);
-    defer std.testing.allocator.free(rects);
-
-    try std.testing.expectEqual(@as(usize, 1), rects.len);
-    // Should be centered on cross axis (height 40, item height 20)
-    try std.testing.expectEqual(@as(i32, 10), rects[0].y);
-}
-
-test "FlexBox.layout align_items stretch" {
-    const flex = FlexBox.init(.horizontal).withAlignItems(.stretch);
-    const container = Rect{ .x = 0, .y = 0, .width = 100, .height = 40 };
-    const items = [_]FlexBox.Item{
-        .{ .flex_basis = 20 },
-    };
-
-    const rects = try flex.layout(std.testing.allocator, container, &items);
-    defer std.testing.allocator.free(rects);
-
-    try std.testing.expectEqual(@as(usize, 1), rects.len);
-    // Should stretch to fill cross axis
-    try std.testing.expectEqual(@as(u16, 40), rects[0].height);
+test "FlexBox: no item is outside or lies on another" {
+    var prng: std.Random.DefaultPrng = .init(testing.random_seed);
+    const random = prng.random();
+    const max = std.math.maxInt(u16);
+    for (0..3000) |_| {
+        const limit: u16 = if (random.boolean()) 12 else max;
+        var buffer: [6]FlexBox.Item = undefined;
+        const items = buffer[0..random.uintAtMost(usize, buffer.len)];
+        for (items) |*item| item.* = .{
+            .basis = random.uintAtMost(u16, limit),
+            .grow = random.uintAtMost(u16, if (random.boolean()) 0 else limit),
+            .shrink = random.uintAtMost(u16, if (random.boolean()) 1 else limit),
+            .min = if (random.boolean()) 0 else random.uintAtMost(u16, limit),
+            .max = if (random.boolean()) max else random.uintAtMost(u16, limit),
+            .across = if (random.boolean()) null else random.uintAtMost(u16, limit),
+        };
+        const box: FlexBox = .{
+            .direction = random.enumValue(layout.Direction),
+            .justify_content = random.enumValue(FlexBox.Justify),
+            .align_items = random.enumValue(@FieldType(FlexBox, "align_items")),
+            .gap = random.uintAtMost(u16, if (random.boolean()) 2 else limit),
+            .wrap = random.boolean(),
+        };
+        const x = random.int(u16);
+        const y = random.int(u16);
+        const area: Rect = .{
+            .x = x,
+            .y = y,
+            .width = random.uintAtMost(u16, max - x),
+            .height = random.uintAtMost(u16, max - y),
+        };
+        const places = try box.place(testing.allocator, area, items);
+        defer testing.allocator.free(places);
+        try testing.expectEqual(items.len, places.len);
+        for (places, 0..) |rect, index| {
+            try testing.expect(rect.x >= area.x and rect.y >= area.y);
+            try testing.expect(rect.x - area.x + rect.width <= area.width);
+            try testing.expect(rect.y - area.y + rect.height <= area.height);
+            for (places[0..index]) |other| try testing.expect(!rect.intersects(other));
+        }
+    }
 }

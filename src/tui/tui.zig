@@ -6,7 +6,6 @@ const Allocator = std.mem.Allocator;
 const getSize = @import("../term.zig").getSize;
 
 pub const buffer = @import("buffer.zig");
-pub const flexbox = @import("flexbox.zig");
 pub const input = @import("input.zig");
 pub const layout = @import("layout.zig");
 pub const line_iter = @import("line_iter.zig");
@@ -55,6 +54,7 @@ pub const Cell = buffer.Cell;
 pub const Color = @import("../color.zig").Color;
 pub const Constraint = layout.Constraint;
 pub const Events = @import("events.zig").Events;
+pub const FlexBox = @import("flexbox.zig").FlexBox;
 pub const Line = @import("text.zig").Line;
 pub const Rect = layout.Rect;
 pub const Span = @import("text.zig").Span;
