@@ -13,7 +13,6 @@ pub const layout = @import("layout.zig");
 pub const line_iter = @import("line_iter.zig");
 pub const mouse = @import("mouse.zig");
 pub const symbols = @import("symbols.zig");
-pub const theme = @import("theme.zig");
 pub const wrap = @import("wrap.zig");
 
 /// What a program draws. What belongs to one alone is in it, as `Table.Column` is.
@@ -62,6 +61,7 @@ pub const Line = @import("text.zig").Line;
 pub const Rect = layout.Rect;
 pub const Span = @import("text.zig").Span;
 pub const Style = @import("../color.zig").Style;
+pub const Theme = @import("theme.zig").Theme;
 
 /// The screen: what is on it, and the frame that comes next.
 pub const Terminal = struct {
