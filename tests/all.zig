@@ -14,7 +14,7 @@ comptime {
     _ = @import("env_config_test.zig");
     _ = @import("grapheme_test.zig");
     _ = @import("guide_test.zig");
-    _ = @import("overlay_test.zig");
+    _ = @import("overlays_test.zig");
     _ = @import("platform_edge_cases_test.zig");
     _ = @import("public_api_test.zig");
     _ = @import("smoke_test.zig");

@@ -22,7 +22,6 @@ src/tui/test_utils.zig|debug_print|-|3
 src/tui/test_utils.zig|line_length|-|1
 src/tui/tui.zig|line_length|-|1
 src/tui/widgets/timeseries.zig|time_usage|-|1
-src/tui/widgets/tooltip.zig|line_length|-|10
 tests/color_theme_test.zig|assertion_free_test|-|7
 tests/cross_platform_test.zig|assertion_free_test|-|3
 tests/env_config_test.zig|assertion_free_test|-|2

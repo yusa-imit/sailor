@@ -64,6 +64,8 @@ sailor gets smaller: what no program uses goes, see
   `Select`, `CheckboxGroup` and `RadioGroup` that named keys, which these widgets never read.
 - The functions that moved an `Input`, a `LogViewer`, a `ScrollView`, a `Scrollbar` or a `Spinner`, for the
   same reason, and of a `LogEntry` the time and the source, which no widget showed.
+- What showed a `Tooltip` or a `Notification` for a time: `show`, `hide`, `dismiss`, `tick`, a delay, a timeout,
+  and the colors that came up. A program draws them as long as they are to be seen, and has the clock for it.
 - `ColumnWidth.max`, which was the same as `.fixed`, `MenuItem.action`, which nothing called, and
   `symbols.radio` and `symbols.checkbox`.
 - What did not compile when a program called it: `term.windows` with its pseudo console,
@@ -87,8 +89,14 @@ sailor gets smaller: what no program uses goes, see
   and `Line.width` that of a line. A tab takes one cell, as it is drawn; it was measured as four.
 - **Breaking**: all widgets are drawn in the same way. `render` of `Popup`, `Notification` and
   `Canvas` returned an error that never came, and `Tooltip` took the buffer by value.
-- The title of a `Popup`, `Dialog` and `Notification` has the style of its border.
-- `Popup` breaks its text between words, and `Dialog` gets as wide and as high as its message needs.
+- `Popup`, `Dialog`, `Notification` and `Tooltip` draw the same box: a `.text` with an empty cell on both of its
+  sides in a `.block`, as large as it needs to be. A text that is wider than four of five columns goes on in the
+  next row; `Notification` and `Tooltip` cut it off. `width` and `height` count cells, or are null. In a `Popup`
+  30 was 30 percent and 130 was 130 cells. The title is the one of the block: `.block = .{ .title = "Delete" }`.
+- `Popup` stands at `.x` and `.y` percent of the free place: 0 is at the left and at the top, 100 at the right
+  and at the bottom.
+- The level of a `Notification` is `.err`, as in a `LogViewer`. It was `.error_`.
+- A `Tooltip` needs its `.target`, and stands above the middle of it. Its arrow has a cell of its own.
 - `layout.split` follows one rule if there is no room for all parts: first each `.min` gets its cells,
   then each `.length`, and then the others. Up to now it depended on what stood together: a `.min` of 5
   beside a `.length` of 5 got 3 of 8 cells, and one that was larger than the area got more cells than there are.
@@ -177,6 +185,8 @@ sailor gets smaller: what no program uses goes, see
   color. What stood behind them showed between their words and in their empty rows.
 - A tab and a line end within a row, as in an item of a `List`, are drawn as a space. They took no
   place, so that words ran together. In `fmt.Table` they moved what stands behind them.
+- The arrow of a `Tooltip` stood on its target and hid a cell of it. At the right edge its text was cut off, and in
+  an area that did not begin at the top left it stood in the wrong place.
 - The cursor of a `TextArea` is always seen. In wrapped lines it could be below the last row, and there was none
   behind a row that was full.
 - A `LogViewer` has a space behind each of its tags. `[TRACE]`, `[DEBUG]` and `[FATAL]` had none. It is not empty
