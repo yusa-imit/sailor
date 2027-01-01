@@ -160,232 +160,88 @@ pub const DoubleClickDetector = struct {
     }
 };
 
-// ============================================================================
-// Tests
-// ============================================================================
-
-test "MouseEvent basic" {
-    const event = MouseEvent{
-        .event_type = .press,
-        .button = .left,
-        .x = 10,
-        .y = 5,
+test "parseSGR" {
+    const Case = struct { []const u8, MouseEventType, MouseButton, u16, u16, Modifiers };
+    const cases = [_]Case{
+        // The terminal counts from 1.
+        .{ "<0;1;1M", .press, .left, 0, 0, .{} },
+        .{ "<0;15;8M", .press, .left, 14, 7, .{} },
+        .{ "<0;15;8m", .release, .left, 14, 7, .{} },
+        .{ "<1;20;10M", .press, .middle, 19, 9, .{} },
+        .{ "<2;65535;65535M", .press, .right, 65534, 65534, .{} },
+        .{ "<64;10;5M", .scroll_up, .none, 9, 4, .{} },
+        .{ "<65;10;5M", .scroll_down, .none, 9, 4, .{} },
+        .{ "<32;25;12M", .drag, .left, 24, 11, .{} },
+        .{ "<35;25;12M", .move, .none, 24, 11, .{} },
+        .{ "<4;10;5M", .press, .left, 9, 4, .{ .shift = true } },
+        .{ "<8;10;5M", .press, .left, 9, 4, .{ .alt = true } },
+        .{ "<16;10;5M", .press, .left, 9, 4, .{ .ctrl = true } },
+        .{ "<80;10;5M", .scroll_up, .none, 9, 4, .{ .ctrl = true } },
     };
-    try std.testing.expectEqual(MouseEventType.press, event.event_type);
-    try std.testing.expectEqual(MouseButton.left, event.button);
-    try std.testing.expectEqual(@as(u16, 10), event.x);
-    try std.testing.expectEqual(@as(u16, 5), event.y);
-}
+    for (cases) |case| {
+        const text, const event_type, const button, const x, const y, const modifiers = case;
+        const expected: MouseEvent = .{
+            .event_type = event_type,
+            .button = button,
+            .x = x,
+            .y = y,
+            .modifiers = modifiers,
+        };
+        try std.testing.expectEqual(expected, parseSGR(text));
+    }
 
-test "parseSGR left click press" {
-    const seq = "<0;15;8M";
-    const event = parseSGR(seq).?;
-    try std.testing.expectEqual(MouseEventType.press, event.event_type);
-    try std.testing.expectEqual(MouseButton.left, event.button);
-    try std.testing.expectEqual(@as(u16, 14), event.x); // 1-based → 0-based
-    try std.testing.expectEqual(@as(u16, 7), event.y);
-}
-
-test "parseSGR left click release" {
-    const seq = "<0;15;8m";
-    const event = parseSGR(seq).?;
-    try std.testing.expectEqual(MouseEventType.release, event.event_type);
-    try std.testing.expectEqual(MouseButton.left, event.button);
-}
-
-test "parseSGR middle button" {
-    const seq = "<1;20;10M";
-    const event = parseSGR(seq).?;
-    try std.testing.expectEqual(MouseButton.middle, event.button);
-}
-
-test "parseSGR right button" {
-    const seq = "<2;30;15M";
-    const event = parseSGR(seq).?;
-    try std.testing.expectEqual(MouseButton.right, event.button);
-}
-
-test "parseSGR scroll up" {
-    const seq = "<64;10;5M";
-    const event = parseSGR(seq).?;
-    try std.testing.expectEqual(MouseEventType.scroll_up, event.event_type);
-    try std.testing.expectEqual(MouseButton.none, event.button);
-}
-
-test "parseSGR scroll down" {
-    const seq = "<65;10;5M";
-    const event = parseSGR(seq).?;
-    try std.testing.expectEqual(MouseEventType.scroll_down, event.event_type);
-}
-
-test "parseSGR drag" {
-    const seq = "<32;25;12M"; // Left button drag (32 = 0 + 32)
-    const event = parseSGR(seq).?;
-    try std.testing.expectEqual(MouseEventType.drag, event.event_type);
-    try std.testing.expectEqual(MouseButton.left, event.button);
-}
-
-test "parseSGR with modifiers" {
-    const seq = "<4;10;5M"; // Shift modifier (4 = 0 + 4)
-    const event = parseSGR(seq).?;
-    try std.testing.expect(event.modifiers.shift);
-    try std.testing.expect(!event.modifiers.ctrl);
-    try std.testing.expect(!event.modifiers.alt);
-}
-
-test "parseSGR invalid sequence" {
-    try std.testing.expectEqual(@as(?MouseEvent, null), parseSGR(""));
-    try std.testing.expectEqual(@as(?MouseEvent, null), parseSGR("<"));
-    try std.testing.expectEqual(@as(?MouseEvent, null), parseSGR("<0"));
-    try std.testing.expectEqual(@as(?MouseEvent, null), parseSGR("invalid"));
-    try std.testing.expectEqual(@as(?MouseEvent, null), parseSGR("<abc;def;ghiM"));
-}
-
-test "DoubleClickDetector detects double click" {
-    var detector = DoubleClickDetector{};
-
-    const event1 = MouseEvent{
-        .event_type = .press,
-        .button = .left,
-        .x = 10,
-        .y = 5,
+    const nothing = [_][]const u8{
+        "",       "<",          "<0",        "<0;",      "<0;10",         "<0;10;",
+        "<0;1;1", "<999;10;5M", "<-1;10;5M", "invalid",  "<abc;def;ghiM", "<0;65536;1M",
+        "0;1;1M", "<0;1M0000",  "<66;10;5M", "<67;1;1M",
     };
-
-    const event2 = MouseEvent{
-        .event_type = .press,
-        .button = .left,
-        .x = 10,
-        .y = 5,
-    };
-
-    // First click
-    const is_double1 = detector.checkDoubleClick(event1, 1000);
-    try std.testing.expect(!is_double1);
-
-    // Second click within threshold
-    const is_double2 = detector.checkDoubleClick(event2, 1200);
-    try std.testing.expect(is_double2);
+    for (nothing) |text| try std.testing.expectEqual(null, parseSGR(text));
 }
 
-test "DoubleClickDetector rejects slow clicks" {
-    var detector = DoubleClickDetector{};
-
-    const event1 = MouseEvent{
-        .event_type = .press,
-        .button = .left,
-        .x = 10,
-        .y = 5,
+test "DoubleClickDetector" {
+    const Press = struct { MouseEventType, MouseButton, u16, u16, i64 };
+    const first: Press = .{ .press, .left, 10, 5, 1000 };
+    const cases = [_]struct { bool, Press }{
+        .{ true, .{ .press, .left, 10, 5, 1500 } },
+        .{ false, .{ .press, .left, 10, 5, 1501 } },
+        .{ true, .{ .press, .left, 12, 3, 1100 } },
+        .{ true, .{ .press, .left, 8, 7, 1100 } },
+        .{ false, .{ .press, .left, 13, 5, 1100 } },
+        .{ false, .{ .press, .left, 10, 8, 1100 } },
+        .{ false, .{ .press, .right, 10, 5, 1100 } },
+        .{ false, .{ .release, .left, 10, 5, 1100 } },
     };
-
-    const event2 = MouseEvent{
-        .event_type = .press,
-        .button = .left,
-        .x = 10,
-        .y = 5,
-    };
-
-    const is_double1 = detector.checkDoubleClick(event1, 1000);
-    try std.testing.expect(!is_double1);
-
-    // Too much time elapsed
-    const is_double2 = detector.checkDoubleClick(event2, 2000);
-    try std.testing.expect(!is_double2);
+    for (cases) |case| {
+        const expected, const second = case;
+        var detector: DoubleClickDetector = .{};
+        for ([_]Press{ first, second }, [_]bool{ false, expected }) |press, is_double| {
+            const event_type, const button, const x, const y, const time = press;
+            const event: MouseEvent = .{
+                .event_type = event_type,
+                .button = button,
+                .x = x,
+                .y = y,
+            };
+            try std.testing.expectEqual(is_double, detector.checkDoubleClick(event, time));
+        }
+    }
 }
 
-test "DoubleClickDetector rejects distant clicks" {
-    var detector = DoubleClickDetector{};
-
-    const event1 = MouseEvent{
-        .event_type = .press,
-        .button = .left,
-        .x = 10,
-        .y = 5,
+test "enableTracking and disableTracking" {
+    const cases = [_]struct { TrackingMode, []const u8 }{
+        .{ .click, "\x1b[?1000h\x1b[?1006h" },
+        .{ .drag, "\x1b[?1002h\x1b[?1006h" },
+        .{ .move, "\x1b[?1003h\x1b[?1006h" },
+        .{ .off, "\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l" },
     };
-
-    const event2 = MouseEvent{
-        .event_type = .press,
-        .button = .left,
-        .x = 20, // Far away
-        .y = 5,
-    };
-
-    const is_double1 = detector.checkDoubleClick(event1, 1000);
-    try std.testing.expect(!is_double1);
-
-    const is_double2 = detector.checkDoubleClick(event2, 1100);
-    try std.testing.expect(!is_double2);
-}
-
-test "DoubleClickDetector rejects different buttons" {
-    var detector = DoubleClickDetector{};
-
-    const event1 = MouseEvent{
-        .event_type = .press,
-        .button = .left,
-        .x = 10,
-        .y = 5,
-    };
-
-    const event2 = MouseEvent{
-        .event_type = .press,
-        .button = .right, // Different button
-        .x = 10,
-        .y = 5,
-    };
-
-    const is_double1 = detector.checkDoubleClick(event1, 1000);
-    try std.testing.expect(!is_double1);
-
-    const is_double2 = detector.checkDoubleClick(event2, 1100);
-    try std.testing.expect(!is_double2);
-}
-
-test "DoubleClickDetector ignores non-press events" {
-    var detector = DoubleClickDetector{};
-
-    const event = MouseEvent{
-        .event_type = .release,
-        .button = .left,
-        .x = 10,
-        .y = 5,
-    };
-
-    const is_double = detector.checkDoubleClick(event, 1000);
-    try std.testing.expect(!is_double);
-}
-
-test "DoubleClickDetector reset" {
-    var detector = DoubleClickDetector{};
-
-    const event = MouseEvent{
-        .event_type = .press,
-        .button = .left,
-        .x = 10,
-        .y = 5,
-    };
-
-    _ = detector.checkDoubleClick(event, 1000);
-    try std.testing.expect(detector.last_press_time != 0);
-
-    detector.reset();
-    try std.testing.expectEqual(@as(i64, 0), detector.last_press_time);
-}
-
-test "enableTracking" {
-    var buf: [128]u8 = undefined;
-    var fbs: std.Io.Writer = .fixed(&buf);
-
-    try enableTracking(&fbs, .click);
-    const written = fbs.buffered();
-    try std.testing.expect(std.mem.find(u8, written, "\x1b[?1000h") != null);
-    try std.testing.expect(std.mem.find(u8, written, "\x1b[?1006h") != null);
-}
-
-test "disableTracking" {
-    var buf: [128]u8 = undefined;
-    var fbs: std.Io.Writer = .fixed(&buf);
-
-    try disableTracking(&fbs);
-    const written = fbs.buffered();
-    try std.testing.expect(std.mem.find(u8, written, "\x1b[?1000l") != null);
+    var buffer: [64]u8 = undefined;
+    for (cases) |case| {
+        const mode, const expected = case;
+        var writer: std.Io.Writer = .fixed(&buffer);
+        try enableTracking(&writer, mode);
+        try std.testing.expectEqualStrings(expected, writer.buffered());
+    }
+    var writer: std.Io.Writer = .fixed(&buffer);
+    try disableTracking(&writer);
+    try std.testing.expectEqualStrings(cases[3][1], writer.buffered());
 }
