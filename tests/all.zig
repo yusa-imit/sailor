@@ -13,7 +13,6 @@ comptime {
     _ = @import("guide_test.zig");
     _ = @import("overlays_test.zig");
     _ = @import("public_api_test.zig");
-    _ = @import("symbols_test.zig");
     _ = @import("texts_test.zig");
     _ = @import("wide_text_test.zig");
     _ = @import("wrap_test.zig");

@@ -27,16 +27,13 @@ sailor keeps nothing of its own and looks nothing up. You give it what it needs:
 ## Colors
 
 `ColorLevel.detect` looks at `NO_COLOR`, at the kind of terminal, and whether stdout is a terminal at all.
-The functions that write do not ask again, so take another way when the answer is `.none`:
+The functions that write do not ask again, so give them `.{}` when the answer is `.none`. That is plain text:
 
 ```zig
 const level = try sailor.color.ColorLevel.detect(&environ_map, io);
-if (level == .none) {
-    try out.print("error: {s}\n", .{"no such file"});
-} else {
-    try sailor.color.printStyled(out, sailor.color.semantic.err, "error: ", .{});
-    try out.print("{s}\n", .{"no such file"});
-}
+const style: sailor.color.Style = if (level == .none) .{} else sailor.color.semantic.err;
+try sailor.color.printStyled(out, style, "error: ", .{});
+try out.print("{s}\n", .{"no such file"});
 ```
 
 `semantic` has `err`, `warn`, `ok`, `info`, `highlight` and `muted`. A style of your own is
@@ -109,16 +106,17 @@ empties the line, and Ctrl+D on an empty line ends the loop.
 ## Progress
 
 ```zig
-var bar: sailor.progress.Bar = try .init(&environ_map, io, 3, .{ .width = 6 });
-for (0..3) |_| {
-    bar.inc();
-    try bar.renderLine(out);
+var lines: sailor.progress.Lines = .{};
+for (0..3) |done| {
+    const bar: sailor.progress.Bar = .{ .done = done, .total = 2, .width = 6 };
+    try lines.write(out, .{bar});
     try out.flush();
 }
 ```
 
-`renderLine` writes over the line before, and `render` only writes. A `Spinner` is for work without a known end,
-and `Multi` keeps several of both, also from several threads.
+`Lines` writes over the lines of the time before, and takes as many bars as you like, and a `Spinner` for work
+without a known end. Give a bar the time since the start as `.elapsed`, and it says how long the rest takes.
+When stdout is no terminal, write the last state once with `bar.write(out)`.
 
 ## Tables, JSON and CSV
 

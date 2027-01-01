@@ -31,12 +31,9 @@ test "color" {
     const out = &output.writer.writer;
 
     const level = try sailor.color.ColorLevel.detect(&environ_map, io);
-    if (level == .none) {
-        try out.print("error: {s}\n", .{"no such file"});
-    } else {
-        try sailor.color.printStyled(out, sailor.color.semantic.err, "error: ", .{});
-        try out.print("{s}\n", .{"no such file"});
-    }
+    const style: sailor.color.Style = if (level == .none) .{} else sailor.color.semantic.err;
+    try sailor.color.printStyled(out, style, "error: ", .{});
+    try out.print("{s}\n", .{"no such file"});
     try output.expect("error: no such file\n");
 }
 
@@ -67,20 +64,18 @@ test "arguments" {
 }
 
 test "progress" {
-    var environ_map: std.process.Environ.Map = .init(gpa);
-    defer environ_map.deinit();
-    try environ_map.put("NO_COLOR", "1");
     var output: Output = .init();
     const out = &output.writer.writer;
 
-    var bar: sailor.progress.Bar = try .init(&environ_map, io, 3, .{ .width = 6 });
-    for (0..3) |_| {
-        bar.inc();
-        try bar.renderLine(out);
+    var lines: sailor.progress.Lines = .{};
+    for (0..3) |done| {
+        const bar: sailor.progress.Bar = .{ .done = done, .total = 2, .width = 6 };
+        try lines.write(out, .{bar});
         try out.flush();
     }
-    try output.expect("\r\x1b[K[██░░░░]  33.3% (1/3)\r\x1b[K[████░░]  66.7% (2/3)" ++
-        "\r\x1b[K[██████] 100.0% (3/3)");
+    try output.expect("[░░░░░░]   0.0% (0/2)\x1b[K\n" ++
+        "\x1b[1A\r[███░░░]  50.0% (1/2)\x1b[K\n" ++
+        "\x1b[1A\r[██████] 100.0% (2/2)\x1b[K\n");
 }
 
 test "results" {

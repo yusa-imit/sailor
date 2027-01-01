@@ -4,9 +4,7 @@ const std = @import("std");
 const Buffer = @import("../buffer.zig").Buffer;
 const Rect = @import("../layout.zig").Rect;
 const Style = @import("../../color.zig").Style;
-const BoxSet = @import("../symbols.zig").BoxSet;
-const unicode = @import("../../unicode.zig");
-const UnicodeWidth = unicode.UnicodeWidth;
+const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
 
 pub const Block = struct {
     /// The sides of a frame.
@@ -22,6 +20,38 @@ pub const Block = struct {
         pub const vertical: Borders = .{ .left = true, .right = true };
     };
 
+    /// The characters of a frame.
+    pub const BorderSet = struct {
+        horizontal: u21,
+        vertical: u21,
+        top_left: u21,
+        top_right: u21,
+        bottom_left: u21,
+        bottom_right: u21,
+
+        pub const single: BorderSet = .of("─│┌┐└┘");
+        pub const double: BorderSet = .of("═║╔╗╚╝");
+        pub const thick: BorderSet = .of("━┃┏┓┗┛");
+        pub const rounded: BorderSet = .of("─│╭╮╰╯");
+        pub const dashed: BorderSet = .of("╌╎┌┐└┘");
+        pub const dotted: BorderSet = .of("······");
+        pub const ascii: BorderSet = .of("-|++++");
+
+        /// From the six characters in the order of the fields.
+        pub fn of(comptime characters: []const u8) BorderSet {
+            return comptime set: {
+                const view: std.unicode.Utf8View = .initComptime(characters);
+                var each = view.iterator();
+                var set: BorderSet = undefined;
+                for (@typeInfo(BorderSet).@"struct".field_names) |name| {
+                    @field(set, name) = each.nextCodepoint().?;
+                }
+                std.debug.assert(each.nextCodepoint() == null);
+                break :set set;
+            };
+        }
+    };
+
     pub const TitlePosition = enum {
         top_left,
         top_center,
@@ -33,7 +63,7 @@ pub const Block = struct {
 
     borders: Borders = .all,
     border_style: Style = .{},
-    border_set: BoxSet = .single,
+    border_set: BorderSet = .single,
     /// It stands in the border, so that it needs one there.
     title: ?[]const u8 = null,
     title_position: TitlePosition = .top_left,
@@ -76,7 +106,7 @@ pub const Block = struct {
         const last_y = area.y +| (area.height - 1);
         if (borders.left) self.drawLine(buffer, area.x, area.y, 1, area.height, set.vertical);
         if (borders.right) self.drawLine(buffer, last_x, area.y, 1, area.height, set.vertical);
-        const edges = [_]struct { bool, u16, []const u8, []const u8 }{
+        const edges = [_]struct { bool, u16, u21, u21 }{
             .{ borders.top, area.y, set.top_left, set.top_right },
             .{ borders.bottom, last_y, set.bottom_left, set.bottom_right },
         };
@@ -97,9 +127,8 @@ pub const Block = struct {
         y: u16,
         width: u16,
         height: u16,
-        symbol: []const u8,
+        char: u21,
     ) void {
-        const char = if (symbol.len > 0) unicode.decode(symbol).char else ' ';
         const area: Rect = .{ .x = x, .y = y, .width = width, .height = height };
         buffer.fill(area, char, self.border_style);
     }

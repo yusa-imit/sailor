@@ -99,6 +99,15 @@ sailor gets smaller: what no program uses goes, see
   `.{ .fg = .{ .basic = .red }, .attrs = .{ .bold = true } }` for `.{ .fg = .red, .bold = true }`. It also wrote
   the codes for the colors that were not set. `Color.hex(0xff8800)` takes the place of `fromRgb` and `fromHex`,
   `.{ .indexed = 208 }` that of `fromIndexed`, and `.bright_black` that of `.gray`, which was the same.
+- **Breaking**: a `progress.Bar` and a `Spinner` are what they show, as the widgets are, and keep no state:
+  `.{ .done = 1, .total = 3 }`, with `write` for `render`. They ask neither the environment nor the clock: give them
+  a `.style` and `.elapsed`. `progress.Lines` writes some of them over the time before, as `renderLine` and `Multi`
+  did. Several threads that share one need a lock of their own. The five `Template`s are gone.
+- A bar says 100.0% only when all is done. It said so from 99.95% on. With nothing to do it is full, not empty.
+- **Breaking**: `symbols` is gone. The characters of a frame are `Block.BorderSet`, of which `.of("=|++++")` makes one
+  of your own, and the frames of a spinner are in `progress.spinners`, for both. Of the frames, `wavy` and `outer_3d`
+  went. So did `BoxSet.drawBox` and what else drew without a `Buffer`.
+- `printStyled` with the style `.{}` writes plain text.
 - **Breaking**: a `tui.Theme` has styles and not colors: `theme.success` for `theme.success_style()`. The themes are
   in it, `.nord` for `tui.theme.nord`, and `Theme.named("nord")` finds one. `muted` is no longer dim as well, which
   hid it on many terminals.
@@ -171,6 +180,7 @@ sailor gets smaller: what no program uses goes, see
 
 ### Fixed
 
+- Several bars at once, `progress.Multi`, no longer write over the lines that stood above them.
 - `high_contrast_light` had two colors with less than the contrast of 7 to 1 that it promised.
 - `Terminal.draw` works. It begins each frame with an empty buffer, so what is not drawn again goes
   away.

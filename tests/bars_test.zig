@@ -71,14 +71,37 @@ test "block: borders" {
         \\│
         \\┘
     );
-    // Empty symbols are blank, and of longer ones the first character counts.
-    var set: sailor.tui.symbols.BoxSet = .single;
-    set.vertical = "";
-    set.horizontal = "=-";
-    try expectDrawn(Block{ .border_set = set },
-        \\┌====┐
-        \\ .... 
-        \\└====┘
+    const each = [_]Block{
+        .{ .border_set = .thick },
+        .{ .border_set = .dashed },
+        .{ .border_set = .dotted },
+        .{ .border_set = .ascii },
+        .{ .border_set = .of("=:<>{}") },
+    };
+    try expectDrawn(each[0],
+        \\┏━━┓
+        \\┃..┃
+        \\┗━━┛
+    );
+    try expectDrawn(each[1],
+        \\┌╌╌┐
+        \\╎..╎
+        \\└╌╌┘
+    );
+    try expectDrawn(each[2],
+        \\····
+        \\·..·
+        \\····
+    );
+    try expectDrawn(each[3],
+        \\+--+
+        \\|..|
+        \\+--+
+    );
+    try expectDrawn(each[4],
+        \\<==>
+        \\:..:
+        \\{==}
     );
 }
 

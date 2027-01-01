@@ -12,7 +12,6 @@ pub const input = @import("input.zig");
 pub const layout = @import("layout.zig");
 pub const line_iter = @import("line_iter.zig");
 pub const mouse = @import("mouse.zig");
-pub const symbols = @import("symbols.zig");
 pub const wrap = @import("wrap.zig");
 
 /// What a program draws. What belongs to one alone is in it, as `Table.Column` is.
