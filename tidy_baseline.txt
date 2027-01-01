@@ -1,6 +1,6 @@
 # Tiger Style tidy baseline — see docs/plans/001-*.md item 2. Only
 # shrinks: a listed function/file that grows past its recorded count fails tidy.
-build.zig|line_length|-|8
+build.zig|line_length|-|3
 src/arg.zig|function_length|Commands|94
 src/arg.zig|function_length|Parser|296
 src/arg.zig|line_length|-|9

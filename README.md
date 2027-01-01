@@ -45,8 +45,9 @@ exe.root_module.addImport("sailor", sailor.module("sailor"));
 
 ## Quick start
 
-Widgets are plain structs with `render(self, buf: *Buffer, area: Rect)`. This is the core of
-[`examples/hello.zig`](examples/hello.zig), which also shows how to write the buffer out:
+Widgets are plain structs with `render(self, buffer: *Buffer, area: Rect)`. This draws one into a
+buffer. The [guide](docs/guide.md) goes on to a program that fills the screen, and
+`zig build example-gallery && zig-out/bin/gallery` shows all widgets:
 
 ```zig
 const std = @import("std");
@@ -58,9 +59,8 @@ pub fn main(init: std.process.Init) !void {
     var buffer = try sailor.tui.Buffer.init(gpa, 40, 5);
     defer buffer.deinit();
 
-    const area = sailor.tui.Rect{ .x = 0, .y = 0, .width = 40, .height = 5 };
-    var block = sailor.tui.widgets.Block{ .title = "Hello, sailor", .borders = .all };
-    block.render(&buffer, area);
+    const block: sailor.tui.widgets.Block = .{ .title = "Hello, sailor" };
+    block.render(&buffer, .fromSize(40, 5));
 }
 ```
 
@@ -96,7 +96,7 @@ import higher ones, so `sailor.color` can be used without pulling in `sailor.tui
 zig build              # library and CLI
 zig build test         # all tests plus the tidy check
 zig fmt --check src build.zig
-zig build example-hello
+zig build example-gallery && zig-out/bin/gallery
 ```
 
 The `tidy` step enforces the Tiger Style limits (line and function length, `//!` headers,

@@ -12,6 +12,7 @@ comptime {
     _ = @import("cross_platform_test.zig");
     _ = @import("edge_cases_test.zig");
     _ = @import("env_config_test.zig");
+    _ = @import("gallery_test.zig");
     _ = @import("grapheme_test.zig");
     _ = @import("guide_test.zig");
     _ = @import("overlays_test.zig");
