@@ -55,7 +55,8 @@ sailor gets smaller: what no program uses goes, see
   has no `gamepad` and `touch` any more.
 - Of `tui.layout`: `LayoutDebugger`, `Margin` and `Padding` with `withMargin`, `withPadding` and
   `withAspectRatio` of `Rect`, `.aspect_ratio`, which was the same as `.percentage = 100`, and the second
-  names of the constraints, such as `Constraint.len(3)` for `.{ .length = 3 }`.
+  names of the constraints, such as `Constraint.len(3)` for `.{ .length = 3 }`. `examples/dashboard_advanced.zig`
+  showed them; `examples/dashboard.zig` stays.
 - What did not compile when a program called it: `term.windows` with its pseudo console,
   `GraphemeIterator.prev`, and `RenderHooks` of `tui`, which only `Terminal.draw` called.
 - The documents for v1 to v3: 56 of the 130 names that they used are in no file of `src`. One guide
