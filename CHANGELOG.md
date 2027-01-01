@@ -88,6 +88,7 @@ sailor gets smaller: what no program uses goes, see
   With room for all, nothing changes.
 - A `Histogram` leaves out a count that is wider than its bar. The next bar hid a part of it, so that it
   showed another number.
+- `Sparkline.bars` is a list of characters, `&.{ ' ', '.', ':', '#' }`. It was a text that each bar read anew.
 - A byte that is no UTF-8 shows as `U+FFFD`. It showed as a character of Latin-1, or as a space.
 
 ### Added

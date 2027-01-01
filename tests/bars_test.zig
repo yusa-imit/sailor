@@ -174,7 +174,10 @@ test "block: around another widget" {
         \\││
         \\└┘
     );
-    try expectDrawn(Gauge{ .ratio = 1, .block = .{ .padding_left = 60000, .padding_right = 60000 } },
+    try expectDrawn(Gauge{
+        .ratio = 1,
+        .block = .{ .padding_left = 60000, .padding_right = 60000 },
+    },
         \\┌───────┐
         \\│.......│
         \\└───────┘
@@ -262,10 +265,10 @@ test "sparkline" {
     try expectDrawn(Sparkline{ .data = &.{ 1, 5, 10, 99 }, .max_value = 10 },
         \\▁▄██......
     );
-    try expectDrawn(Sparkline{ .data = &.{ 0, 5, 10 }, .bars = " .:#" },
+    try expectDrawn(Sparkline{ .data = &.{ 0, 5, 10 }, .bars = &.{ ' ', '.', ':', '#' } },
         \\ .#.......
     );
-    try expectDrawn(Sparkline{ .data = &.{ 0, 5, 10 }, .bars = "" },
+    try expectDrawn(Sparkline{ .data = &.{ 0, 5, 10 }, .bars = &.{} },
         \\   .......
     );
     const most = std.math.maxInt(u64);

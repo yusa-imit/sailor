@@ -5,14 +5,13 @@ const Buffer = @import("../buffer.zig").Buffer;
 const Rect = @import("../layout.zig").Rect;
 const Style = @import("../style.zig").Style;
 const Block = @import("block.zig").Block;
-const decode = @import("../../unicode.zig").decode;
 
 pub const Sparkline = struct {
     data: []const u64,
     /// What has the highest bar. Without it, the largest number in `data`.
     max_value: ?u64 = null,
-    /// The bars from the lowest to the highest, one character for each.
-    bars: []const u8 = "▁▂▃▄▅▆▇█",
+    /// The bars from the lowest to the highest. Each has to take one cell.
+    bars: []const u21 = &.{ '▁', '▂', '▃', '▄', '▅', '▆', '▇', '█' },
     style: Style = .{},
     block: ?Block = null,
 
@@ -29,14 +28,9 @@ pub const Sparkline = struct {
     }
 
     fn barOf(self: Sparkline, value: u64, max: u64) u21 {
-        var count: usize = 0;
-        var rest = self.bars;
-        while (rest.len > 0) : (count += 1) rest = rest[decode(rest).length..];
-        if (count == 0) return ' ';
+        if (self.bars.len == 0) return ' ';
         // As `u128`, or the largest numbers would not fit.
-        const part = if (max == 0) 0 else @as(u128, @min(value, max)) * (count - 1) / max;
-        rest = self.bars;
-        for (0..@intCast(part)) |_| rest = rest[decode(rest).length..];
-        return decode(rest).char;
+        const last: u128 = self.bars.len - 1;
+        return self.bars[if (max == 0) 0 else @intCast(@min(value, max) * last / max)];
     }
 };
