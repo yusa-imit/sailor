@@ -105,6 +105,9 @@ sailor gets smaller: what no program uses goes, see
 - **Breaking**: `term.readByte` returns `error.EndOfStream` when the terminal is closed. It returned
   null, as for a time without a byte, so that a loop around it never ended.
 - `tui.input.Decoder` takes the place of `async_loop.decodeEventBytes`.
+- **Breaking**: `Repl.init(gpa, io, config)` does not ask the environment for colors. The prompt has those of
+  `prompt_style`, which is plain. It was cyan, or not at all with `.color = false`. `enable_bracketed_paste` is gone,
+  since a paste without it runs each of its lines.
 - **Breaking**: `after.writeChanges(before, writer)` takes the place of `buffer.diff` and `buffer.renderDiff`, and
   needs no memory. It does not end a style that it has not begun.
 - `{f}` prints what is in a `Buffer` as text, for a test. `Buffer.get` returns the cell and not a pointer to it.

@@ -88,7 +88,7 @@ const command = std.meta.stringToEnum(Command, words[0]) orelse {
 stdin and shows nothing:
 
 ```zig
-var repl: sailor.repl.Repl = try .init(gpa, environ_map, io, .{
+var repl: sailor.repl.Repl = try .init(gpa, io, .{
     .prompt = "sql> ",
     .history_file = ".sql_history",
     .completer = complete,
@@ -116,8 +116,8 @@ fn complete(text: Text, allocator: std.mem.Allocator) anyerror![]const Text {
 }
 ```
 
-A `highlighter` writes the line in colors, and a `validator` says whether it is complete or goes on in the next
-one. Lines for which `is_secret` returns true, such as those with a password, do not come into the history. Ctrl+C
+The prompt has the colors of `prompt_style`, and a `highlighter` writes the line in colors. A `validator` says
+whether the line is complete or goes on in the next one. Lines for which `is_secret` returns true, such as those with a password, do not come into the history. Ctrl+C
 empties the line, and Ctrl+D on an empty line ends the loop.
 
 ## Progress

@@ -204,8 +204,8 @@ fn complete(text: Text, allocator: std.mem.Allocator) anyerror![]const Text {
 }
 
 /// Not called, because it waits for a person.
-fn readLines(environ_map: *std.process.Environ.Map, out: *std.Io.Writer) !void {
-    var repl: sailor.repl.Repl = try .init(gpa, environ_map, io, .{
+fn readLines(out: *std.Io.Writer) !void {
+    var repl: sailor.repl.Repl = try .init(gpa, io, .{
         .prompt = "sql> ",
         .history_file = ".sql_history",
         .completer = complete,
