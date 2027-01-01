@@ -276,7 +276,8 @@ pub const Repl = struct {
         })) {
             try writer.flush();
             const n = std.Io.File.stdin().readStreaming(self.io, &.{&bytes}) catch |err| switch (err) {
-                error.EndOfStream => return null, // EOF
+                // A terminal that closes fails for a short time, until a read finds the end.
+                error.EndOfStream, error.InputOutput => return null,
                 else => return err,
             };
             if (n == 0) return null; // EOF
