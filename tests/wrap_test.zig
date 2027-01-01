@@ -8,7 +8,6 @@ const Line = sailor.tui.style.Line;
 const Rect = sailor.tui.Rect;
 const Span = sailor.tui.style.Span;
 const UnicodeWidth = sailor.unicode.UnicodeWidth;
-const Paragraph = sailor.tui.widgets.Paragraph;
 
 const gpa = std.testing.allocator;
 
@@ -101,40 +100,6 @@ test "wrap: rows hold all characters but the spaces between them, for any text" 
     }
 }
 
-/// Expects that a terminal shows `expected`, a text for each row.
-fn expectDrawn(paragraph: Paragraph, width: u16, expected: []const []const u8) !void {
-    var buffer = try Buffer.init(gpa, width, @intCast(expected.len));
-    defer buffer.deinit();
-    paragraph.render(&buffer, .{ .x = 0, .y = 0, .width = width, .height = buffer.height });
-    for (expected, 0..) |text, y| {
-        var shown: std.ArrayList(u8) = .empty;
-        defer shown.deinit(gpa);
-        var x: u16 = 0;
-        while (x < width) {
-            const char = buffer.getChar(x, @intCast(y));
-            var bytes: [4]u8 = undefined;
-            try shown.appendSlice(gpa, bytes[0..try std.unicode.utf8Encode(char, &bytes)]);
-            x += @max(1, UnicodeWidth.charWidth(char));
-        }
-        try std.testing.expectEqualStrings(text, shown.items);
-    }
-}
-
-test "Paragraph wraps" {
-    const lines = [_]Line{
-        .{ .spans = &.{ Span.raw("한글은 두 "), Span.raw("칸이다") } },
-        .{ .spans = &.{Span.raw("two")} },
-    };
-    const paragraph = Paragraph.fromLines(&lines);
-    try expectDrawn(paragraph, 9, &.{ "한글은 두", "칸이다   ", "two      " });
-    try expectDrawn(paragraph.withAlignment(.right), 10, &.{ " 한글은 두", "    칸이다", "       two" });
-    try expectDrawn(paragraph.withAlignment(.center), 11, &.{ " 한글은 두 ", "  칸이다   ", "    two    " });
-    try expectDrawn(paragraph.withWrap(.none), 8, &.{ "한글은  ", "two     " });
-    try expectDrawn(paragraph.withWrap(.char), 7, &.{ "한글은 ", "두 칸이", "다     ", "two    " });
-    // Only the first row of all has the indent.
-    try expectDrawn(paragraph.withFirstLineIndent(2), 9, &.{ "  한글은 ", "두 칸이다", "two      " });
-}
-
 test "Popup and Dialog wrap their text, and grow with it" {
     var buffer = try Buffer.init(gpa, 16, 9);
     defer buffer.deinit();
@@ -166,39 +131,4 @@ fn expectShown(buffer: Buffer, texts: []const []const u8) !void {
     }
     errdefer if (found < texts.len) std.log.err("not shown: {s}", .{texts[found]});
     try std.testing.expectEqual(texts.len, found);
-}
-
-test "Paragraph: scroll counts the rows that are seen" {
-    const lines = [_]Line{
-        .{ .spans = &.{Span.raw("one two three")} },
-        .{ .spans = &.{Span.raw("four")} },
-    };
-    const paragraph = Paragraph.fromLines(&lines);
-    const area: Rect = .{ .x = 0, .y = 0, .width = 5, .height = 2 };
-    try std.testing.expectEqual(4, paragraph.rowCount(area));
-    try std.testing.expectEqual(2, paragraph.withWrap(.none).rowCount(area));
-    try expectDrawn(paragraph.withScroll(1), 5, &.{ "two  ", "three" });
-    try expectDrawn(paragraph.withScroll(3), 5, &.{ "four ", "     " });
-    try expectDrawn(paragraph.withScroll(9), 5, &.{ "     ", "     " });
-    // The borders of a block take their cells first.
-    const framed = paragraph.withBlock(.{ .borders = .all });
-    try std.testing.expectEqual(4, framed.rowCount(.{ .x = 0, .y = 0, .width = 7, .height = 4 }));
-    try std.testing.expectEqual(0, framed.rowCount(.{ .x = 0, .y = 0, .width = 2, .height = 4 }));
-}
-
-test "Paragraph: justify fills the rows that go on, not the last one" {
-    const lines = [_]Line{.{ .spans = &.{Span.raw("a bb c dd ee f")} }};
-    const paragraph = Paragraph.fromLines(&lines).withAlignment(.justify);
-    try expectDrawn(paragraph, 8, &.{ "a  bb  c", "dd ee f " });
-    try expectDrawn(paragraph, 9, &.{ "a bb c dd", "ee f     " });
-}
-
-test "Paragraph: a style goes with its characters into the next row" {
-    const lines = [_]Line{.{ .spans = &.{ Span.raw("ab "), Span.styled("cd ef", .{ .bold = true }) } }};
-    var buffer = try Buffer.init(gpa, 5, 2);
-    defer buffer.deinit();
-    Paragraph.fromLines(&lines).render(&buffer, .{ .x = 0, .y = 0, .width = 5, .height = 2 });
-    try std.testing.expect(!buffer.getStyle(0, 0).bold);
-    try std.testing.expect(buffer.getStyle(3, 0).bold);
-    try std.testing.expect(buffer.getStyle(0, 1).bold);
 }

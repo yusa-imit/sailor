@@ -112,9 +112,9 @@ pub const Popup = struct {
         const popup_height = if (self.height == 0)
             // Auto-size: lines + borders
             blk: {
-                const lines = Paragraph.fromLines(&.{.{ .spans = &.{Span.raw(self.content)} }});
+                const lines = Paragraph{ .lines = &.{.{ .spans = &.{Span.raw(self.content)} }} };
                 const width = popup_width -| 2;
-                const rows = lines.rowCount(.{ .x = 0, .y = 0, .width = width, .height = 1 });
+                const rows = lines.rowCount(width);
                 break :blk fit(rows + 3, parent.height);
             } else if (self.height <= 100)
                 // Percentage
@@ -171,7 +171,7 @@ pub const Popup = struct {
         // Draw content
         const spans = [_]Span{Span.styled(self.content, self.style)};
         const lines = [_]Line{.{ .spans = &spans }};
-        Paragraph.fromLines(&lines).render(buf, inner);
+        (Paragraph{ .lines = &lines }).render(buf, inner);
     }
 };
 

@@ -246,8 +246,8 @@ then each `.length`, and then the others. Cells that nobody has asked for go to 
 ## Text
 
 A `Span` is a text with one style, a `Line` has several of them, and a `Paragraph` has lines and wraps them. Its
-`wrap` is `.word`, `.char` or `.none`, `scroll` counts the rows after wrapping, and `rowCount` says how many
-there are.
+`wrap` is `.word`, `.char` or `.none`, `scroll` counts the rows after wrapping, and `rowCount(width)` says how
+many there are.
 
 A letter of Korean, Chinese or Japanese takes two cells, a combining mark none. All widgets count cells and
 not bytes. Do the same with `sailor.unicode.UnicodeWidth.stringWidth` when you place something yourself.
@@ -281,6 +281,9 @@ table.render(&buffer, parts[1]);
 | How far it is | `Gauge`, `Spinner`, `Scrollbar`, `StatusBar`, `MiniMap` |
 | Numbers | `Sparkline`, `BarChart`, `LineChart`, `Histogram`, `ScatterPlot`, `TimeSeriesChart` |
 | Anything else | `Canvas` for points and lines, `ScrollView` for a part of a larger buffer |
+
+The cursor of an `Input` and of a `TextArea` is a byte of the text, so insert at it as it is. Null is for one
+that does not get the keys. The text is scrolled as far as it takes to see the cursor.
 
 Later ones are drawn over earlier ones, so draw a `Popup` last. The four of that line clear their place first;
 for another widget above something, call `buffer.clearArea(area)` before it. [ADR

@@ -40,6 +40,13 @@ pub const Row = struct {
         self.skip(self.buffer.drawText(self.x, self.y, text, style, self.left));
     }
 
+    /// Writes a character of that many cells, unless it has none or there is no room for it.
+    pub fn put(self: *Row, char: u21, cells: u16, style: Style) void {
+        if (cells == 0 or cells > self.left) return;
+        self.buffer.set(self.x, self.y, .{ .char = char, .style = style });
+        self.skip(cells);
+    }
+
     /// Leaves as many cells as they are.
     pub fn skip(self: *Row, cells: usize) void {
         const count: u16 = @intCast(@min(cells, self.left));

@@ -114,8 +114,8 @@ pub const Dialog = struct {
         );
         const width: u16 = if (self.width > 0) self.width else @intCast(@min(auto_width, 80));
 
-        const message = Paragraph.fromLines(&.{.{ .spans = &.{Span.raw(self.message)} }});
-        const rows = message.rowCount(.{ .x = 0, .y = 0, .width = width -| 2, .height = 1 });
+        const message = Paragraph{ .lines = &.{.{ .spans = &.{Span.raw(self.message)} }} };
+        const rows = message.rowCount(width -| 2);
         const height = if (self.height > 0)
             self.height
         else
@@ -170,7 +170,7 @@ pub const Dialog = struct {
 
         const message_spans = [_]Span{Span.styled(self.message, self.style)};
         const message_lines = [_]Line{.{ .spans = &message_spans }};
-        const para = Paragraph.fromLines(&message_lines).withAlignment(.center);
+        const para = Paragraph{ .lines = &message_lines, .alignment = .center };
         para.render(buf, msg_area);
 
         // Render buttons

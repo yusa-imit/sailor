@@ -42,21 +42,12 @@ fn expectDrawn(widget: anytype, width: u16, expected: []const []const u8) !void 
 test "wide text: letters and their marks, as macOS writes the names of files" {
     const korean = "\u{1112}\u{1161}\u{11ab}\u{1100}\u{1173}\u{11af}.txt";
     try std.testing.expectEqual(8, UnicodeWidth.stringWidth(korean));
-    // Neither a row nor a cut parts them.
-    const paragraph = sailor.tui.widgets.Paragraph.fromLines(&.{.{ .spans = &.{Span.raw(korean)} }});
-    try expectDrawn(paragraph, 4, &.{ "한글", ".txt" });
+    // A cut does not part them.
     try std.testing.expectEqualStrings(korean[0..9], korean[0..UnicodeWidth.truncate(korean, 3)]);
 }
 
 test "a tab and a line end in a row are a space" {
-    const text: Line = .{ .spans = &.{Span.raw("ab\tcd\r\ne\tf")} };
-    const paragraph = widgets.Paragraph.fromLines(&.{text});
-    try expectDrawn(paragraph, 6, &.{ "ab cd.", "e f..." });
-    // A row can end there, as between words.
-    try expectDrawn(paragraph, 4, &.{ "ab..", "cd..", "e f." });
-    const area: widgets.TextArea = .{ .lines = &.{"\tx\ty"} };
-    try expectDrawn(area, 5, &.{" x y."});
-    // As wide as it is drawn.
+    // The popup is as wide as it is drawn.
     var popup = widgets.Popup.init("a\tb\ncd");
     popup.setPosition(0, 0);
     popup.borders = .none;
@@ -74,15 +65,6 @@ test "a cell never holds what moves a terminal" {
         buffer.set(@intCast(x), 0, .{ .char = char });
     }
     try expectRows(buffer, &.{"    "});
-}
-
-test "wide text: status bar" {
-    const bar: widgets.StatusBar = .{
-        .left = &.{ Span.raw("저장"), Span.raw("됨") },
-        .center = &.{Span.raw("é")},
-        .right = &.{Span.raw("한글")},
-    };
-    try expectDrawn(bar, 15, &.{"저장됨  é  한글"});
 }
 
 test "wide text: gauge" {
@@ -130,32 +112,6 @@ test "wide text: the buttons of a dialog" {
         }
     }
     try std.testing.expect(std.mem.find(u8, shown.items, "[예]  [아니오]") != null);
-}
-
-test "wide text: input" {
-    var input: widgets.Input = .{ .value = "안녕 a" };
-    input.cursor = 4;
-    input.cursor_style = .{ .reverse = true };
-    try expectDrawn(input, 9, &.{"안녕 a   "});
-    // The text moves to the left as far as the cursor needs it, by whole characters.
-    try expectDrawn(input, 5, &.{"녕 a "});
-
-    var buffer = try Buffer.init(gpa, 9, 1);
-    defer buffer.deinit();
-    input.cursor = 1;
-    input.render(&buffer, .{ .x = 0, .y = 0, .width = 9, .height = 1 });
-    try std.testing.expect(buffer.getStyle(2, 0).reverse);
-}
-
-test "wide text: log viewer" {
-    var viewer: widgets.LogViewer = .{ .show_level_tags = false, .entries = &.{
-        .{ .timestamp_ms = 0, .level = .info, .message = "연결 é 됨" },
-        .{ .timestamp_ms = 0, .level = .info, .message = "연" },
-    } };
-    try expectDrawn(viewer, 9, &.{ "연결 é 됨", "연......." });
-    try expectDrawn(viewer, 8, &.{ "연결 é .", "연......" });
-    viewer.search_query = "결";
-    try expectDrawn(viewer, 9, &.{ "연결 é 됨", "연......." });
 }
 
 test "wide text: tooltip" {

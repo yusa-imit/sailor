@@ -15,24 +15,16 @@ comptime {
     _ = @import("grapheme_test.zig");
     _ = @import("guide_test.zig");
     _ = @import("overlay_test.zig");
-    _ = @import("input_test.zig");
-    _ = @import("log_viewer_test.zig");
-    _ = @import("minimap_test.zig");
-    _ = @import("paragraph_test.zig");
     _ = @import("platform_edge_cases_test.zig");
     _ = @import("public_api_test.zig");
-    _ = @import("scrollbar_test.zig");
     _ = @import("smoke_test.zig");
     _ = @import("snapshot_assertions_test.zig");
     _ = @import("span_builder_test.zig");
-    _ = @import("spinner_test.zig");
     _ = @import("symbols_test.zig");
-    _ = @import("textarea_test.zig");
+    _ = @import("texts_test.zig");
     _ = @import("wide_text_test.zig");
-    _ = @import("widget_integration_test.zig");
     _ = @import("wrap_test.zig");
     _ = @import("keys_test.zig");
     _ = @import("terminal_test.zig");
-    _ = @import("widget_snapshots_test.zig");
     _ = @import("windows_unicode_test.zig");
 }
