@@ -6,14 +6,14 @@ const Style = @import("../style.zig").Style;
 const Block = @import("block.zig").Block;
 const rows = @import("rows.zig");
 
-pub const TreeNode = struct {
-    label: []const u8,
-    children: []const TreeNode = &.{},
-    expanded: bool = true,
-};
-
 pub const Tree = struct {
-    nodes: []const TreeNode,
+    pub const Node = struct {
+        label: []const u8,
+        children: []const Node = &.{},
+        expanded: bool = true,
+    };
+
+    nodes: []const Node,
     /// The number of a row, from 0. Nodes that are hidden do not count.
     selected: ?usize = null,
     /// The first row that is shown, as long as the selected one is among those that follow.
@@ -36,10 +36,10 @@ pub const Tree = struct {
     /// Goes from row to row.
     const Walk = struct {
         /// What is left to do on each level.
-        levels: [depth_max][]const TreeNode = undefined,
+        levels: [depth_max][]const Node = undefined,
         depth: usize = 1,
 
-        const Found = struct { node: *const TreeNode, depth: usize };
+        const Found = struct { node: *const Node, depth: usize };
 
         fn next(self: *Walk) ?Found {
             while (self.levels[self.depth - 1].len == 0) {
@@ -91,7 +91,7 @@ pub const Tree = struct {
         }
     }
 
-    fn symbolOf(self: Tree, node: *const TreeNode) []const u8 {
+    fn symbolOf(self: Tree, node: *const Node) []const u8 {
         if (node.children.len == 0) return self.leaf_symbol;
         return if (node.expanded) self.expanded_symbol else self.collapsed_symbol;
     }

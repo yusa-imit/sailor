@@ -250,8 +250,8 @@ test "table: the width of columns" {
 }
 
 test "table: more columns than it can show" {
-    const column: widgets.Column = .{ .title = "ab", .width = .{ .fixed = 1 } };
-    const columns: [70]widgets.Column = @splat(column);
+    const column: widgets.Table.Column = .{ .title = "ab", .width = .{ .fixed = 1 } };
+    const columns: [70]widgets.Table.Column = @splat(column);
     try expectDrawn(Table{ .columns = &columns, .rows = &.{}, .column_spacing = 0 },
         \\aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa      
     );
@@ -292,7 +292,7 @@ test "table: characters of two cells" {
 }
 
 test "tree" {
-    const folders: []const widgets.TreeNode = &.{
+    const folders: []const widgets.Tree.Node = &.{
         .{ .label = "src", .children = &.{
             .{ .label = "tui", .children = &.{ .{ .label = "a.zig" }, .{ .label = "b.zig" } } },
             .{ .label = "cli", .expanded = false, .children = &.{.{ .label = "hidden" }} },
@@ -376,7 +376,7 @@ test "tree" {
 }
 
 test "tree: more rows than there is room" {
-    const many: [1000]widgets.TreeNode = @splat(.{ .label = "node" });
+    const many: [1000]widgets.Tree.Node = @splat(.{ .label = "node" });
     const wide: Tree = .{ .nodes = &.{.{ .label = "all", .children = &many }}, .selected = 1000 };
     try std.testing.expectEqual(1001, wide.visibleCount());
     try expectDrawn(wide,
@@ -384,7 +384,7 @@ test "tree: more rows than there is room" {
         \\....  node
         \\> ..  node
     );
-    var deep: [80]widgets.TreeNode = @splat(.{ .label = "node" });
+    var deep: [80]widgets.Tree.Node = @splat(.{ .label = "node" });
     for (deep[0..79], deep[1..]) |*node, *child| node.children = child[0..1];
     try std.testing.expectEqual(64, (Tree{ .nodes = deep[0..1] }).visibleCount());
 }

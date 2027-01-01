@@ -21,8 +21,8 @@ const Color = sailor.tui.Color;
 const Style = sailor.tui.Style;
 const Span = sailor.tui.Span;
 const Line = sailor.tui.Line;
-const SpanBuilder = sailor.tui.SpanBuilder;
-const LineBuilder = sailor.tui.LineBuilder;
+const SpanBuilder = sailor.tui.style.SpanBuilder;
+const LineBuilder = sailor.tui.style.LineBuilder;
 
 // ============================================================================
 // SpanBuilder — Basic Usage Tests

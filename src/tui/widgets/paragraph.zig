@@ -9,17 +9,17 @@ const Bidi = @import("../../bidi.zig").Bidi;
 const Block = @import("block.zig").Block;
 const Row = @import("rows.zig").Row;
 
-pub const Alignment = enum {
-    left,
-    center,
-    right,
-    /// Left and right, with wider spaces, in the rows that go on in the next one.
-    justify,
-};
-
-pub const Wrap = wrapping.Wrap;
+const Wrap = wrapping.Wrap;
 
 pub const Paragraph = struct {
+    pub const Alignment = enum {
+        left,
+        center,
+        right,
+        /// Left and right, with wider spaces, in the rows that go on in the next one.
+        justify,
+    };
+
     lines: []const Line,
     alignment: Alignment = .left,
     wrap: Wrap = .word,

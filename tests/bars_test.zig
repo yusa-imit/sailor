@@ -72,7 +72,7 @@ test "block: borders" {
         \\┘
     );
     // Empty symbols are blank, and of longer ones the first character counts.
-    var set: sailor.tui.BoxSet = .single;
+    var set: sailor.tui.symbols.BoxSet = .single;
     set.vertical = "";
     set.horizontal = "=-";
     try expectDrawn(Block{ .border_set = set },

@@ -1,166 +1,68 @@
-//! TUI Framework Core Module
-//!
-//! Full-screen terminal user interface framework with:
-//! - Double-buffered rendering
-//! - Constraint-based layout system
-//! - Composable widget architecture
-//! - Event handling (keyboard, mouse, resize)
+//! Programs that fill the screen: `layout` divides it, `widgets` draw into a `Buffer`, `Terminal`
+//! writes what has changed, and `AsyncEventLoop` gives the keys.
 
 const std = @import("std");
-const builtin = @import("builtin");
 const Allocator = std.mem.Allocator;
 const term_mod = @import("../term.zig");
 
-pub const style = @import("style.zig");
+pub const async_loop = @import("async_loop.zig");
 pub const buffer = @import("buffer.zig");
+pub const flexbox = @import("flexbox.zig");
+pub const input = @import("input.zig");
 pub const layout = @import("layout.zig");
+pub const line_iter = @import("line_iter.zig");
+pub const mouse = @import("mouse.zig");
+pub const style = @import("style.zig");
 pub const symbols = @import("symbols.zig");
 pub const theme = @import("theme.zig");
-pub const flexbox = @import("flexbox.zig");
-pub const viewport = @import("viewport.zig");
-
-// v1.10.0+ — Mouse & Gamepad Input
-pub const mouse = @import("mouse.zig");
-
-// v1.5.0+ — State Management & Testing
-pub const test_utils = @import("test_utils.zig");
-
-// v1.8.0+ — Network & Async Integration
-pub const async_loop = @import("async_loop.zig");
-pub const input = @import("input.zig");
-
-// v1.22.0+ — Line Breaking & Hyphenation
-pub const line_iter = @import("line_iter.zig");
 pub const wrap = @import("wrap.zig");
 
-// Phase 4+ widgets
+/// What a program draws. What belongs to one alone is in it, as `Table.Column` is.
 pub const widgets = struct {
-    pub const Block = @import("widgets/block.zig").Block;
-    pub const Borders = @import("widgets/block.zig").Borders;
-    pub const TitlePosition = @import("widgets/block.zig").TitlePosition;
-    pub const Paragraph = @import("widgets/paragraph.zig").Paragraph;
-    pub const Alignment = @import("widgets/paragraph.zig").Alignment;
-    pub const Wrap = @import("widgets/paragraph.zig").Wrap;
-    pub const List = @import("widgets/list.zig").List;
-    pub const Table = @import("widgets/table.zig").Table;
-    pub const Column = @import("widgets/table.zig").Column;
-    pub const ColumnWidth = @import("widgets/table.zig").ColumnWidth;
-    pub const Input = @import("widgets/input.zig").Input;
-    pub const Tabs = @import("widgets/tabs.zig").Tabs;
-    pub const StatusBar = @import("widgets/statusbar.zig").StatusBar;
-    pub const Gauge = @import("widgets/gauge.zig").Gauge;
-    pub const Row = @import("widgets/table.zig").Row;
-
-    // Phase 5 widgets
-    pub const Tree = @import("widgets/tree.zig").Tree;
-    pub const TreeNode = @import("widgets/tree.zig").TreeNode;
-    pub const TextArea = @import("widgets/textarea.zig").TextArea;
-    pub const Sparkline = @import("widgets/sparkline.zig").Sparkline;
     pub const BarChart = @import("widgets/barchart.zig").BarChart;
-    pub const Bar = @import("widgets/barchart.zig").BarChart.Bar;
-    pub const LineChart = @import("widgets/linechart.zig").LineChart;
-    pub const Series = @import("widgets/linechart.zig").LineChart.Series;
+    pub const Block = @import("widgets/block.zig").Block;
     pub const Canvas = @import("widgets/canvas.zig").Canvas;
-    pub const Dialog = @import("widgets/dialog.zig").Dialog;
-    pub const Popup = @import("widgets/popup.zig").Popup;
-    pub const Notification = @import("widgets/notification.zig").Notification;
-    pub const NotificationLevel = @import("widgets/notification.zig").Level;
-    pub const NotificationPosition = @import("widgets/notification.zig").Position;
-
-    // Phase 6+ widgets (v1.2.0+)
-    pub const ScrollView = @import("widgets/scrollview.zig").ScrollView;
-
-    // v1.4.0+ widgets (Advanced Input & Forms)
-    pub const Select = @import("widgets/select.zig").Select;
     pub const Checkbox = @import("widgets/checkbox.zig").Checkbox;
     pub const CheckboxGroup = @import("widgets/checkbox.zig").CheckboxGroup;
-    pub const RadioGroup = @import("widgets/radio.zig").RadioGroup;
-
-    // v1.6.0+ widgets (Data Visualization & Advanced Charts)
-    pub const ScatterPlot = @import("widgets/scatterplot.zig").ScatterPlot;
-    pub const Point = @import("widgets/scatterplot.zig").ScatterPlot.Point;
+    pub const Dialog = @import("widgets/dialog.zig").Dialog;
+    pub const Gauge = @import("widgets/gauge.zig").Gauge;
     pub const Histogram = @import("widgets/histogram.zig").Histogram;
-    pub const Bin = @import("widgets/histogram.zig").Histogram.Bin;
-    pub const Orientation = @import("widgets/histogram.zig").Histogram.Orientation;
-    pub const TimeSeriesChart = @import("widgets/timeseries.zig").TimeSeriesChart;
-    pub const TimeFormat = @import("widgets/timeseries.zig").TimeSeriesChart.TimeFormat;
-
-    // v1.8.0+ widgets (Network & Async Integration)
-    pub const LogViewer = @import("widgets/logviewer.zig").LogViewer;
-    pub const LogLevel = @import("widgets/logviewer.zig").LogLevel;
-    pub const LogEntry = @import("widgets/logviewer.zig").LogEntry;
-
-    // v1.17.0+ widgets (Advanced UI Components)
-    pub const Menu = @import("widgets/menu.zig").Menu;
-    pub const MenuItem = Menu.MenuItem;
-
-    // v1.33.0+ widgets (Specialized Widgets & Components)
-    pub const Tooltip = @import("widgets/tooltip.zig").Tooltip;
-    pub const TooltipPosition = @import("widgets/tooltip.zig").Position;
-
-    // v2.19.0 — Scrollbar & Breadcrumb (Simple API)
-    pub const Scrollbar = @import("widgets/scrollbar.zig").Scrollbar;
-    pub const ScrollbarOrientation = @import("widgets/scrollbar.zig").Orientation;
-
-    // v2.45.0 — KeyValueViewer Widget
+    pub const Input = @import("widgets/input.zig").Input;
     pub const KeyValueViewer = @import("widgets/keyvalue_viewer.zig").KeyValueViewer;
-
-    // v2.46.0 — Spinner Widget
-    pub const Spinner = @import("widgets/spinner.zig").Spinner;
-
-    // v2.56.0 — MiniMap Widget
+    pub const LineChart = @import("widgets/linechart.zig").LineChart;
+    pub const List = @import("widgets/list.zig").List;
+    pub const LogViewer = @import("widgets/logviewer.zig").LogViewer;
+    pub const Menu = @import("widgets/menu.zig").Menu;
     pub const MiniMap = @import("widgets/minimap.zig").MiniMap;
+    pub const Notification = @import("widgets/notification.zig").Notification;
+    pub const Paragraph = @import("widgets/paragraph.zig").Paragraph;
+    pub const Popup = @import("widgets/popup.zig").Popup;
+    pub const RadioGroup = @import("widgets/radio.zig").RadioGroup;
+    pub const ScatterPlot = @import("widgets/scatterplot.zig").ScatterPlot;
+    pub const ScrollView = @import("widgets/scrollview.zig").ScrollView;
+    pub const Scrollbar = @import("widgets/scrollbar.zig").Scrollbar;
+    pub const Select = @import("widgets/select.zig").Select;
+    pub const Sparkline = @import("widgets/sparkline.zig").Sparkline;
+    pub const Spinner = @import("widgets/spinner.zig").Spinner;
+    pub const StatusBar = @import("widgets/statusbar.zig").StatusBar;
+    pub const Table = @import("widgets/table.zig").Table;
+    pub const Tabs = @import("widgets/tabs.zig").Tabs;
+    pub const TextArea = @import("widgets/textarea.zig").TextArea;
+    pub const TimeSeriesChart = @import("widgets/timeseries.zig").TimeSeriesChart;
+    pub const Tooltip = @import("widgets/tooltip.zig").Tooltip;
+    pub const Tree = @import("widgets/tree.zig").Tree;
 };
 
-// Export commonly used types
-pub const Alignment = @import("widgets/paragraph.zig").Alignment;
-pub const Color = style.Color;
-pub const Style = style.Style;
-pub const Span = style.Span;
-pub const Line = style.Line;
-pub const SpanBuilder = style.SpanBuilder;
-pub const LineBuilder = style.LineBuilder;
+// What nearly every program needs has a short name.
+pub const AsyncEventLoop = async_loop.AsyncEventLoop;
 pub const Buffer = buffer.Buffer;
 pub const Cell = buffer.Cell;
-pub const Rect = layout.Rect;
-
-// v2.45.0 — KeyValueViewer Widget (top-level export)
-pub const KeyValueViewer = @import("widgets/keyvalue_viewer.zig").KeyValueViewer;
-
-// v2.46.0 — Spinner Widget (top-level export)
-pub const Spinner = @import("widgets/spinner.zig").Spinner;
-
-// v2.56.0 — MiniMap Widget (top-level export)
-pub const MiniMap = @import("widgets/minimap.zig").MiniMap;
-
+pub const Color = style.Color;
 pub const Constraint = layout.Constraint;
-pub const Direction = layout.Direction;
-pub const BoxSet = symbols.BoxSet;
-pub const Theme = theme.Theme;
-
-// Export performance types (v1.3.0)
-
-// Export performance types (v1.14.0)
-pub const Viewport = viewport.Viewport;
-
-// Export async types (v1.8.0)
-pub const AsyncEventLoop = async_loop.AsyncEventLoop;
-pub const TaskHandle = async_loop.TaskHandle;
-pub const TaskState = async_loop.TaskState;
-pub const PollMode = async_loop.PollMode;
-
-// Export mouse types (v1.10.0)
-pub const MouseEvent = mouse.MouseEvent;
-pub const MouseButton = mouse.MouseButton;
-pub const MouseEventType = mouse.MouseEventType;
-pub const MouseTrackingMode = mouse.TrackingMode;
-pub const DoubleClickDetector = mouse.DoubleClickDetector;
-
-// Export mouse interaction traits (v1.10.0)
-
-// Export app shell & keybinding types (v2.21.0)
-
-// Export blur/transparency types (v1.11.0)
+pub const Line = style.Line;
+pub const Rect = layout.Rect;
+pub const Span = style.Span;
+pub const Style = style.Style;
 
 /// The screen: what is on it, and the frame that comes next.
 pub const Terminal = struct {
@@ -436,32 +338,5 @@ test "Event union" {
 
 test {
     std.testing.refAllDecls(@This());
-    // Pull in widget tests
-    _ = @import("widgets/block.zig");
-    _ = @import("widgets/paragraph.zig");
-    _ = @import("widgets/list.zig");
-    _ = @import("widgets/table.zig");
-    _ = @import("widgets/tooltip.zig");
-    _ = @import("widgets/notification.zig");
-    // Widgets that were once orphaned (never analysed by any test root)
-    _ = @import("widgets/dialog.zig");
-    _ = @import("widgets/scrollbar.zig");
-    _ = @import("widgets/statusbar.zig");
-    _ = @import("widgets/popup.zig");
-    _ = @import("widgets/scrollview.zig");
-    _ = @import("widgets/tabs.zig");
-    _ = @import("widgets/canvas.zig");
-    _ = @import("widgets/sparkline.zig");
-    _ = @import("widgets/checkbox.zig");
-    _ = @import("widgets/radio.zig");
-    _ = @import("widgets/histogram.zig");
-    _ = @import("widgets/input.zig");
-    _ = @import("widgets/barchart.zig");
-    _ = @import("widgets/select.zig");
-    _ = @import("widgets/tree.zig");
-    _ = @import("widgets/scatterplot.zig");
-    _ = @import("widgets/timeseries.zig");
-    _ = @import("widgets/linechart.zig");
-    _ = @import("widgets/menu.zig");
-    _ = @import("widgets/textarea.zig");
+    std.testing.refAllDecls(widgets);
 }
