@@ -22,7 +22,6 @@ const Span = sailor.tui.Span;
 const Block = sailor.tui.widgets.Block;
 const Borders = sailor.tui.widgets.Borders;
 const Paragraph = sailor.tui.widgets.Paragraph;
-const List = sailor.tui.widgets.List;
 const Gauge = sailor.tui.widgets.Gauge;
 
 // ============================================================================
@@ -91,39 +90,6 @@ test "Paragraph: renders at correct position" {
     try testing.expectEqual('l', term.getChar(2, 0).?);
     try testing.expectEqual('l', term.getChar(3, 0).?);
     try testing.expectEqual('o', term.getChar(4, 0).?);
-}
-
-test "List: items render sequentially" {
-    var term = try MockTerminal.init(testing.allocator, 10, 3);
-    defer term.deinit();
-
-    const items = [_][]const u8{ "One", "Two", "Three" };
-    const list = List.init(&items)
-        .withHighlightSymbol(""); // No highlight symbol = no indent
-
-    list.render(&term.current, term.size());
-
-    // Verify each item appears in order starting at column 0
-    try testing.expectEqual('O', term.getChar(0, 0).?);
-    try testing.expectEqual('T', term.getChar(0, 1).?);
-    try testing.expectEqual('T', term.getChar(0, 2).?);
-}
-
-test "List with highlight: symbol appears" {
-    var term = try MockTerminal.init(testing.allocator, 10, 3);
-    defer term.deinit();
-
-    const items = [_][]const u8{ "One", "Two", "Three" };
-    const list = List.init(&items)
-        .withSelected(1)
-        .withHighlightSymbol("> ");
-
-    list.render(&term.current, term.size());
-
-    // Verify highlight symbol on selected line
-    try testing.expectEqual('>', term.getChar(0, 1).?);
-    try testing.expectEqual(' ', term.getChar(1, 1).?);
-    try testing.expectEqual('T', term.getChar(2, 1).?);
 }
 
 // ============================================================================

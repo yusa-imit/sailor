@@ -36,10 +36,18 @@ fn sizeOf(picture: []const u8) Rect {
     return .fromSize(@intCast(UnicodeWidth.stringWidth(first)), @intCast(height));
 }
 
+/// Draws it with one empty cell on each side, which it has to leave alone.
 fn render(widget: anytype, width: u16, height: u16) !Buffer {
-    var buffer: Buffer = try .init(gpa, width, height);
-    buffer.fill(.fromSize(width, height), '.', .{});
-    widget.render(&buffer, .fromSize(width, height));
+    var buffer: Buffer = try .init(gpa, width + 2, height + 2);
+    errdefer buffer.deinit();
+    buffer.fill(.fromSize(buffer.width, buffer.height), '.', .{});
+    const area: Rect = .{ .x = 1, .y = 1, .width = width, .height = height };
+    widget.render(&buffer, area);
+    for (0..buffer.height) |y| for (0..buffer.width) |x| {
+        if (area.contains(@intCast(x), @intCast(y))) continue;
+        const cell = buffer.getConst(@intCast(x), @intCast(y)).?;
+        if (!std.meta.eql(cell, .{ .char = '.' })) return error.DrawnOutsideOfItsArea;
+    };
     return buffer;
 }
 
@@ -47,17 +55,12 @@ fn render(widget: anytype, width: u16, height: u16) !Buffer {
 pub fn draw(widget: anytype, width: u16, height: u16) ![]u8 {
     var buffer = try render(widget, width, height);
     defer buffer.deinit();
-    return textOf(&buffer);
-}
-
-/// What `buffer` shows. The caller frees it.
-pub fn textOf(buffer: *const Buffer) ![]u8 {
     var text: std.ArrayList(u8) = .empty;
     errdefer text.deinit(gpa);
-    for (0..buffer.height) |y| {
-        if (y > 0) try text.append(gpa, '\n');
-        var x: u16 = 0;
-        while (x < buffer.width) {
+    for (1..height + 1) |y| {
+        if (y > 1) try text.append(gpa, '\n');
+        var x: u16 = 1;
+        while (x <= width) {
             const char = buffer.getChar(x, @intCast(y));
             try text.print(gpa, "{u}", .{char});
             x += @max(1, UnicodeWidth.charWidth(char));
@@ -72,9 +75,9 @@ pub fn drawStyles(widget: anytype, width: u16, height: u16, letters: []const Let
     defer buffer.deinit();
     var text: std.ArrayList(u8) = .empty;
     errdefer text.deinit(gpa);
-    for (0..height) |y| {
-        if (y > 0) try text.append(gpa, '\n');
-        for (0..width) |x| {
+    for (1..height + 1) |y| {
+        if (y > 1) try text.append(gpa, '\n');
+        for (1..width + 1) |x| {
             const style = buffer.getStyle(@intCast(x), @intCast(y));
             const letter: u8 = for (letters) |one| {
                 if (std.meta.eql(one[1], style)) break one[0];
