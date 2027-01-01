@@ -252,7 +252,8 @@ sailor gets smaller: what no program uses goes, see
   for its line ends; it came back as several.
 - `Repl` adds each line to its history file at once. It wrote the file anew at its end: of two programs
   only the last one's lines were left, those of a program that was stopped were lost, and so was all
-  that a file of more than 10 MB had. Others on the machine cannot read a new file.
+  that a file of more than 10 MB had. Others on the machine cannot read a new file. The first line after one
+  without an end, as an editor may leave it, became one with it.
 - A completion in `Repl` takes the place of the word that was begun: `sel` and Tab gave `selselect`. If
   there are several, Tab lists them.
 - `term.RawMode` keeps what was typed before it begins, and a `read` waits for a byte in it.

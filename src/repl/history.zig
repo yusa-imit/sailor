@@ -103,12 +103,16 @@ pub const History = struct {
     }
 
     fn append(self: *History, path: []const u8, text: []const u8) !void {
-        const line = try std.mem.concat(self.gpa, u8, &.{ text, "\n" });
+        const line = try std.mem.concat(self.gpa, u8, &.{ "\n", text, "\n" });
         defer self.gpa.free(line);
-        std.mem.replaceScalar(u8, line[0..text.len], '\n', line_end);
+        std.mem.replaceScalar(u8, line[1..][0..text.len], '\n', line_end);
         const file = try self.lock(path);
         defer file.close(self.io);
-        try file.writePositionalAll(self.io, line, try file.length(self.io));
+        const length = try file.length(self.io);
+        // The line before has no end if somebody has edited the file, or a write has stopped
+        var last: [1]u8 = "\n".*;
+        if (length > 0) _ = try file.readPositionalAll(self.io, &last, length - 1);
+        try file.writePositionalAll(self.io, if (last[0] == '\n') line[1..] else line, length);
     }
 
     /// Leaves only the lines in the file that the next program would read.
@@ -197,4 +201,17 @@ test "History: a file that is too long keeps its last lines" {
     var kept: [8]u8 = undefined;
     const found = try folder.dir.dir.readFile(testing.io, "history", &kept);
     try testing.expectEqualStrings("b\nc\n", found);
+}
+
+test "History: a line whose end is missing in the file stays a line of its own" {
+    var folder: Folder = .init();
+    defer folder.dir.cleanup();
+    const path = try folder.path();
+    // An editor has left it so, or the machine has stopped in the middle of a write
+    try folder.dir.dir.writeFile(testing.io, .{ .sub_path = "history", .data = "a\nb" });
+    var history: History = try .init(testing.allocator, testing.io, path, 9);
+    defer history.deinit();
+    try history.add("c");
+    try history.add("d");
+    try expectLines(path, 9, &.{ "a", "b", "c", "d" });
 }
