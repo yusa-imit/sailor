@@ -57,9 +57,13 @@ sailor gets smaller: what no program uses goes, see
   `withAspectRatio` of `Rect`, `.aspect_ratio`, which was the same as `.percentage = 100`, and the second
   names of the constraints, such as `Constraint.len(3)` for `.{ .length = 3 }`. `examples/dashboard_advanced.zig`
   showed them; `examples/dashboard.zig` stays.
-- The functions of `Block`, `Gauge`, `Sparkline`, `BarChart`, `Histogram`, `LineChart`, `ScatterPlot`
-  and `TimeSeriesChart` that set one field, such as
-  `withTitle` and `init`. Write the fields: `.{ .ratio = 0.5, .block = .{ .title = "CPU" } }`.
+- The functions of the widgets that set one field, such as `withTitle` and `init`. Write the fields:
+  `.{ .ratio = 0.5, .block = .{ .title = "CPU" } }`.
+- What moved the selection or the scrolling of a list, a table, a menu or a group, such as `scrollDown`,
+  `focusNext` and `saveState`. Both are fields, and a widget keeps no state. With them goes the line of
+  `Select`, `CheckboxGroup` and `RadioGroup` that named keys, which these widgets never read.
+- `ColumnWidth.max`, which was the same as `.fixed`, `MenuItem.action`, which nothing called, and
+  `symbols.radio` and `symbols.checkbox`.
 - What did not compile when a program called it: `term.windows` with its pseudo console,
   `GraphemeIterator.prev`, and `RenderHooks` of `tui`, which only `Terminal.draw` called.
 - The documents for v1 to v3: 56 of the 130 names that they used are in no file of `src`. One guide
@@ -87,6 +91,16 @@ sailor gets smaller: what no program uses goes, see
   then each `.length`, and then the others. Up to now it depended on what stood together: a `.min` of 5
   beside a `.length` of 5 got 3 of 8 cells, and one that was larger than the area got more cells than there are.
   With room for all, nothing changes.
+- A `Table`, a `RadioGroup`, a `CheckboxGroup`, a `Select` and a `Menu` show the rows around the selected
+  or focused one, as `List` and `Tree` did. None of them stays empty when it is scrolled too far.
+- `Menu.selected` is a path, `&.{ 2, 0 }` for the first item in the submenu of the third one. An open
+  submenu had no selected item.
+- `Table` draws a row as a whole, with the cells between the columns. Columns share the width of the table
+  if they have no `.width`; the first one took all of it. 64 of them can be shown, where there was nothing
+  with more than 16.
+- `Select` takes `.selected = &.{ true, false }` from you, `.focused` in place of `.current`, and its height
+  from the area. `focused = null` is for a group that does not get the keys.
+- `KeyValueViewer.key_width` is a number, or null for as wide as the longest key.
 - `LineChart`, `ScatterPlot` and `TimeSeriesChart` draw the same axes. The legend stands above the plot,
   the numbers take the room that they need, and the name of the axis below has its own row. Names and
   numbers that share a place no longer run over each other. `marker` is a character, no text.
@@ -150,6 +164,8 @@ sailor gets smaller: what no program uses goes, see
   color. What stood behind them showed between their words and in their empty rows.
 - A tab and a line end within a row, as in an item of a `List`, are drawn as a space. They took no
   place, so that words ran together. In `fmt.Table` they moved what stands behind them.
+- A `Tree` shows all its rows. It knew the first 256. In an area that was narrower than its indentation,
+  it stopped the program.
 - A `ScatterPlot` or a `TimeSeriesChart` in which all values are the same shows them. It was empty.
 - A chart of numbers below 1 shows them with as many digits as it takes to tell them apart.
 - `Histogram` measures its labels in cells and cuts them between characters.

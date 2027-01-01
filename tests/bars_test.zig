@@ -41,6 +41,18 @@ test "block: borders" {
         \\......
         \\......
     );
+    try expectDrawn(Block{ .borders = .{ .bottom = true }, .title = "no" },
+        \\......
+        \\──────
+    );
+    try expectDrawn(Block{
+        .borders = .{ .bottom = true },
+        .title = "yes",
+        .title_position = .bottom_left,
+    },
+        \\......
+        \\─yes──
+    );
     try expectDrawn(Block{ .border_set = .rounded },
         \\╭────╮
         \\│....│

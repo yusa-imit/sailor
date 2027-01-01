@@ -81,7 +81,8 @@ pub const Plot = struct {
     }
 
     /// Writes what stands at the ends of the axis and in its middle into the row under it. `format`
-    /// has a `text`, like that of `Range`. What would run into another one is left out.
+    /// has a `text`, like that of `Range`. What does not fit or would run into another one is left
+    /// out.
     pub fn label(self: Plot, format: anytype, style: Style) void {
         const row = self.area.y +| self.area.height +| 1;
         const width = self.area.width;
@@ -89,13 +90,16 @@ pub const Plot = struct {
         var middle_text: [32]u8 = undefined;
         const middle = format.text(&middle_text, self.x.middle());
         if (!(self.x.max > self.x.min)) {
-            const before = @min(center, width -| middle.len);
-            _ = self.buffer.drawText(self.area.x +| before, row, middle, style, width - before);
+            if (middle.len > width) return;
+            const before: u16 = @intCast(@min(center, width - middle.len));
+            self.buffer.setString(self.area.x +| before, row, middle, style);
             return;
         }
         var text: [32]u8 = undefined;
         const first = format.text(&text, self.x.min);
-        const used = self.buffer.drawText(self.area.x, row, first, style, width);
+        if (first.len > width) return;
+        self.buffer.setString(self.area.x, row, first, style);
+        const used = first.len;
         const last = format.text(&text, self.x.max);
         if (used + 1 + last.len > width) return;
         const end = width - @as(u16, @intCast(last.len));

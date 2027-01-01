@@ -39,17 +39,8 @@ fn expectDrawn(widget: anytype, width: u16, expected: []const []const u8) !void 
     try expectRows(buffer, expected);
 }
 
-test "wide text: list" {
-    var list = widgets.List.init(&.{ "사과", "배 pear", "포도송이" });
-    list.selected = 1;
-    list.highlight_symbol = "▶ ";
-    try expectDrawn(list, 9, &.{ "..사과...", "▶ 배 pear", "..포도송." });
-}
-
 test "wide text: letters and their marks, as macOS writes the names of files" {
     const korean = "\u{1112}\u{1161}\u{11ab}\u{1100}\u{1173}\u{11af}.txt";
-    const list = widgets.List.init(&.{ korean, "cafe\u{301}!", "か\u{3099}き" });
-    try expectDrawn(list, 10, &.{ "..한글.txt", "..café!...", "..がき...." });
     try std.testing.expectEqual(8, UnicodeWidth.stringWidth(korean));
     // Neither a row nor a cut parts them.
     const paragraph = sailor.tui.widgets.Paragraph.fromLines(&.{.{ .spans = &.{Span.raw(korean)} }});
@@ -58,7 +49,6 @@ test "wide text: letters and their marks, as macOS writes the names of files" {
 }
 
 test "a tab and a line end in a row are a space" {
-    try expectDrawn(widgets.List.init(&.{"a\tb\nc\r"}), 8, &.{"..a b c."});
     const text: Line = .{ .spans = &.{Span.raw("ab\tcd\r\ne\tf")} };
     const paragraph = widgets.Paragraph.fromLines(&.{text});
     try expectDrawn(paragraph, 6, &.{ "ab cd.", "e f..." });
@@ -84,18 +74,6 @@ test "a cell never holds what moves a terminal" {
         buffer.set(@intCast(x), 0, .{ .char = char });
     }
     try expectRows(buffer, &.{"    "});
-}
-
-test "wide text: table" {
-    const table: widgets.Table = .{
-        .columns = &.{
-            .{ .title = "이름", .width = .{ .fixed = 6 } },
-            .{ .title = "값", .width = .{ .fixed = 5 }, .alignment = .right },
-        },
-        .rows = &.{ &.{ "홍길동전", "십" }, &.{ "é", "12" } },
-        .column_spacing = 1,
-    };
-    try expectDrawn(table, 12, &.{ "이름  .   값", "홍길동.   십", "é     .   12" });
 }
 
 test "wide text: status bar" {
@@ -178,15 +156,6 @@ test "wide text: log viewer" {
     try expectDrawn(viewer, 8, &.{ "연결 é .", "연......" });
     viewer.search_query = "결";
     try expectDrawn(viewer, 9, &.{ "연결 é 됨", "연......." });
-}
-
-test "wide text: keys and values" {
-    const viewer: widgets.KeyValueViewer = .{ .separator = " → ", .entries = &.{
-        .{ .key = "이름", .value = "홍길동" },
-        .{ .key = "é", .value = "1" },
-    } };
-    try std.testing.expectEqual(4, viewer.computeKeyWidth());
-    try expectDrawn(viewer, 12, &.{ "이름 → 홍길.", "é    → 1...." });
 }
 
 test "wide text: tooltip" {

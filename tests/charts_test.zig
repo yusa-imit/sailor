@@ -133,6 +133,21 @@ test "line chart: one number" {
         \\3.0e0│.......·•
         \\.....└─────────
     );
+    // The number in the middle can be the longest.
+    try expectDrawn(lineOf(&.{ -1e7, 9999999 }),
+        \\..1.0e7│......•
+        \\.......│....··.
+        \\-5.0e-1│..··...
+        \\.-1.0e7│•·.....
+        \\.......└───────
+    );
+    try expectDrawn(lineOf(&.{ 9999999, 0 }),
+        \\9999999.0│•....
+        \\.........│.··..
+        \\4999999.5│...·.
+        \\......0.0│....•
+        \\.........└─────
+    );
 }
 
 test "line chart: limits" {
@@ -191,6 +206,14 @@ test "line chart: labels" {
         \\...└────────
         \\....first...
     );
+    chart.x_labels = &.{ "much too long", "b" };
+    try expectDrawn(chart,
+        \\5.0│.......•
+        \\3.0│...•·•·.
+        \\1.0│••·.....
+        \\...└────────
+        \\.....b......
+    );
     chart.x_labels = &.{ "하나", "둘", "셋" };
     chart.y_axis_label = "속도";
     try expectDrawn(chart,
@@ -209,6 +232,16 @@ test "line chart: labels" {
         \\.......하나.셋....
         \\.......몇 번째 시.
     );
+    // What takes no cell counts for nothing.
+    chart.y_axis_label = "a\u{200b}bc";
+    try expectDrawn(chart,
+        \\a.5.0│..........·•
+        \\b.3.0│....·•··•·..
+        \\c.1.0│•·•·........
+        \\.....└────────────
+        \\......하나.셋.....
+        \\......몇 번째 시험
+    );
 }
 
 test "line chart: little room" {
@@ -221,6 +254,10 @@ test "line chart: little room" {
     try expectDrawn(LineChart{ .series = load },
         \\•.CPU..*.Memory.........
         \\...............··•···...
+        \\*··*···*···*···*···*···*
+    );
+    try expectDrawn(LineChart{ .series = load },
+        \\•.CPU..*.Memory.........
         \\*··*···*···*···*···*···*
     );
     try expectDrawn(LineChart{ .series = load },
@@ -349,6 +386,73 @@ test "scatter plot" {
         \\................
         \\................
         \\................
+    );
+}
+
+test "scatter plot: numbers under the axis" {
+    const ends = pointsOf(&.{ .{ .x = 0, .y = 1 }, .{ .x = 10, .y = 2 } });
+    try expectDrawn(ends,
+        \\2.0│.............•
+        \\1.5│..............
+        \\1.0│•.............
+        \\...└──────────────
+        \\....0.0...5.0.10.0
+    );
+    try expectDrawn(ends,
+        \\2.0│............•
+        \\1.5│.............
+        \\1.0│•............
+        \\...└─────────────
+        \\....0.0......10.0
+    );
+    try expectDrawn(ends,
+        \\2.0│...........•
+        \\1.5│............
+        \\1.0│•...........
+        \\...└────────────
+        \\....0.0.....10.0
+    );
+    try expectDrawn(ends,
+        \\2.0│..........•
+        \\1.5│...........
+        \\1.0│•..........
+        \\...└───────────
+        \\....0.0....10.0
+    );
+    try expectDrawn(ends,
+        \\2.0│.......•
+        \\1.5│........
+        \\1.0│•.......
+        \\...└────────
+        \\....0.0.10.0
+    );
+    try expectDrawn(ends,
+        \\2.0│......•
+        \\1.5│.......
+        \\1.0│•......
+        \\...└───────
+        \\....0.0....
+    );
+    try expectDrawn(pointsOf(&.{ .{ .x = 12, .y = 1 }, .{ .x = 23, .y = 2 } }),
+        \\2.0│..•
+        \\1.5│...
+        \\1.0│•..
+        \\...└───
+        \\.......
+    );
+    try expectDrawn(pointsOf(&.{.{ .x = 123, .y = 1 }}),
+        \\...│.....
+        \\1.0│..•..
+        \\...│.....
+        \\...└─────
+        \\....123.0
+    );
+    try expectDrawn(pointsOf(&.{.{ .x = 1234, .y = 1 }}),
+        \\...│.....
+        \\1.0│..•..
+        \\...│.....
+        \\...└─────
+        \\.........
     );
 }
 
@@ -497,6 +601,25 @@ test "canvas" {
         \\⡇⠀⡇⠀⢀⡠⠊⠁⠀⡇⠀⢸
         \\⡇⠀⣈⠶⡁⠀⠀⡠⠊⠀⠀⢸
         \\⣇⣊⣀⣀⣈⣉⣉⣀⣀⣀⣀⣸
+    );
+    canvas.clear();
+    for ([_]u16{ 1, 2, 3, 4, 6, 9 }, [_]u16{ 1, 5, 11, 18, 11, 9 }) |radius, x| {
+        canvas.drawCircle(x, 9, radius);
+    }
+    try expectDrawn(canvas,
+        \\⠀⢀⠔⠊⠉⣉⡒⢄⠀⠀⠀⠀
+        \\⡰⠁⣀⡔⢉⠤⢌⢑⡵⡒⢄⠀
+        \\⡯⠺⣸⡸⢇⠀⢀⢇⡸⡇⢀⠇
+        \\⠘⢄⠀⠑⠤⣉⡡⢔⠝⠒⠁⠀
+        \\⠀⠀⠑⠢⠤⠤⠒⠁⠀⠀⠀⠀
+    );
+    canvas.clear();
+    canvas.drawRect(1, 1, 0, 5);
+    canvas.drawRect(1, 1, 5, 0);
+    canvas.drawRect(3, 3, 1, 1);
+    try expectDrawn(canvas,
+        \\⠀⢀⠀
+        \\⠀⠀⠀
     );
     canvas.clear();
     canvas.fillRect(20, 16, 60000, 60000);
