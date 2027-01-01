@@ -203,18 +203,22 @@ defer {
 Then it goes round:
 
 ```zig
+var terminal = try tui.Terminal.init(init.gpa);
+defer terminal.deinit();
+var events: tui.Events = .{ .io = init.io };
+
 var app: App = .{};
 while (!app.is_done) {
     try terminal.fit(out);
     try terminal.draw(out, &app, App.draw);
-    if (try loop.pollEvent(.timeout, 250)) |event| app.handle(event);
+    if (try events.next(null)) |event| app.handle(event);
 }
 ```
 
 - `draw` compares the frame with the one before and writes only the cells that differ.
-- `fit` takes the size that the terminal has now. With a time of 250 ms, a change of it shows within that time.
-- `pollEvent` returns null when the time is over. That is also the place for a spinner to go on.
-- `loop.pushEvent` adds an event, also from another thread, and `loop.spawnTask` runs a function in one.
+- `fit` takes the size that the terminal has now.
+- `next` waits for a key, the mouse, or a new size of the terminal. With a time in milliseconds it returns null
+  when that is over, so that a spinner can go on. After `error.EndOfStream` there is no terminal any more.
 
 ## Layout
 
@@ -309,7 +313,7 @@ try tui.mouse.enableTracking(out, .click);
 defer tui.mouse.disableTracking(out) catch {};
 ```
 
-After that `pollEvent` gives `.mouse` too, with `x` and `y` from the corner of the screen:
+After that `next` gives `.mouse` too, with `x` and `y` from the corner of the screen:
 
 ```zig
 if (event != .mouse or event.mouse.event_type != .press) return null;

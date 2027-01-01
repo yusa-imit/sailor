@@ -1,15 +1,7 @@
-//! Mouse event handling module
-//!
-//! Provides mouse event parsing and handling for TUI applications.
-//! Supports standard mouse events (click, drag, scroll, double-click) via ANSI escape sequences.
-//!
-//! Terminal must support mouse tracking modes:
-//! - CSI ? 1000 h — Enable basic mouse tracking (press/release)
-//! - CSI ? 1002 h — Enable button-event tracking (drag)
-//! - CSI ? 1003 h — Enable any-event tracking (motion)
-//! - CSI ? 1006 h — Enable SGR extended mode (large terminals)
+//! The mouse. The terminal says nothing of it until a program asks with `enableTracking`.
 
 const std = @import("std");
+const Modifiers = @import("tui.zig").Modifiers;
 
 /// Mouse button types
 pub const MouseButton = enum {
@@ -27,7 +19,6 @@ pub const MouseEventType = enum {
     move, // Mouse moved without button
     scroll_up,
     scroll_down,
-    double_click, // Detected based on timing
 };
 
 /// Mouse event with position and button info
@@ -37,13 +28,6 @@ pub const MouseEvent = struct {
     x: u16, // Column (0-based)
     y: u16, // Row (0-based)
     modifiers: Modifiers = .{},
-};
-
-/// Keyboard modifiers for mouse events
-pub const Modifiers = struct {
-    shift: bool = false,
-    alt: bool = false,
-    ctrl: bool = false,
 };
 
 /// Mouse tracking mode
@@ -113,53 +97,6 @@ pub fn parseSGR(seq: []const u8) ?MouseEvent {
     return event;
 }
 
-/// Double-click detector
-pub const DoubleClickDetector = struct {
-    last_press_time: i64 = 0,
-    last_press_x: u16 = 0,
-    last_press_y: u16 = 0,
-    last_press_button: MouseButton = .none,
-    threshold_ms: i64 = 500, // Max time between clicks
-    threshold_distance: u16 = 2, // Max pixel distance
-
-    /// Check if this event is a double-click
-    /// Call this on every press event
-    pub fn checkDoubleClick(self: *DoubleClickDetector, event: MouseEvent, current_time_ms: i64) bool {
-        if (event.event_type != .press) return false;
-
-        const time_delta = current_time_ms - self.last_press_time;
-        const same_button = event.button == self.last_press_button;
-
-        const dx = if (event.x > self.last_press_x)
-            event.x - self.last_press_x
-        else
-            self.last_press_x - event.x;
-
-        const dy = if (event.y > self.last_press_y)
-            event.y - self.last_press_y
-        else
-            self.last_press_y - event.y;
-
-        const is_double_click = same_button and
-            time_delta <= self.threshold_ms and
-            dx <= self.threshold_distance and
-            dy <= self.threshold_distance;
-
-        // Update state
-        self.last_press_time = current_time_ms;
-        self.last_press_x = event.x;
-        self.last_press_y = event.y;
-        self.last_press_button = event.button;
-
-        return is_double_click;
-    }
-
-    /// Reset detector state
-    pub fn reset(self: *DoubleClickDetector) void {
-        self.last_press_time = 0;
-    }
-};
-
 test "parseSGR" {
     const Case = struct { []const u8, MouseEventType, MouseButton, u16, u16, Modifiers };
     const cases = [_]Case{
@@ -196,35 +133,6 @@ test "parseSGR" {
         "0;1;1M", "<0;1M0000",  "<66;10;5M", "<67;1;1M",
     };
     for (nothing) |text| try std.testing.expectEqual(null, parseSGR(text));
-}
-
-test "DoubleClickDetector" {
-    const Press = struct { MouseEventType, MouseButton, u16, u16, i64 };
-    const first: Press = .{ .press, .left, 10, 5, 1000 };
-    const cases = [_]struct { bool, Press }{
-        .{ true, .{ .press, .left, 10, 5, 1500 } },
-        .{ false, .{ .press, .left, 10, 5, 1501 } },
-        .{ true, .{ .press, .left, 12, 3, 1100 } },
-        .{ true, .{ .press, .left, 8, 7, 1100 } },
-        .{ false, .{ .press, .left, 13, 5, 1100 } },
-        .{ false, .{ .press, .left, 10, 8, 1100 } },
-        .{ false, .{ .press, .right, 10, 5, 1100 } },
-        .{ false, .{ .release, .left, 10, 5, 1100 } },
-    };
-    for (cases) |case| {
-        const expected, const second = case;
-        var detector: DoubleClickDetector = .{};
-        for ([_]Press{ first, second }, [_]bool{ false, expected }) |press, is_double| {
-            const event_type, const button, const x, const y, const time = press;
-            const event: MouseEvent = .{
-                .event_type = event_type,
-                .button = button,
-                .x = x,
-                .y = y,
-            };
-            try std.testing.expectEqual(is_double, detector.checkDoubleClick(event, time));
-        }
-    }
 }
 
 test "enableTracking and disableTracking" {

@@ -60,14 +60,13 @@ pub fn main(init: std.process.Init) !void {
 
     var terminal = try tui.Terminal.init(init.gpa);
     defer terminal.deinit();
-    var loop: tui.AsyncEventLoop = .init(init.gpa, init.io);
-    defer loop.deinit();
+    var events: tui.Events = .{ .io = init.io };
 
     var app: App = .{};
     while (!app.is_done) {
         try terminal.fit(out);
         try terminal.draw(out, &app, App.draw);
-        if (try loop.pollEvent(.timeout, 250)) |event| app.handle(event);
+        if (try events.next(null)) |event| app.handle(event);
     }
 }
 

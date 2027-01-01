@@ -79,6 +79,8 @@ sailor gets smaller: what no program uses goes, see
   background that only it asked; `SpanBuilder` and `LineBuilder`; and the functions for what the fields say, such
   as `Style.withForeground(.red).withBold()` for `.{ .fg = .red, .bold = true }` and `Span.raw("text")` for
   `.{ .content = "text" }`.
+- Of the event loop: `spawnTask` with its threads, for which `std.Io` has `async`, and `pushEvent`, `requestQuit`
+  and the queue, which only the tasks needed. And `DoubleClickDetector`, which only its tests asked.
 - `Viewport`, which showed a part of a larger buffer, as `ScrollView` does, and `tui.test_utils`. To test what is
   drawn, draw it into a `Buffer` and read the cells.
 - Six examples that drew one picture and ended, or only wrote the names of the widgets and code that did not
@@ -95,6 +97,9 @@ sailor gets smaller: what no program uses goes, see
 - **Breaking**: `term.readByte` returns `error.EndOfStream` when the terminal is closed. It returned
   null, as for a time without a byte, so that a loop around it never ended.
 - `tui.input.Decoder` takes the place of `async_loop.decodeEventBytes`.
+- **Breaking**: `tui.Events` takes the place of `AsyncEventLoop`, which also waited for its own tasks:
+  `try events.next(250)` for `try loop.pollEvent(.timeout, 250)`, and `next(null)` waits for as long as it takes.
+  It tells of a new size of the terminal with `.resize`, which no program ever got.
 - `Paragraph` wraps. `wrap` was `.word` before, but had no effect. `.wrap = .none` cuts lines off as
   before. `scroll` counts the rows that are seen, and `rowCount` says how many there are.
 - **Breaking**: `tui.text_measure` is gone. `unicode.UnicodeWidth.textWidth` is the width of a text,

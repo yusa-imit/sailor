@@ -115,15 +115,14 @@ fn printKeys(writer: *std.Io.Writer) anyerror!void {
     var raw = try sailor.term.RawMode.enter(io, 0);
     defer raw.deinit();
     try writer.writeAll("ready ");
-    var loop = sailor.tui.async_loop.AsyncEventLoop.init(std.heap.page_allocator, io);
-    defer loop.deinit();
-    while (try loop.pollEvent(.timeout, 5_000)) |event| switch (event) {
+    var events: sailor.tui.Events = .{ .io = io };
+    while (try events.next(5_000)) |event| switch (event) {
         .key => |key| switch (key.code) {
             .char => |char| try writer.print("{u} ", .{char}),
             else => |code| try writer.print("{t} ", .{code}),
         },
         .mouse => |mouse| try writer.print("{t}({d},{d}) ", .{ mouse.event_type, mouse.x, mouse.y }),
-        .resize => {},
+        .resize => |size| try writer.print("{d}x{d} ", .{ size.width, size.height }),
     };
 }
 
@@ -156,7 +155,7 @@ test "terminal: its size" {
     try typist.expectOutput("TerminalSizeUnavailable > 80x24 > 65535x1 > ");
 }
 
-test "terminal: the event loop, until the terminal is closed" {
+test "terminal: keys, the mouse and the size, until it is closed" {
     if (!is_linux) return error.SkipZigTest;
     var typist = try Typist.start(printKeys);
     defer typist.deinit();
@@ -164,10 +163,18 @@ test "terminal: the event loop, until the terminal is closed" {
     try typist.typeKeys("a한\x1b[<0;5;3M\x1b[B\x1b");
     // An escape is a key when nothing follows for some time.
     try typist.waitFor("esc ");
+    try typist.resize(80, 24);
+    try typist.typeKeys("1");
+    try typist.waitFor("1 ");
+    // Before it read this key it has looked at the size.
+    try typist.typeKeys("2");
+    try typist.waitFor("2 ");
+    try typist.resize(100, 30);
+    try typist.waitFor("100x30 ");
     try typist.typeKeys("[");
     try typist.waitFor("[ ");
     typist.hangUp();
-    try typist.expectOutput("ready a 한 press(4,2) down esc [ EndOfStream");
+    try typist.expectOutput("ready a 한 press(4,2) down esc 1 2 100x30 [ EndOfStream");
 }
 
 test "terminal: closed while a program waits for a key" {
