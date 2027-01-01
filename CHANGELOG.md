@@ -62,6 +62,8 @@ sailor gets smaller: what no program uses goes, see
 - What moved the selection or the scrolling of a list, a table, a menu or a group, such as `scrollDown`,
   `focusNext` and `saveState`. Both are fields, and a widget keeps no state. With them goes the line of
   `Select`, `CheckboxGroup` and `RadioGroup` that named keys, which these widgets never read.
+- The functions that moved an `Input`, a `LogViewer`, a `ScrollView`, a `Scrollbar` or a `Spinner`, for the
+  same reason, and of a `LogEntry` the time and the source, which no widget showed.
 - `ColumnWidth.max`, which was the same as `.fixed`, `MenuItem.action`, which nothing called, and
   `symbols.radio` and `symbols.checkbox`.
 - What did not compile when a program called it: `term.windows` with its pseudo console,
@@ -101,6 +103,17 @@ sailor gets smaller: what no program uses goes, see
 - `Select` takes `.selected = &.{ true, false }` from you, `.focused` in place of `.current`, and its height
   from the area. `focused = null` is for a group that does not get the keys.
 - `KeyValueViewer.key_width` is a number, or null for as wide as the longest key.
+- `Input.cursor` is a byte of the text, as the one of `TextArea` was, and no longer a character. Null, which is
+  what it is if you say nothing, shows none. An empty `Input` with a placeholder shows its cursor too.
+- `TextArea.cursor` is `.{ .line = 1, .byte = 4 }` in place of `cursor_row` and `cursor_col`, and `selection` has
+  two such places. `scroll_x` counts cells and moves all lines together. Up to now the line of the cursor moved
+  alone, beside lines that stood still. The colors of a selection and of the cursor are added to the ones of the
+  text. They took their place.
+- `wrap` of a `TextArea` is the one of `Paragraph`. The last cell of its rows is for the cursor.
+- A `ScrollView` shows a part of a `Buffer` that you have drawn. It called a function without a context, which
+  could not know what to draw.
+- `.justify` of a `Paragraph` leaves the last row of each line as it is, also if it is the only one.
+- `Paragraph.rowCount` takes a width, and `LogViewer` has `.offset`, as `List` has it.
 - `LineChart`, `ScatterPlot` and `TimeSeriesChart` draw the same axes. The legend stands above the plot,
   the numbers take the room that they need, and the name of the axis below has its own row. Names and
   numbers that share a place no longer run over each other. `marker` is a character, no text.
@@ -164,6 +177,10 @@ sailor gets smaller: what no program uses goes, see
   color. What stood behind them showed between their words and in their empty rows.
 - A tab and a line end within a row, as in an item of a `List`, are drawn as a space. They took no
   place, so that words ran together. In `fmt.Table` they moved what stands behind them.
+- The cursor of a `TextArea` is always seen. In wrapped lines it could be below the last row, and there was none
+  behind a row that was full.
+- A `LogViewer` has a space behind each of its tags. `[TRACE]`, `[DEBUG]` and `[FATAL]` had none. It is not empty
+  when it is scrolled too far.
 - A `Tree` shows all its rows. It knew the first 256. In an area that was narrower than its indentation,
   it stopped the program.
 - A `ScatterPlot` or a `TimeSeriesChart` in which all values are the same shows them. It was empty.

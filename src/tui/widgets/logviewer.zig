@@ -1,22 +1,14 @@
-//! LogViewer Widget — Scrollable log display with search and tail mode
-//!
-//! A simple scrollable log viewer that displays a list of log entries with:
-//! - Scroll navigation (scrollDown, scrollUp, pageDown, pageUp, goToTop, goToBottom)
-//! - Text search with highlighting
-//! - Tail mode (auto-scroll to bottom)
-//! - Level coloring with customizable styles
-//! - Optional block border
-//! - Builder pattern for configuration
+//! `LogViewer`: messages of a program, one in each row.
 
 const std = @import("std");
 const Buffer = @import("../buffer.zig").Buffer;
 const Rect = @import("../layout.zig").Rect;
-const Style = @import("../style.zig").Style;
-const Color = @import("../style.zig").Color;
+const style_mod = @import("../style.zig");
+const Style = style_mod.Style;
+const Color = style_mod.Color;
 const Block = @import("block.zig").Block;
-const UnicodeWidth = @import("../../unicode.zig").UnicodeWidth;
+const rows = @import("rows.zig");
 
-/// Log level for coloring
 pub const LogLevel = enum {
     trace,
     debug,
@@ -25,8 +17,7 @@ pub const LogLevel = enum {
     err,
     fatal,
 
-    /// Get default color for log level
-    pub fn defaultColor(self: LogLevel) Color {
+    fn color(self: LogLevel) Color {
         return switch (self) {
             .trace => .bright_black,
             .debug => .cyan,
@@ -36,266 +27,59 @@ pub const LogLevel = enum {
             .fatal => .magenta,
         };
     }
+
+    fn tag(self: LogLevel) []const u8 {
+        return switch (self) {
+            .trace => "[TRACE] ",
+            .debug => "[DEBUG] ",
+            .info => "[INFO]  ",
+            .warn => "[WARN]  ",
+            .err => "[ERR]   ",
+            .fatal => "[FATAL] ",
+        };
+    }
 };
 
-/// Log entry with timestamp, level, message, and optional source
-pub const LogEntry = struct {
-    timestamp_ms: u64,
-    level: LogLevel,
-    message: []const u8,
-    source: ?[]const u8 = null,
-};
+pub const LogEntry = struct { level: LogLevel, message: []const u8 };
 
-/// Log viewer widget — displays scrollable log entries with search and tail mode
 pub const LogViewer = struct {
     entries: []const LogEntry,
-    scroll_offset: usize = 0,
-    search_query: []const u8 = "",
+    /// The first entry that is shown.
+    offset: usize = 0,
+    /// Shows the last ones, wherever `offset` is.
     tail_mode: bool = false,
+    /// What has the `search_style`, in any case of its letters from a to z.
+    search_query: []const u8 = "",
     show_level_tags: bool = true,
-    block: ?Block = null,
+    /// Of the tags. Without a color, each level has its own.
     level_style: Style = .{},
     search_style: Style = .{ .bg = .yellow, .fg = .black },
     default_style: Style = .{},
+    block: ?Block = null,
 
-    /// Initialize a new log viewer with entries
-    pub fn init(entries: []const LogEntry) LogViewer {
-        return LogViewer{
-            .entries = entries,
-            .scroll_offset = 0,
-            .search_query = "",
-            .tail_mode = false,
-            .show_level_tags = true,
-            .block = null,
-            .level_style = .{},
-            .search_style = .{ .bg = .yellow, .fg = .black },
-            .default_style = .{},
-        };
-    }
-
-    /// Scroll down by 1 entry (clamps at entries.len - 1)
-    pub fn scrollDown(self: *LogViewer) void {
-        if (self.entries.len == 0) return;
-        if (self.scroll_offset < self.entries.len - 1) {
-            self.scroll_offset += 1;
-        }
-    }
-
-    /// Scroll up by 1 entry (clamps at 0)
-    pub fn scrollUp(self: *LogViewer) void {
-        if (self.scroll_offset > 0) {
-            self.scroll_offset -= 1;
-        }
-    }
-
-    /// Page down (add page_size to scroll_offset, clamped)
-    pub fn pageDown(self: *LogViewer, page_size: usize) void {
-        if (self.entries.len == 0) return;
-        const new_offset = self.scroll_offset + page_size;
-        if (new_offset >= self.entries.len) {
-            self.scroll_offset = self.entries.len - 1;
-        } else {
-            self.scroll_offset = new_offset;
-        }
-    }
-
-    /// Page up (subtract page_size from scroll_offset, clamped)
-    pub fn pageUp(self: *LogViewer, page_size: usize) void {
-        if (self.entries.len == 0) return;
-        if (self.scroll_offset < page_size) {
-            self.scroll_offset = 0;
-        } else {
-            self.scroll_offset -= page_size;
-        }
-    }
-
-    /// Go to first entry
-    pub fn goToTop(self: *LogViewer) void {
-        self.scroll_offset = 0;
-    }
-
-    /// Go to last entry
-    pub fn goToBottom(self: *LogViewer) void {
-        if (self.entries.len == 0) {
-            self.scroll_offset = 0;
-        } else {
-            self.scroll_offset = self.entries.len - 1;
-        }
-    }
-
-    /// Set search query (does not scroll)
-    pub fn search(self: *LogViewer, query: []const u8) void {
-        self.search_query = query;
-    }
-
-    /// Clear search query
-    pub fn clearSearch(self: *LogViewer) void {
-        self.search_query = "";
-    }
-
-    /// Set tail mode (auto-scroll to bottom when rendering)
-    pub fn setTailMode(self: *LogViewer, enabled: bool) void {
-        self.tail_mode = enabled;
-    }
-
-    /// Builder: set block border
-    pub fn withBlock(self: LogViewer, block: Block) LogViewer {
-        var result = self;
-        result.block = block;
-        return result;
-    }
-
-    /// Builder: set level style
-    pub fn withLevelStyle(self: LogViewer, style: Style) LogViewer {
-        var result = self;
-        result.level_style = style;
-        return result;
-    }
-
-    /// Builder: set search highlight style
-    pub fn withSearchStyle(self: LogViewer, style: Style) LogViewer {
-        var result = self;
-        result.search_style = style;
-        return result;
-    }
-
-    /// Builder: show/hide level tags
-    pub fn withShowLevels(self: LogViewer, show: bool) LogViewer {
-        var result = self;
-        result.show_level_tags = show;
-        return result;
-    }
-
-    /// Builder: set tail mode
-    pub fn withTailMode(self: LogViewer, enabled: bool) LogViewer {
-        var result = self;
-        result.tail_mode = enabled;
-        return result;
-    }
-
-    /// Render log viewer to buffer
-    pub fn render(self: *LogViewer, buf: *Buffer, area: Rect) void {
-        // Early return for zero-area
-        if (area.width == 0 or area.height == 0) return;
-
-        var content_area = area;
-
-        // Render block border if present
-        if (self.block) |block| {
-            block.render(buf, area);
-            // Shrink content area by 1 each side
-            if (content_area.x + 1 >= content_area.x + content_area.width or
-                content_area.y + 1 >= content_area.y + content_area.height)
-            {
-                return; // Content area too small
+    pub fn render(self: LogViewer, buffer: *Buffer, area: Rect) void {
+        const inside = Block.around(self.block, buffer, area);
+        const offset = if (self.tail_mode) self.entries.len else self.offset;
+        const shown = rows.window(self.entries.len, inside.height, offset, null);
+        for (self.entries[shown.start..shown.end], 0..) |entry, number| {
+            var row: rows.Row = .of(buffer, inside, number);
+            if (self.show_level_tags) {
+                const style: Style = .{ .fg = entry.level.color() };
+                row.write(entry.level.tag(), style.merge(self.level_style));
             }
-            content_area.x += 1;
-            content_area.y += 1;
-            if (content_area.width >= 2) content_area.width -= 2;
-            if (content_area.height >= 2) content_area.height -= 2;
-            if (content_area.width == 0 or content_area.height == 0) return;
-        }
-
-        // Handle empty entries
-        if (self.entries.len == 0) return;
-
-        // Calculate starting index
-        var start_idx: usize = 0;
-        if (self.tail_mode) {
-            // Tail mode: show latest N entries, calculate start from bottom
-            const visible_height = content_area.height;
-            if (self.entries.len <= visible_height) {
-                start_idx = 0;
-            } else {
-                start_idx = self.entries.len - visible_height;
+            var rest = entry.message;
+            while (self.nextMatch(rest)) |start| {
+                const end = start + self.search_query.len;
+                row.write(rest[0..start], self.default_style);
+                row.write(rest[start..end], self.search_style);
+                rest = rest[end..];
             }
-        } else {
-            // Normal mode: use scroll_offset
-            start_idx = self.scroll_offset;
-        }
-
-        var row = content_area.y;
-        const max_row = content_area.y + content_area.height;
-        var entry_idx = start_idx;
-
-        // Render visible entries
-        while (entry_idx < self.entries.len and row < max_row) {
-            const entry = self.entries[entry_idx];
-            self.renderEntry(buf, entry, content_area.x, row, content_area.width);
-            row += 1;
-            entry_idx += 1;
+            row.write(rest, self.default_style);
         }
     }
 
-    /// Render a single log entry line
-    fn renderEntry(self: LogViewer, buf: *Buffer, entry: LogEntry, x: u16, y: u16, width: u16) void {
-        if (width == 0) return;
-
-        var col = x;
-        const max_col = x + width;
-
-        // Render level tag if enabled
-        if (self.show_level_tags) {
-            const tag = switch (entry.level) {
-                .trace => "[TRACE]",
-                .debug => "[DEBUG]",
-                .info => "[INFO] ",
-                .warn => "[WARN] ",
-                .err => "[ERR]  ",
-                .fatal => "[FATAL]",
-            };
-            // Get level color, use level_style if set, otherwise use defaultColor
-            var tag_style = self.level_style;
-            if (tag_style.fg == null) {
-                tag_style.fg = entry.level.defaultColor();
-            }
-            col += buf.drawText(col, y, tag, tag_style, max_col - col);
-        }
-
-        // Render message text with search highlighting
-        if (col < max_col) {
-            renderMessageWithSearch(buf, entry.message, col, y, max_col - col, self.search_query, self.search_style, self.default_style);
-        }
+    fn nextMatch(self: LogViewer, text: []const u8) ?usize {
+        if (self.search_query.len == 0) return null;
+        return std.ascii.findIgnoreCase(text, self.search_query);
     }
 };
-
-/// Render message text with optional search highlighting
-fn renderMessageWithSearch(
-    buf: *Buffer,
-    message: []const u8,
-    x: u16,
-    y: u16,
-    width: u16,
-    search_query: []const u8,
-    search_style: Style,
-    default_style: Style,
-) void {
-    var used: u16 = 0;
-    var rest = message;
-    while (rest.len > 0) {
-        const length = nextMatch(rest, search_query);
-        // Up to the match, and then the match.
-        const before = buf.drawText(x + used, y, rest[0..length], default_style, width - used);
-        used += before;
-        // What did not fit ends the line.
-        if (before < UnicodeWidth.stringWidth(rest[0..length])) return;
-        rest = rest[length..];
-        if (rest.len == 0) return;
-        const match = rest[0..search_query.len];
-        used += buf.drawText(x + used, y, match, search_style, width - used);
-        rest = rest[match.len..];
-    }
-}
-
-/// The length of what stands before the first match of `query`, or of all when there is none.
-fn nextMatch(text: []const u8, query: []const u8) usize {
-    if (query.len == 0) return text.len;
-    return std.ascii.findIgnoreCase(text, query) orelse text.len;
-}
-/// Check if search_query matches at position in message (case-insensitive)
-fn matchesAt(message: []const u8, pos: usize, query: []const u8) bool {
-    if (query.len == 0) return false;
-    if (pos + query.len > message.len) return false;
-
-    return std.ascii.eqlIgnoreCase(message[pos .. pos + query.len], query);
-}

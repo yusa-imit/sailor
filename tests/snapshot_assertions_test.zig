@@ -1,28 +1,11 @@
-//! Widget Snapshot Assertion Testing
-//!
-//! This test suite enhances widget_snapshots_test.zig by adding exact buffer
-//! snapshot assertions using assertSnapshot(). These tests verify pixel-perfect
-//! rendering by comparing complete buffer snapshots.
-//!
-//! Note: These tests use simplified scenarios with no trailing spaces to make
-//! expected outputs maintainable. For content-based tests, see widget_snapshots_test.zig.
+//! What `MockTerminal` compares.
 
 const std = @import("std");
 const sailor = @import("sailor");
 const testing = std.testing;
 
 const MockTerminal = sailor.tui.test_utils.MockTerminal;
-const Rect = sailor.tui.Rect;
 const Style = sailor.tui.Style;
-const Color = sailor.tui.Color;
-const Line = sailor.tui.Line;
-const Span = sailor.tui.Span;
-
-// Widget imports
-const Block = sailor.tui.widgets.Block;
-const Borders = sailor.tui.widgets.Borders;
-const Paragraph = sailor.tui.widgets.Paragraph;
-const Gauge = sailor.tui.widgets.Gauge;
 
 // ============================================================================
 // Snapshot Assertion Helper Tests
@@ -69,29 +52,3 @@ test "assertSnapshot: handles multi-line content" {
 
     try term.assertSnapshot(&expected_buf);
 }
-
-// ============================================================================
-// Visual Regression Tests (Structure Verification)
-// ============================================================================
-
-test "Paragraph: renders at correct position" {
-    var term = try MockTerminal.init(testing.allocator, 12, 2);
-    defer term.deinit();
-
-    const line = Line{ .spans = &[_]Span{Span.raw("Hello")} };
-    const lines = [_]Line{line};
-
-    const para = Paragraph.fromLines(&lines);
-    para.render(&term.current, term.size());
-
-    // Verify text starts at (0, 0)
-    try testing.expectEqual('H', term.getChar(0, 0).?);
-    try testing.expectEqual('e', term.getChar(1, 0).?);
-    try testing.expectEqual('l', term.getChar(2, 0).?);
-    try testing.expectEqual('l', term.getChar(3, 0).?);
-    try testing.expectEqual('o', term.getChar(4, 0).?);
-}
-
-// ============================================================================
-// Layout Integration Tests
-// ============================================================================
