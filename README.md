@@ -72,7 +72,7 @@ takes an `io: std.Io` argument, first after the receiver; libraries never constr
 
 | Module | Description |
 |--------|-------------|
-| `term` | Raw mode, key reading, TTY detection, terminal size (POSIX and Windows backends) |
+| `term` | Raw mode, the size and the bytes of the terminal, on POSIX systems and Windows |
 | `color` | ANSI 16/256/truecolor styling, `NO_COLOR` support |
 | `arg` | Flag and subcommand parser, generated help, did-you-mean suggestions |
 | `repl` | Line editor, history, completion, multi-line validation |

@@ -1,5 +1,5 @@
 //! What reads from a terminal reads from a real one here: a child process gets a new terminal as its
-//! input, and the test types into it. Only for Linux, where a new terminal takes no library.
+//! stdin and stdout, and the test types into it. Only for Linux, where a new terminal takes no library.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -16,7 +16,7 @@ fn check(result: usize) !usize {
     return result;
 }
 
-/// A terminal, a process that has it as its input, and what that process writes.
+/// A terminal, a process that has it, and what that process writes beside it.
 const Typist = struct {
     keyboard: linux.fd_t,
     output: linux.fd_t,
@@ -46,6 +46,7 @@ const Typist = struct {
         const child: linux.pid_t = @intCast(try check(linux.fork()));
         if (child == 0) {
             _ = linux.dup2(terminal, 0);
+            _ = linux.dup2(terminal, 1);
             for ([_]linux.fd_t{ master, terminal, pipe[0] }) |fd| _ = linux.close(fd);
             const file: std.Io.File = .{ .handle = pipe[1], .flags = .{ .nonblocking = false } };
             // Without a buffer, so that the test sees each part at once.
@@ -62,6 +63,11 @@ const Typist = struct {
     fn typeKeys(self: Typist, keys: []const u8) !void {
         const count = try check(linux.write(self.keyboard, keys.ptr, keys.len));
         try std.testing.expectEqual(keys.len, count);
+    }
+
+    fn resize(self: Typist, cols: u16, rows: u16) !void {
+        const size: std.posix.winsize = .{ .col = cols, .row = rows, .xpixel = 0, .ypixel = 0 };
+        _ = try check(linux.ioctl(self.keyboard, linux.T.IOCSWINSZ, @intFromPtr(&size)));
     }
 
     /// Reads what the process writes until that ends with `text`.
@@ -119,6 +125,35 @@ fn printKeys(writer: *std.Io.Writer) anyerror!void {
         .mouse => |mouse| try writer.print("{t}({d},{d}) ", .{ mouse.event_type, mouse.x, mouse.y }),
         .resize => {},
     };
+}
+
+fn printSizes(writer: *std.Io.Writer) anyerror!void {
+    const io = std.testing.io;
+    for (0..3) |_| {
+        if (sailor.term.getSize()) |size| {
+            try writer.print("{d}x{d} ", .{ size.cols, size.rows });
+        } else |err| try writer.print("{t} ", .{err});
+        var raw = try sailor.term.RawMode.enter(io, 0);
+        defer raw.deinit();
+        try writer.writeAll("> ");
+        _ = try sailor.term.readByte(io, 5_000);
+    }
+}
+
+test "terminal: its size" {
+    if (!is_linux) return error.SkipZigTest;
+    var typist = try Typist.start(printSizes);
+    defer typist.deinit();
+    // A new terminal has none.
+    try typist.waitFor("TerminalSizeUnavailable > ");
+    try typist.resize(80, 24);
+    try typist.typeKeys(" ");
+    try typist.waitFor("80x24 > ");
+    try typist.resize(65535, 1);
+    try typist.typeKeys(" ");
+    try typist.waitFor("65535x1 > ");
+    try typist.typeKeys(" ");
+    try typist.expectOutput("TerminalSizeUnavailable > 80x24 > 65535x1 > ");
 }
 
 test "terminal: the event loop, until the terminal is closed" {

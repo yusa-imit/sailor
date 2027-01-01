@@ -45,7 +45,7 @@ pub const Error = error{
     LineTooLong,
     HistoryLoadFailed,
     HistorySaveFailed,
-} || Allocator.Error || term.Error || std.Io.Cancelable || std.Io.Writer.Error ||
+} || Allocator.Error || error{NotATty} || std.Io.Cancelable || std.Io.Writer.Error ||
     std.Io.File.Reader.Error;
 
 /// Validation result for multi-line input
@@ -214,7 +214,7 @@ pub const Repl = struct {
     fn initTerminal(self: *Self) std.Io.Cancelable!void {
         if (self.is_tty or self.use_color) return; // Already initialized
 
-        self.is_tty = try term.isatty(self.io, std.Io.File.stdin());
+        self.is_tty = try std.Io.File.stdin().isTty(self.io);
         self.use_color = if (self.config.color) |explicit|
             explicit
         else

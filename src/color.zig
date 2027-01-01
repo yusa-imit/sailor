@@ -4,7 +4,6 @@
 //! `ColorLevel.detect`, and writes plain text when the answer is `.none`.
 
 const std = @import("std");
-const term = @import("term.zig");
 const Writer = std.Io.Writer;
 
 /// How many colors the terminal shows.
@@ -23,7 +22,7 @@ pub const ColorLevel = enum {
         environ_map: *const std.process.Environ.Map,
         io: std.Io,
     ) std.Io.Cancelable!ColorLevel {
-        if (!try term.isatty(io, std.Io.File.stdout())) return .none;
+        if (!try std.Io.File.stdout().isTty(io)) return .none;
         return ofTerminal(environ_map);
     }
 

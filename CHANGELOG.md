@@ -70,6 +70,9 @@ sailor gets smaller: what no program uses goes, see
   `symbols.radio` and `symbols.checkbox`.
 - What did not compile when a program called it: `term.windows` with its pseudo console,
   `GraphemeIterator.prev`, and `RenderHooks` of `tui`, which only `Terminal.draw` called.
+- Of `term`: the questions about single capabilities (XTGETTCAP) with the `MockTerminal` for them,
+  `SynchronizedOutput`, `FocusTracking`, `writeHyperlinkWithParams`, `isPasteStart` and the like, `win32`, and
+  `isatty`, which is `file.isTty(io)`.
 - Of `fmt`: `JsonArray` and `JsonObject`, which could do less than `std.json.Stringify`, `Plain`, which was
   `print("{s}: {s}\n", …)`, `Mode`, and the least width and the padding of a table.
 - `color.ColorTheme`, beside which `tui.theme` has the themes, with the question to the terminal for its
@@ -88,7 +91,6 @@ sailor gets smaller: what no program uses goes, see
 - **Breaking**: `Terminal.draw` takes a context for its function, as `std.sort` does:
   `terminal.draw(writer, &app, render)` calls `render(&app, frame)`. It did not compile before.
 - **Breaking**: functions that write take a `*std.Io.Writer`. They took `anytype`.
-- `term.win32` is empty on other systems than Windows.
 - **Breaking**: `KeyCode.char` is a `u21`, so that every letter has a place in it. It was a `u8`.
 - **Breaking**: `term.readByte` returns `error.EndOfStream` when the terminal is closed. It returned
   null, as for a time without a byte, so that a loop around it never ended.
@@ -187,6 +189,9 @@ sailor gets smaller: what no program uses goes, see
 
 ### Fixed
 
+- `term.getSize` says that there is no terminal, also in a small build without libc. Such a program took a size out
+  of nowhere, such as 4801x8424, when its output went into a file.
+- In raw mode on Windows, Ctrl+C is a key as on other systems. It ended the program.
 - Several bars at once, `progress.Multi`, no longer write over the lines that stood above them.
 - `high_contrast_light` had two colors with less than the contrast of 7 to 1 that it promised.
 - `Terminal.draw` works. It begins each frame with an empty buffer, so what is not drawn again goes

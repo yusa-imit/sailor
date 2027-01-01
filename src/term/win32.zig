@@ -1,114 +1,145 @@
-//! Win32 console bindings that Zig 0.16's `std.os.windows` no longer ships.
-//!
-//! Only meaningful on Windows targets; on every other target nothing here is analysed because
-//! callers reach it exclusively through `builtin.os.tag == .windows` branches. The thin wrappers
-//! keep the shape the pre-0.16 std functions had (`GetStdHandle` and friends returning error
-//! unions), while the raw externs return `c_int` so call sites keep comparing against zero.
-//! No allocation; no state.
+//! What `term.zig` does in the console of Windows. Zig's std has no names for these calls.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const windows = std.os.windows;
+const Size = @import("../term.zig").Size;
 
-pub const HANDLE = windows.HANDLE;
 pub const DWORD = windows.DWORD;
-pub const INVALID_HANDLE_VALUE = windows.INVALID_HANDLE_VALUE;
-pub const CloseHandle = windows.CloseHandle;
+const HANDLE = windows.HANDLE;
 
-pub const STD_INPUT_HANDLE: DWORD = @bitCast(@as(i32, -10));
-pub const STD_OUTPUT_HANDLE: DWORD = @bitCast(@as(i32, -11));
-pub const STD_ERROR_HANDLE: DWORD = @bitCast(@as(i32, -12));
+const input_id: DWORD = @bitCast(@as(i32, -10));
+const output_id: DWORD = @bitCast(@as(i32, -11));
 
-const wait_object_0: DWORD = 0;
+const processed_input: DWORD = 0x0001;
+const line_input: DWORD = 0x0002;
+const echo_input: DWORD = 0x0004;
+const virtual_terminal_input: DWORD = 0x0200;
 
-pub const COORD = extern struct {
-    X: i16,
-    Y: i16,
+const file_type_pipe: DWORD = 0x0003;
+
+const Coordinates = extern struct { x: i16, y: i16 };
+
+const ScreenBufferInfo = extern struct {
+    size: Coordinates,
+    cursor: Coordinates,
+    attributes: u16,
+    window: extern struct { left: i16, top: i16, right: i16, bottom: i16 },
+    window_max: Coordinates,
 };
 
-pub const SMALL_RECT = extern struct {
-    Left: i16,
-    Top: i16,
-    Right: i16,
-    Bottom: i16,
-};
+extern "kernel32" fn GetStdHandle(id: DWORD) callconv(.winapi) ?HANDLE;
+extern "kernel32" fn GetConsoleMode(console: HANDLE, mode: *DWORD) callconv(.winapi) c_int;
+extern "kernel32" fn SetConsoleMode(console: HANDLE, mode: DWORD) callconv(.winapi) c_int;
+extern "kernel32" fn GetConsoleScreenBufferInfo(
+    console: HANDLE,
+    info: *ScreenBufferInfo,
+) callconv(.winapi) c_int;
+extern "kernel32" fn GetFileType(file: HANDLE) callconv(.winapi) DWORD;
+extern "kernel32" fn WaitForSingleObject(
+    handle: HANDLE,
+    milliseconds: DWORD,
+) callconv(.winapi) DWORD;
+extern "kernel32" fn PeekNamedPipe(
+    pipe: HANDLE,
+    buffer: ?*anyopaque,
+    buffer_size: DWORD,
+    read: ?*DWORD,
+    available: ?*DWORD,
+    left: ?*DWORD,
+) callconv(.winapi) c_int;
+extern "kernel32" fn ReadFile(
+    file: HANDLE,
+    buffer: [*]u8,
+    size: DWORD,
+    read: ?*DWORD,
+    overlapped: ?*anyopaque,
+) callconv(.winapi) c_int;
 
-pub const CONSOLE_SCREEN_BUFFER_INFO = extern struct {
-    dwSize: COORD,
-    dwCursorPosition: COORD,
-    wAttributes: u16,
-    srWindow: SMALL_RECT,
-    dwMaximumWindowSize: COORD,
-};
-
-/// Same layout as `SECURITY_ATTRIBUTES`, but `bInheritHandle` is a plain `c_int`.
-pub const SECURITY_ATTRIBUTES = extern struct {
-    nLength: DWORD,
-    lpSecurityDescriptor: ?*anyopaque,
-    bInheritHandle: c_int,
-};
-
-pub const kernel32 = struct {
-    pub extern "kernel32" fn GetStdHandle(nStdHandle: DWORD) callconv(.winapi) ?HANDLE;
-    pub extern "kernel32" fn GetConsoleMode(
-        hConsole: HANDLE,
-        lpMode: *DWORD,
-    ) callconv(.winapi) c_int;
-    pub extern "kernel32" fn SetConsoleMode(
-        hConsole: HANDLE,
-        dwMode: DWORD,
-    ) callconv(.winapi) c_int;
-    pub extern "kernel32" fn GetConsoleScreenBufferInfo(
-        hConsole: HANDLE,
-        lpInfo: *CONSOLE_SCREEN_BUFFER_INFO,
-    ) callconv(.winapi) c_int;
-    pub extern "kernel32" fn ReadFile(
-        hFile: HANDLE,
-        lpBuffer: [*]u8,
-        nNumberOfBytesToRead: DWORD,
-        lpNumberOfBytesRead: ?*DWORD,
-        lpOverlapped: ?*anyopaque,
-    ) callconv(.winapi) c_int;
-    pub extern "kernel32" fn WaitForSingleObject(
-        hHandle: HANDLE,
-        dwMilliseconds: DWORD,
-    ) callconv(.winapi) DWORD;
-    pub extern "kernel32" fn CreatePipe(
-        hReadPipe: *HANDLE,
-        hWritePipe: *HANDLE,
-        lpPipeAttributes: ?*SECURITY_ATTRIBUTES,
-        nSize: DWORD,
-    ) callconv(.winapi) c_int;
-};
-
-pub const GetStdHandleError = error{ NoStandardHandleAttached, Unexpected };
-
-/// Returns the process standard handle for `handle_id` (one of the `STD_*_HANDLE` constants).
-pub fn GetStdHandle(handle_id: DWORD) GetStdHandleError!HANDLE {
-    std.debug.assert(handle_id == STD_INPUT_HANDLE or handle_id == STD_OUTPUT_HANDLE or
-        handle_id == STD_ERROR_HANDLE);
-    const handle = kernel32.GetStdHandle(handle_id) orelse
-        return error.NoStandardHandleAttached;
-    if (handle == INVALID_HANDLE_VALUE) return error.Unexpected;
-    return handle;
+fn standard(id: DWORD) ?HANDLE {
+    const handle = GetStdHandle(id) orelse return null;
+    return if (handle == windows.INVALID_HANDLE_VALUE) null else handle;
 }
 
-pub const WaitError = error{ WaitTimeOut, WaitFailed };
-
-/// Waits up to `timeout_ms` for `handle` to become signaled.
-pub fn WaitForSingleObject(handle: HANDLE, timeout_ms: DWORD) WaitError!void {
-    const result = kernel32.WaitForSingleObject(handle, timeout_ms);
-    if (result == wait_object_0) return;
-    if (result == 0x102) return error.WaitTimeOut; // WAIT_TIMEOUT.
-    return error.WaitFailed;
+/// The part of the buffer that the window shows.
+pub fn consoleSize() ?Size {
+    var info: ScreenBufferInfo = undefined;
+    if (GetConsoleScreenBufferInfo(standard(output_id) orelse return null, &info) == 0) return null;
+    const window = info.window;
+    return .{
+        .cols = std.math.cast(u16, @as(i32, window.right) - window.left + 1) orelse return null,
+        .rows = std.math.cast(u16, @as(i32, window.bottom) - window.top + 1) orelse return null,
+    };
 }
 
-/// Creates an anonymous pipe with the default buffer size.
-pub fn CreatePipe(
-    read_handle: *HANDLE,
-    write_handle: *HANDLE,
-    attributes: *SECURITY_ATTRIBUTES,
-) error{Unexpected}!void {
-    if (kernel32.CreatePipe(read_handle, write_handle, attributes, 0) == 0) {
-        return error.Unexpected;
+/// Returns the mode that the console had.
+pub fn enterRawMode(console: HANDLE) ?DWORD {
+    var original: DWORD = undefined;
+    if (GetConsoleMode(console, &original) == 0) return null;
+    const raw = original & ~(processed_input | line_input | echo_input) | virtual_terminal_input;
+    return if (SetConsoleMode(console, raw) == 0) null else original;
+}
+
+pub fn setMode(console: HANDLE, mode: DWORD) void {
+    _ = SetConsoleMode(console, mode);
+}
+
+pub fn readByte(io: std.Io, timeout_ms: u32) !?u8 {
+    const input = standard(input_id) orelse return error.EndOfStream;
+    if (GetFileType(input) == file_type_pipe) {
+        // To wait for a pipe ends at once, also when it is empty.
+        if (!try waitForPipe(io, input, timeout_ms)) return null;
+    } else if (WaitForSingleObject(input, timeout_ms) != 0) {
+        return null;
     }
+    var buffer: [1]u8 = undefined;
+    var count: DWORD = 0;
+    if (ReadFile(input, &buffer, 1, &count, null) == 0) return error.InputOutput;
+    return if (count == 0) error.EndOfStream else buffer[0];
+}
+
+fn waitForPipe(io: std.Io, pipe: HANDLE, timeout_ms: u32) !bool {
+    const start = std.Io.Clock.awake.now(io);
+    // Also when the clock stands still, this ends.
+    for (0..@as(u64, timeout_ms) + 2) |_| {
+        var available: DWORD = 0;
+        if (PeekNamedPipe(pipe, null, 0, null, &available, null) == 0) return error.EndOfStream;
+        if (available > 0) return true;
+        if (start.untilNow(io, .awake).toMilliseconds() >= timeout_ms) return false;
+        try io.sleep(.fromMilliseconds(1), .awake);
+    }
+    return false;
+}
+
+extern "kernel32" fn SetStdHandle(id: DWORD, handle: HANDLE) callconv(.winapi) c_int;
+extern "kernel32" fn CreatePipe(
+    read: *HANDLE,
+    write: *HANDLE,
+    attributes: ?*anyopaque,
+    size: DWORD,
+) callconv(.winapi) c_int;
+
+test "readByte of a pipe" {
+    if (builtin.os.tag != .windows) return error.SkipZigTest;
+    const io = std.testing.io;
+    var read: HANDLE = undefined;
+    var write: HANDLE = undefined;
+    try std.testing.expect(CreatePipe(&read, &write, null, 0) != 0);
+    defer windows.CloseHandle(read);
+    const original = standard(input_id);
+    defer if (original) |handle| {
+        _ = SetStdHandle(input_id, handle);
+    };
+    _ = SetStdHandle(input_id, read);
+
+    const start = std.Io.Clock.awake.now(io);
+    try std.testing.expectEqual(null, try readByte(io, 50));
+    // A read would have waited without an end.
+    try std.testing.expect(start.untilNow(io, .awake).toMilliseconds() < 5000);
+
+    const file: std.Io.File = .{ .handle = write, .flags = .{ .nonblocking = false } };
+    try file.writeStreamingAll(io, "x");
+    try std.testing.expectEqual('x', try readByte(io, 50));
+    windows.CloseHandle(write);
+    try std.testing.expectError(error.EndOfStream, readByte(io, 50));
 }

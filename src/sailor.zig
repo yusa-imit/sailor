@@ -5,12 +5,12 @@
 //!
 //! ## Modules
 //!
-//! - `term`     — Terminal backend (raw mode, key reading, TTY detection)
+//! - `term`     — The terminal itself (raw mode, size, bytes)
 //! - `color`    — Styled output (ANSI codes, 256/truecolor, NO_COLOR)
 //! - `arg`      — Argument parser (flags, subcommands, help generation)
 //! - `repl`     — Interactive REPL (line editing, history, completion)
-//! - `progress` — Progress indicators (bar, spinner, multi-progress)
-//! - `fmt`      — Result formatting (table, JSON, CSV)
+//! - `progress` — Progress indicators (bar, spinner)
+//! - `fmt`      — Results as a table or as CSV
 //! - `tui`      — Full-screen TUI framework (layout, widgets, double buffering)
 
 const std = @import("std");
