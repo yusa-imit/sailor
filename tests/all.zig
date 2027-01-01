@@ -7,7 +7,6 @@ comptime {
     _ = @import("bars_test.zig");
     _ = @import("advanced_profiler_test.zig");
     _ = @import("gallery_test.zig");
-    _ = @import("grapheme_test.zig");
     _ = @import("guide_test.zig");
     _ = @import("overlays_test.zig");
     _ = @import("public_api_test.zig");

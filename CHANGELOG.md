@@ -79,6 +79,8 @@ sailor gets smaller: what no program uses goes, see
   background that only it asked; `SpanBuilder` and `LineBuilder`; and the functions for what the fields say, such
   as `Style.withForeground(.red).withBold()` for `.{ .fg = .red, .bold = true }` and `Span.raw("text")` for
   `.{ .content = "text" }`.
+- `grapheme`, which no program used. It counted a family of emoji as two cells, while everything that sailor draws
+  counts each character. Use `unicode`, which the widgets and the line editor do as well.
 - `env.get`, which copied a text for `environ_map.get(key) orelse default`.
 - `arg.Commands`, which no program used. `parseFlags` reads the flags before a command, and another parser those
   behind it. `arg.closest` finds the name that was meant.
